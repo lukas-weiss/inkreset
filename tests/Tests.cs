@@ -247,6 +247,26 @@ namespace InkReset.Tests
             Assert.Equal(105, s.Inks[0].Value, "Füllstand");
         }
 
+        static void TestStatusblockZusatzfelder()
+        {
+            var counts = new List<byte>();
+            foreach (int v in new[] { 1797, 1800, 600, 1200, 3 }) counts.AddRange(BitConverter.GetBytes(v));
+            var data = StatusBlock(
+                new byte[] { 0x04, 0x02, 0x10, 0x44 },                         // Warnungen
+                new byte[] { 0x36, 0x14 }.Concat(counts).ToArray(),             // Papierzaehler
+                new byte[] { 0x37, 0x03, 0x01, 0x02, 0x00 },                    // Kissen mit 1 Byte je Eintrag
+                new byte[] { 0x40, 0x03, 0x41, 0x42, 0x00 });                   // Seriennummer mit Nullbyte
+            var s = PrinterStatus.Parse(data);
+            Assert.Equal(2, s.Warnings.Count, "zwei Warnungen");
+            Assert.Equal("Nur-Schwarz-Modus", s.Warnings[1], "Warnungstext");
+            Assert.Equal(1797L, s.PaperCounts[0], "Blätter");
+            Assert.Equal(3L, s.PaperCounts[4], "Leerseiten");
+            Assert.Equal(2, s.Boxes.Count, "zwei Kissen");
+            Assert.Equal(-1, s.Boxes[0].ResetCount, "ohne Zähler");
+            Assert.Equal("AB\0", s.SerialRaw, "Rohwert unverändert für den Hash");
+            Assert.Equal("AB", s.Serial, "Anzeige bereinigt");
+        }
+
         static void TestStatusblockKaputtWirftNicht()
         {
             var data = StatusBlock(new byte[] { 0x37, 0x05, 0x02, 0x02, 0x00, 0x00, 0x00 }, new byte[] { 0x40, 0x0A, 0x41 });
@@ -260,6 +280,109 @@ namespace InkReset.Tests
             }
             Assert.True(!PrinterStatus.Parse(null).Valid, "null ist ungültig");
             Assert.True(!PrinterStatus.Parse(Encoding.ASCII.GetBytes("kein Status")).Valid, "ohne Kopf ungültig");
+        }
+    }
+
+    // ------------------------------------------------------------------ Fake-Drucker
+    // Antwortet auf Epson-Befehle wie ein Drucker, ohne Netzwerk. Zaehlt Aufrufe und merkt sich die Wiederholungen.
+    class FakeSnmp : Snmp
+    {
+        public Dictionary<int, byte> Eeprom = new Dictionary<int, byte>();
+        public bool Locked, IgnoreWrites, Timeout;
+        public string RwAnswer = "rw:01:OK;", Serial = "X8GT011805";
+        public int Calls, LastRetries = -1;
+        public int AddressOffset;   // > 0: Drucker meldet eine falsche Adresse
+
+        public override SnmpValue GetValue(uint[] oid, int retries)
+        {
+            Calls++; LastRetries = retries;
+            if (Timeout) throw new IOException("Zeitüberschreitung");
+            byte[] cmd = oid.Skip(15).Select(x => (byte)x).ToArray();
+            string name = Encoding.ASCII.GetString(cmd, 0, 2);
+            string answer;
+            if (name == "||" && cmd[6] == 65)          // EEPROM lesen
+            {
+                int addr = cmd[9] | (cmd[10] << 8);
+                byte v; Eeprom.TryGetValue(addr, out v);
+                answer = Locked ? "||:41:NA;" : "@BDC PS\r\nEE:" + (addr + AddressOffset).ToString("X4") + v.ToString("X2") + ";";
+            }
+            else if (name == "||" && cmd[6] == 66)     // EEPROM schreiben
+            {
+                int addr = cmd[9] | (cmd[10] << 8);
+                if (!Locked && !IgnoreWrites) Eeprom[addr] = cmd[11];
+                answer = Locked ? "||:42:NA;" : "||:42:OK;";
+            }
+            else if (name == "rw") answer = RwAnswer;
+            else if (name == "st")
+            {
+                var body = new List<byte> { 0x01, 0x01, 0x04, 0x40, (byte)Serial.Length };
+                body.AddRange(Encoding.ASCII.GetBytes(Serial));
+                var b = new List<byte> { 0 };
+                b.AddRange(Encoding.ASCII.GetBytes("@BDC ST2\r\n"));
+                b.Add((byte)body.Count); b.Add(0);
+                b.AddRange(body);
+                return new SnmpValue { Tag = 0x04, Data = b.ToArray() };
+            }
+            else answer = "";
+            return new SnmpValue { Tag = 0x04, Data = Encoding.ASCII.GetBytes(answer + "\x0C") };
+        }
+    }
+
+    static class PrinterTests
+    {
+        static EpsonPrinter Printer(FakeSnmp f)
+        {
+            return new EpsonPrinter(f) { Model = PrinterModel.Find("ET-4800"), Description = "EPSON ET-4800 Series" };
+        }
+
+        static void TestZaehlerProzentHoechstesByteZuletzt()
+        {
+            var f = new FakeSnmp();
+            f.Eeprom[48] = 0x10; f.Eeprom[49] = 0x27; f.Eeprom[47] = 0x00;   // 0x002710 = 10000
+            var c = PrinterModel.Find("ET-4800").Counters[0];
+            Assert.Equal(Math.Round(10000 / 63.46, 2), Printer(f).ReadPercent(c), "Prozent aus Adressen 48 (LSB), 49, 47 (MSB)");
+        }
+
+        static void TestGesperrtesEepromWirft()
+        {
+            var f = new FakeSnmp { Locked = true };
+            Assert.Throws<IOException>(() => Printer(f).ReadByte(47), "||:41:NA;");
+        }
+
+        static void TestFalscheAdresseInAntwortWirft()
+        {
+            var f = new FakeSnmp { AddressOffset = 1 };
+            Assert.Throws<IOException>(() => Printer(f).ReadByte(47), "Adresse weicht ab");
+        }
+
+        static void TestSchreibenWirdZurueckgelesen()
+        {
+            var f = new FakeSnmp();
+            Printer(f).WriteByte(48, 7);
+            Assert.Equal((byte)7, f.Eeprom[48], "geschrieben");
+            var g = new FakeSnmp { IgnoreWrites = true };
+            g.Eeprom[48] = 9;
+            Assert.Throws<IOException>(() => Printer(g).WriteByte(48, 0), ":OK; ohne echte Änderung wird erkannt");
+        }
+
+        static void TestTemporaererResetOhneWiederholung()
+        {
+            var f = new FakeSnmp();
+            Printer(f).TempReset("X8GT011805");
+            Assert.Equal(1, f.Calls, "genau ein Aufruf");
+            Assert.Equal(0, f.LastRetries, "keine Wiederholung");
+            var t = new FakeSnmp { Timeout = true };
+            Assert.Throws<TempResetUnclearException>(() => Printer(t).TempReset("X8GT011805"), "Zeitüberschreitung ist unklar, nicht wiederholt");
+            Assert.Equal(1, t.Calls, "auch bei Zeitüberschreitung nur ein Versuch");
+            Assert.Throws<IOException>(() => Printer(new FakeSnmp { RwAnswer = "rw:01:NA;" }).TempReset("X"), "Ablehnung");
+        }
+
+        static void TestGeraetewechselWirdErkannt()
+        {
+            var f = new FakeSnmp();
+            Printer(f).CheckSameDevice("X8GT011805");
+            Assert.Throws<IOException>(() => Printer(f).CheckSameDevice("ANDERES"), "andere Seriennummer");
+            Assert.Throws<IOException>(() => Printer(f).CheckSameDevice(null), "unbekannte Seriennummer");
         }
     }
 

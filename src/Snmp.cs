@@ -64,7 +64,10 @@ namespace InkReset
         public int TimeoutMs = 3000;
         public int Retries = 2;
 
-        public IPAddress Address { get { return endpoint.Address; } }
+        public IPAddress Address { get { return endpoint == null ? IPAddress.None : endpoint.Address; } }
+
+        // Fuer Test-Doubles, die GetValue ueberschreiben und kein Netz brauchen
+        protected Snmp() { community = "public"; }
 
         public Snmp(string host, string community = "public")
         {
@@ -86,7 +89,10 @@ namespace InkReset
             this.community = community;
         }
 
-        public SnmpValue GetValue(uint[] oid)
+        public SnmpValue GetValue(uint[] oid) { return GetValue(oid, Retries); }
+
+        // retries = 0 fuer Befehle, die nicht doppelt ankommen duerfen (z.B. der temporaere Reset)
+        public virtual SnmpValue GetValue(uint[] oid, int retries)
         {
             int id = ++requestId;
             byte[] request = BuildGet(community, id, oid);
@@ -111,16 +117,18 @@ namespace InkReset
                         }
                     }
                     catch (SocketException) { }
-                    if (attempt >= Retries)
+                    if (attempt >= retries)
                         throw new IOException("Keine Antwort vom Drucker (" + endpoint.Address + "). Ist er eingeschaltet und im selben Netz?");
                 }
             }
         }
 
         // Rohe Bytes oder null, wenn der Drucker den Wert nicht kennt.
-        public byte[] Get(uint[] oid)
+        public byte[] Get(uint[] oid) { return Get(oid, Retries); }
+
+        public byte[] Get(uint[] oid, int retries)
         {
-            SnmpValue v = GetValue(oid);
+            SnmpValue v = GetValue(oid, retries);
             return v == null || v.IsMissing ? null : v.Data;
         }
 
@@ -212,6 +220,7 @@ namespace InkReset
                     uint ip = ToUInt(ua.Address), mask = ToUInt(ua.IPv4Mask);
                     if (mask == 0 || (ip & 0xFFFF0000) == 0xA9FE0000) continue; // 169.254.x.x ueberspringen
                     if (mask < 0xFFFFFC00) mask = 0xFFFFFF00;                    // grosse Netze: nur das eigene /24
+                    if (mask > 0xFFFFFFFC) continue;                             // /31 und /32: kein Netz zum Durchsuchen
                     uint net = ip & mask, bcast = net | ~mask;
                     for (uint a = net + 1; a < bcast; a++)
                         if (a != ip && seen.Add(a.ToString())) yield return FromUInt(a);

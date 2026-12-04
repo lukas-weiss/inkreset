@@ -88,6 +88,7 @@ namespace InkReset
         public string Description;
 
         public EpsonPrinter(string host) { Snmp = new Snmp(host); }
+        public EpsonPrinter(Snmp snmp) { Snmp = snmp; }
 
         public string Connect()
         {
@@ -172,13 +173,14 @@ namespace InkReset
         {
             if (string.IsNullOrEmpty(expectedSerial)) throw new IOException("Die Seriennummer des Druckers ist unbekannt. Bitte neu verbinden.");
             PrinterStatus now = ReadStatus();
-            if (now.Serial != expectedSerial)
+            if (now.SerialRaw != expectedSerial)
                 throw new IOException("Unter " + Snmp.Address + " antwortet jetzt ein anderes Gerät (Seriennummer " + (now.Serial ?? "?") +
                                       " statt " + expectedSerial + "). Abgebrochen, bitte neu verbinden.");
         }
 
         // Epsons eingebauter "temporaerer Reset" (rw). Braucht nur die Seriennummer, kein
-        // EEPROM-Schluessel. Die Anzahl ist pro Kissen begrenzt (siehe MaintenanceBoxes).
+        // EEPROM-Schluessel. Die Anzahl ist begrenzt; der Statusblock zaehlt die bereits ausgefuehrten (MaintenanceBox.ResetCount).
+        // Die Seriennummer muss genau so gehasht werden, wie der Drucker sie meldet (PrinterStatus.SerialRaw).
         public byte[] TempResetPayload(string serial)
         {
             byte[] hash;
@@ -191,7 +193,14 @@ namespace InkReset
 
         public void TempReset(string serial)
         {
-            byte[] r = Snmp.Get(CtrlOid("rw", TempResetPayload(serial)));
+            byte[] r;
+            // Kein automatisches Wiederholen: Ging nur die Antwort verloren, wuerde ein zweiter Reset verbraucht.
+            try { r = Snmp.Get(CtrlOid("rw", TempResetPayload(serial)), 0); }
+            catch (IOException)
+            {
+                throw new TempResetUnclearException("Der Drucker hat auf den temporären Reset nicht geantwortet. Ob er angekommen ist, ist unklar. " +
+                    "Bitte nicht sofort wiederholen: Schalte den Drucker aus und ein, klicke auf „Neu verbinden“ und sieh nach, ob sich der Reset-Zähler erhöht hat.");
+            }
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!(txt.Contains("rw:") && txt.Contains(":OK;")))
                 throw new IOException("Der Drucker hat den temporären Reset nicht bestätigt (Antwort: " + Printable(txt) + ").");
@@ -224,8 +233,21 @@ namespace InkReset
                 st.Add("Fehler", status.ErrorText);
                 st.Add("Seriennummer", status.Serial ?? "(nicht gemeldet)");
                 foreach (var ink in status.Inks) st.Add("Tinte " + ink.Key, ink.Value + " %");
+                st.Add("Warnungen", status.Warnings.Count == 0 ? "keine" : string.Join(", ", status.Warnings));
                 foreach (var b in status.Boxes)
-                    st.Add("Tintenkissen " + b.Index, b.StateText + (b.ResetCount >= 0 ? ", Epson-Reset-Zähler " + b.ResetCount : ""));
+                    st.Add("Tintenkissen " + b.Index, b.StateText + (b.ResetCount >= 0 ? ", bisher " + b.ResetCount + " temporäre Resets" : ""));
+                if (status.PaperCounts != null)
+                {
+                    st.Add("Blätter gesamt", status.PaperCounts[0].ToString("N0"));
+                    st.Add("Seiten gesamt", status.PaperCounts[1].ToString("N0"));
+                    st.Add("Seiten farbig / schwarzweiß", status.PaperCounts[2].ToString("N0") + " / " + status.PaperCounts[3].ToString("N0"));
+                    st.Add("Leerseiten", status.PaperCounts[4].ToString("N0"));
+                }
+                if (status.CleaningTime != int.MinValue) st.Add("Reinigungszeit (Rohwert)", status.CleaningTime.ToString());
+                if (status.InkReplacements != null)
+                    st.Add("Tintenwechsel S/C/M/Y (unbestätigt)", string.Join(" / ", status.InkReplacements));
+                if (status.MaintenanceBoxReplacements >= 0)
+                    st.Add("Wartungsbox-Wechsel (unbestätigt)", status.MaintenanceBoxReplacements.ToString());
             }
             else if (status != null) st.Add("Statusblock", "keine gültige Antwort");
             list.Add(st);
@@ -257,6 +279,11 @@ namespace InkReset
             foreach (char ch in s) sb.Append(ch >= 32 && ch < 127 ? ch.ToString() : "\\x" + ((int)ch).ToString("X2"));
             return sb.Length == 0 ? "(leer)" : sb.ToString();
         }
+    }
+
+    public class TempResetUnclearException : IOException
+    {
+        public TempResetUnclearException(string message) : base(message) { }
     }
 
     public class InfoSection
@@ -296,7 +323,7 @@ namespace InkReset
     {
         public int Index;
         public int State;        // 0 nicht voll, 1 fast voll, 2 voll
-        public int ResetCount;   // -1 = unbekannt; sonst verbleibende/erfolgte temporaere Resets laut Drucker
+        public int ResetCount;   // -1 = unbekannt; sonst Zahl der bereits ausgefuehrten temporaeren Resets (laut epson_print_conf)
         public string StateText
         {
             get
@@ -316,7 +343,13 @@ namespace InkReset
     {
         public int StatusCode = -1;
         public int ErrorCode = -1;
-        public string Serial;
+        public string Serial;       // zur Anzeige (getrimmt)
+        public string SerialRaw;    // genau wie gemeldet, fuer den rw-Hash und den Geraetevergleich
+        public List<string> Warnings = new List<string>();
+        public long[] PaperCounts;  // normal, Seiten, Farbe, Schwarzweiss, leer (Feld 0x36)
+        public int CleaningTime = int.MinValue;
+        public int[] InkReplacements;   // Feld 0x45, Deutung laut Original unbestaetigt
+        public int MaintenanceBoxReplacements = -1; // Feld 0x46, Deutung laut Original unbestaetigt
         public List<MaintenanceBox> Boxes = new List<MaintenanceBox>();
         public List<KeyValuePair<string, int>> Inks = new List<KeyValuePair<string, int>>();
         public bool Valid;
@@ -329,12 +362,28 @@ namespace InkReset
             { 0x10, "Tintenkissen voll (Zähler übergelaufen)" }, { 0x12, "Doppeleinzug" },
             { 0x22, "Wartungsbox fehlt" }, { 0x37, "Scanner oder Frontabdeckung offen" },
             { 0x41, "Wartung erforderlich" }, { 0x47, "Drucken gesperrt" }, { 0x4A, "Wartungsbox fast voll" },
+            { 0x11, "Warte auf Rückkehr aus der Abreißposition" }, { 0x1A, "Tintenabdeckung offen" },
+            { 0x1C, "Schneidefehler" }, { 0x1D, "Papierstau im Schneidwerk" }, { 0x25, "Rückwärtige Abdeckung offen" },
+            { 0x29, "CD-Fach nicht eingesetzt" }, { 0x2A, "Fehler beim Lesen der Speicherkarte" }, { 0x2B, "Fachabdeckung offen" },
+            { 0x2C, "Tintenpatronen-Überlauf" }, { 0x2F, "Akkuspannung fehlerhaft" }, { 0x30, "Akkutemperatur fehlerhaft" },
+            { 0x31, "Akku leer" }, { 0x33, "Erstbefüllung nicht möglich" }, { 0x36, "Abdeckung der Wartungsbox offen" },
+            { 0x4B, "Treiber passt nicht" },
+        };
+
+        static readonly Dictionary<int, string> WarningTexts = new Dictionary<int, string>
+        {
+            { 0x10, "Tinte niedrig (Schwarz oder Gelb)" }, { 0x11, "Tinte niedrig (Magenta)" }, { 0x12, "Tinte niedrig (Gelb oder Cyan)" },
+            { 0x13, "Tinte niedrig (Cyan oder Mattschwarz)" }, { 0x14, "Tinte niedrig (Fotoschwarz)" }, { 0x15, "Tinte niedrig (Rot)" },
+            { 0x16, "Tinte niedrig (Blau)" }, { 0x17, "Tinte niedrig (Glanzoptimierer)" }, { 0x44, "Nur-Schwarz-Modus" },
+            { 0x51, "Reinigung gesperrt (Cyan)" }, { 0x52, "Reinigung gesperrt (Magenta)" }, { 0x53, "Reinigung gesperrt (Gelb)" },
+            { 0x54, "Reinigung gesperrt (Schwarz)" },
         };
 
         static readonly Dictionary<int, string> InkNames = new Dictionary<int, string>
         {
             { 0x01, "Schwarz" }, { 0x03, "Cyan" }, { 0x04, "Magenta" }, { 0x05, "Gelb" },
             { 0x06, "Hell-Cyan" }, { 0x07, "Hell-Magenta" }, { 0x0A, "Hellschwarz" }, { 0x0B, "Mattschwarz" },
+            { 0x0F, "Hell-Hellschwarz" }, { 0x10, "Orange" }, { 0x11, "Grün" },
         };
 
         // Fehlertext ohne Code, z.B. "Tintenkissen voll (Zähler übergelaufen)"
@@ -371,7 +420,10 @@ namespace InkReset
                     case 4: return "Bereit";
                     case 5: return "Pausiert";
                     case 7: return "Reinigung";
+                    case 8: return "Auslieferungszustand (nicht eingerichtet)";
                     case 10: return "Fährt herunter";
+                    case 15: return "Düsentest";
+                    case 17: return "Lädt";
                     default: return StatusCode < 0 ? "unbekannt" : "Code " + StatusCode;
                 }
             }
@@ -407,7 +459,31 @@ namespace InkReset
                         s.Inks.Add(new KeyValuePair<string, int>(name, d[p + i + 2]));
                     }
                 }
-                else if (type == 0x40) s.Serial = Encoding.ASCII.GetString(d, p, l).Trim('\0', ' ');
+                else if (type == 0x40)
+                {
+                    s.SerialRaw = Encoding.ASCII.GetString(d, p, l);
+                    s.Serial = Snmp.Clean(s.SerialRaw);
+                }
+                else if (type == 0x04)
+                    for (int i = 0; i < l; i++)
+                    {
+                        string w;
+                        s.Warnings.Add(WarningTexts.TryGetValue(d[p + i], out w) ? w : "unbekannte Warnung 0x" + d[p + i].ToString("X2"));
+                    }
+                else if (type == 0x36 && l == 20)
+                {
+                    s.PaperCounts = new long[5];
+                    for (int i = 0; i < 5; i++) s.PaperCounts[i] = BitConverter.ToInt32(d, p + 4 * i);
+                }
+                else if (type == 0x0C && l >= 1 && l <= 4)
+                {
+                    int v = 0;
+                    for (int i = l - 1; i >= 0; i--) v = (v << 8) | d[p + i];
+                    if ((d[p + l - 1] & 0x80) != 0 && l < 4) v -= 1 << (8 * l);
+                    s.CleaningTime = v;
+                }
+                else if (type == 0x45 && l == 4) s.InkReplacements = new int[] { d[p], d[p + 1], d[p + 2], d[p + 3] };
+                else if (type == 0x46 && l == 1) s.MaintenanceBoxReplacements = d[p];
                 else if (type == 0x37 && l >= 1)
                 {
                     int n = d[p];
