@@ -10,15 +10,24 @@ WINTEMP=$(wslpath "$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')")
 BUILD="$WINTEMP/inkreset-build"
 
 rm -rf "$BUILD" && mkdir -p "$BUILD" dist
-cp src/*.cs "$BUILD/"
+cp src/*.cs tools/*.cs res/app.manifest "$BUILD/"
+
+csc() { "$CSC" /nologo /codepage:65001 /warnaserror+ "$@" | tr -d '\r'; return "${PIPESTATUS[0]}"; }
 
 cd "$BUILD"
-common=(/nologo /codepage:65001 /optimize+ /platform:anycpu /r:System.dll /r:System.Core.dll)
-"$CSC" "${common[@]}" /target:exe /out:InkResetProbe.exe Core.cs Snmp.cs Probe.cs | tr -d '\r'
-"$CSC" "${common[@]}" /target:winexe /out:InkReset.exe \
-  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll \
-  Core.cs Snmp.cs MainForm.cs | tr -d '\r'
+# 1. Icon zeichnen
+csc /target:exe /out:MakeIcon.exe /r:System.Drawing.dll MakeIcon.cs
+./MakeIcon.exe InkReset.ico icon-256.png
+
+common=(/optimize+ /platform:anycpu /r:System.dll /r:System.Core.dll)
+# 2. Konsolen-Werkzeug (nur lesen)
+csc "${common[@]}" /target:exe /out:InkResetProbe.exe Core.cs Snmp.cs Probe.cs
+# 3. GUI: alle Quellen ausser den Konsolenprogrammen
+gui_sources=$(ls *.cs | grep -v -x -e Probe.cs -e MakeIcon.cs)
+csc "${common[@]}" /target:winexe /out:InkReset.exe /win32icon:InkReset.ico /win32manifest:app.manifest \
+  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll $gui_sources
 cd - >/dev/null
 
 cp "$BUILD/InkReset.exe" "$BUILD/InkResetProbe.exe" dist/
+cp "$BUILD/InkReset.ico" "$BUILD/icon-256.png" dist/
 echo "Fertig: $(pwd)/dist"
