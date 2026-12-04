@@ -1,0 +1,101 @@
+// InkReset: Inhalt der Hilfe-Seite.
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace InkReset
+{
+    static class HelpContent
+    {
+        public const string LockedTitle = "Dauerhafter Reset über WLAN nicht möglich";
+        public const string LockedText =
+            "Die Firmware dieses Druckers sperrt über das Netzwerk den Speicher (EEPROM), in dem die Zähler liegen. " +
+            "Deshalb funktioniert hier nur Epsons eingebauter temporärer Reset. Einen dauerhaften Reset machen Tools wie " +
+            "WIC Reset deshalb nur per USB-Kabel, und ob diese Firmware ihn über USB erlaubt, ist nicht belegt.";
+
+        // Baut die Hilfe als RTF, damit Abstaende und Einrueckungen sauber sind.
+        public static void Fill(RichTextBox box, Theme t, Font baseFont)
+        {
+            box.BackColor = t.Surface;
+            box.ForeColor = t.Text;
+            var rtf = new System.Text.StringBuilder();
+            int fs = (int)System.Math.Round(baseFont.SizeInPoints * 2);
+            rtf.Append(@"{\rtf1\ansi\deff0{\fonttbl{\f0 " + baseFont.FontFamily.Name + @";}}");
+            rtf.Append(@"{\colortbl;" + Rgb(t.Text) + Rgb(t.SubText) + Rgb(t.Accent) + "}");
+            rtf.Append(@"\viewkind4\uc1\f0\cf1\fs" + fs + " ");
+
+            System.Action<string> H1 = s => rtf.Append(@"\pard\sa160\b\fs" + (fs * 3 / 2) + " " + Esc(s) + @"\b0\fs" + fs + @"\par ");
+            System.Action<string> H2 = s => rtf.Append(@"\pard\sb240\sa80\b\fs" + (fs * 6 / 5) + " " + Esc(s) + @"\b0\fs" + fs + @"\par ");
+            System.Action<string> P = s => rtf.Append(@"\pard\sa120\sl276\slmult1 " + Esc(s) + @"\par ");
+            System.Action<string> Note = s => rtf.Append(@"\pard\sa120\sl276\slmult1\cf2 " + Esc(s) + @"\cf1\par ");
+            // Liste mit haengendem Einzug; lead ist das fette Stichwort
+            System.Action<string, string, string> Item = (mark, lead, s) =>
+                rtf.Append(@"\pard\li400\fi-400\sa80\sl276\slmult1\tx400 " + Esc(mark) + @"\tab\b " + Esc(lead) + @"\b0  " + Esc(s) + @"\par ");
+
+            H1("Hilfe zu InkReset");
+            P("Epson-Drucker zählen mit, wie viel Tinte beim Reinigen der Druckköpfe in die Tintenkissen läuft. " +
+              "Das sind Schwämme im Gehäuse. Erreicht der Zähler einen Grenzwert, sperrt der Drucker und meldet, " +
+              "die Nutzungsdauer der Tintenkissen sei abgelaufen. InkReset setzt diesen Zähler zurück.");
+
+            H2("So gehst du vor");
+            Item("1.", "Drucker wählen:", "InkReset übernimmt die in Windows eingerichteten Epson-Drucker. „Im Netz suchen“ findet auch andere. Du kannst die IP-Adresse auch eintippen.");
+            Item("2.", "Verbinden:", "Liest den Zustand der Tintenkissen aus. Dabei wird nichts verändert.");
+            Item("3.", "Probelauf:", "Mit Haken bei „Probelauf“ zeigt jeder Knopf nur im Protokoll, was er senden würde.");
+            Item("4.", "Ausführen:", "Haken entfernen, Knopf erneut drücken und bestätigen.");
+            Item("5.", "Neu starten:", "Drucker aus- und wieder einschalten, danach erneut verbinden.");
+
+            H2("Die zwei Arten von Reset");
+            Item("•", "Temporärer Reset:", "Eine Funktion, die Epson selbst in die Firmware eingebaut hat. Sie braucht nur die Seriennummer " +
+                 "und funktioniert auch, wenn der Speicher gesperrt ist. Der Drucker läuft danach wieder eine Weile, " +
+                 "Epson begrenzt aber, wie oft das geht.");
+            Item("•", "Dauerhafter Reset:", "Schreibt die Zähler direkt im Speicher des Druckers (EEPROM) auf null. Vorher speichert " +
+                 "InkReset ein Backup, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
+                 "Geht nur, wenn die Firmware den Speicher über das Netzwerk freigibt.");
+
+            H2("Warum geht bei meinem Drucker nur der temporäre Reset?");
+            P("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. Der Drucker " +
+              "antwortet dann mit „NA“ (nicht erlaubt). Das gilt laut dem Projekt epson_print_conf auch für den ET-4800 mit neuer Firmware.");
+            P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb nur über ein USB-Kabel. " +
+              "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt; " +
+              "bei manchen Modellen bleibt der Speicher auch über USB gesperrt. InkReset unterstützt USB derzeit nicht.");
+
+            H2("Wichtig: Der Reset leert die Kissen nicht");
+            P("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
+              "Tausche sie aus (Ersatz-Kits gibt es im Handel) oder leite das Abwasser über einen Schlauch in eine " +
+              "externe Flasche. Sonst kann Tinte aus dem Drucker laufen.");
+
+            H2("Druckerinfos");
+            P("Die Seite „Druckerinfos“ zeigt, was der Drucker über sich meldet: Modell, Firmware, Seriennummer, Laufzeit, " +
+              "gedruckte Seiten, Zustand, Fehler und Tintenkissen. Dabei wird nur gelesen. Die Tintenstände sind Schätzungen " +
+              "des Druckers. EcoTank-Modelle messen den Füllstand nicht.");
+
+            H2("Netzwerk und Daten");
+            P("InkReset spricht nur mit Geräten im eigenen Netz, per SNMP (UDP-Port 161, Community „public“). " +
+              "Es verbindet sich nicht mit dem Internet. Backups landen unter Dokumente\\InkReset.");
+
+            H2("Herkunft und Haftung");
+            Note("Protokoll, Schlüssel und Speicheradressen stammen aus dem freien Projekt epson_print_conf von Ircama " +
+                 "(EUPL-1.2). InkReset ist kein Produkt von Epson. Benutzung auf eigene Gefahr: Ein Eingriff in den " +
+                 "Druckerspeicher kann die Garantie berühren.");
+
+            rtf.Append("}");
+            box.Rtf = rtf.ToString();
+            box.SelectionStart = 0;
+            box.ScrollToCaret();
+        }
+
+        static string Rgb(Color c) { return @"\red" + c.R + @"\green" + c.G + @"\blue" + c.B + ";"; }
+
+        // RTF-Sonderzeichen maskieren, Nicht-ASCII als \uN?
+        static string Esc(string s)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in s)
+            {
+                if (ch == '\\' || ch == '{' || ch == '}') sb.Append('\\').Append(ch);
+                else if (ch > 127) sb.Append(@"\u" + (int)(short)ch + "?");
+                else sb.Append(ch);
+            }
+            return sb.ToString();
+        }
+    }
+}
