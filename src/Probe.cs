@@ -8,7 +8,8 @@ namespace InkReset
     {
         static int Main(string[] args)
         {
-            string host = args.Length > 0 ? args[0] : "192.168.178.37";
+            if (args.Length == 0) { Console.WriteLine("Aufruf: InkResetProbe.exe <ip> [--info] | --discover"); return 2; }
+            string host = args[0];
             try
             {
                 if (host == "--discover")

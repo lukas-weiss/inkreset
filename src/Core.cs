@@ -56,11 +56,15 @@ namespace InkReset
 
         static KeyValuePair<int, byte> P(int a, byte v) { return new KeyValuePair<int, byte>(a, v); }
 
+        // Exakter Vergleich mit den bekannten Beschreibungen, kein Teilstring: "EPSON ET-4800 Series" oder "ET-4800".
         public static PrinterModel Find(string description)
         {
             if (description == null) return null;
+            string d = description.Trim();
             foreach (var m in Known)
-                if (description.IndexOf(m.Name, StringComparison.OrdinalIgnoreCase) >= 0) return m;
+                if (d.Equals("EPSON " + m.Name + " Series", StringComparison.OrdinalIgnoreCase) ||
+                    d.Equals("EPSON " + m.Name, StringComparison.OrdinalIgnoreCase) ||
+                    d.Equals(m.Name, StringComparison.OrdinalIgnoreCase)) return m;
             return null;
         }
 
@@ -161,6 +165,16 @@ namespace InkReset
         {
             byte[] r = Snmp.Get(CtrlOid("st", new byte[] { 1 }));
             return PrinterStatus.Parse(r);
+        }
+
+        // Prueft vor dem Schreiben, ob unter der IP noch dasselbe Geraet antwortet (Seriennummer).
+        public void CheckSameDevice(string expectedSerial)
+        {
+            if (string.IsNullOrEmpty(expectedSerial)) throw new IOException("Die Seriennummer des Druckers ist unbekannt. Bitte neu verbinden.");
+            PrinterStatus now = ReadStatus();
+            if (now.Serial != expectedSerial)
+                throw new IOException("Unter " + Snmp.Address + " antwortet jetzt ein anderes Gerät (Seriennummer " + (now.Serial ?? "?") +
+                                      " statt " + expectedSerial + "). Abgebrochen, bitte neu verbinden.");
         }
 
         // Epsons eingebauter "temporaerer Reset" (rw). Braucht nur die Seriennummer, kein
@@ -413,38 +427,58 @@ namespace InkReset
     // ---------------------------------------------------------------- Backup-Datei
     public static class Backup
     {
+        const long MaxSize = 64 * 1024;
+
+        public class Data
+        {
+            public string Model, Serial, Device;
+            public Dictionary<int, byte> Values = new Dictionary<int, byte>();
+        }
+
         // Format: Kopfzeilen mit "#", danach "adresse=wert" (dezimal).
-        public static string Save(string folder, EpsonPrinter p, Dictionary<int, byte> values)
+        public static string Save(string folder, EpsonPrinter p, string serial, Dictionary<int, byte> values, string reason)
         {
             Directory.CreateDirectory(folder);
-            string file = Path.Combine(folder, "inkreset-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+            string file = Path.Combine(folder, "inkreset-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".txt");
             var sb = new StringBuilder();
             sb.AppendLine("# InkReset EEPROM-Backup");
-            sb.AppendLine("# Drucker: " + p.Description);
-            sb.AppendLine("# Modell: " + p.Model.Name);
+            sb.AppendLine("# Anlass: " + Header(reason));
+            sb.AppendLine("# Drucker: " + Header(p.Description));
+            sb.AppendLine("# Modell: " + Header(p.Model.Name));
+            sb.AppendLine("# Seriennummer: " + Header(serial));
             sb.AppendLine("# Zeit: " + DateTime.Now.ToString("s"));
             foreach (var kv in values) sb.AppendLine(kv.Key + "=" + kv.Value);
-            File.WriteAllText(file, sb.ToString());
+            using (var fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+            using (var w = new StreamWriter(fs, new UTF8Encoding(false)))
+                w.Write(sb.ToString());
             return file;
         }
 
+        // Kopfwerte stammen teils vom Geraet: keine Steuerzeichen, damit sie keine Datenzeilen erzeugen koennen.
+        static string Header(string s) { return Snmp.Clean(s ?? "?"); }
+
         // allowed: nur diese Adressen duerfen in der Datei stehen (Schutz vor beliebigen EEPROM-Schreibzugriffen).
-        public static Dictionary<int, byte> Load(string file, ICollection<int> allowed, out string model)
+        public static Data Load(string file, ICollection<int> allowed)
         {
-            model = null;
-            var d = new Dictionary<int, byte>();
+            if (new FileInfo(file).Length > MaxSize) throw new FormatException("Die Datei ist zu groß für ein InkReset-Backup.");
+            var d = new Data();
             foreach (string line in File.ReadAllLines(file))
             {
                 string t = line.Trim();
-                if (t.StartsWith("# Modell: ")) model = t.Substring(10).Trim();
+                if (t.StartsWith("# Modell: ")) d.Model = t.Substring(10).Trim();
+                else if (t.StartsWith("# Seriennummer: ")) d.Serial = t.Substring(16).Trim();
+                else if (t.StartsWith("# Drucker: ")) d.Device = t.Substring(11).Trim();
                 if (t.Length == 0 || t.StartsWith("#")) continue;
                 string[] kv = t.Split('=');
-                if (kv.Length != 2) throw new FormatException("Ungültige Zeile in der Backup-Datei: " + t);
-                int addr = int.Parse(kv[0]);
+                int addr; byte val;
+                if (kv.Length != 2 || !int.TryParse(kv[0], out addr) || !byte.TryParse(kv[1], out val))
+                    throw new FormatException("Ungültige Zeile in der Backup-Datei: " + Snmp.Clean(t));
                 if (!allowed.Contains(addr))
                     throw new FormatException("Adresse " + addr + " gehört nicht zu den Tintenkissen-Zählern dieses Modells. Die Datei wird nicht verwendet.");
-                d[addr] = byte.Parse(kv[1]);
+                if (d.Values.ContainsKey(addr)) throw new FormatException("Adresse " + addr + " steht doppelt in der Datei.");
+                d.Values[addr] = val;
             }
+            if (d.Values.Count == 0) throw new FormatException("Die Datei enthält keine Werte.");
             return d;
         }
     }

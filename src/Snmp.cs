@@ -31,7 +31,7 @@ namespace InkReset
                 case 0x40:                                      // IpAddress
                     return Data.Length == 4 ? new IPAddress(Data).ToString() : Hex();
                 case 0x04:                                      // Octet String
-                    return IsPrintable() ? Encoding.ASCII.GetString(Data).TrimEnd('\0') : Hex();
+                    return IsPrintable() ? Snmp.Clean(Encoding.ASCII.GetString(Data)) : Hex();
                 default:
                     return Hex();
             }
@@ -69,8 +69,19 @@ namespace InkReset
         public Snmp(string host, string community = "public")
         {
             IPAddress ip;
-            if (!IPAddress.TryParse(host.Trim(), out ip))
-                ip = Dns.GetHostAddresses(host.Trim()).First(a => a.AddressFamily == AddressFamily.InterNetwork);
+            host = host.Trim();
+            bool dotted = System.Text.RegularExpressions.Regex.IsMatch(host, @"^\d{1,3}(\.\d{1,3}){3}$");
+            if (dotted)
+            {
+                if (!IPAddress.TryParse(host, out ip) || host.Split('.').Any(o => int.Parse(o) > 255))
+                    throw new ArgumentException("Ungültige IP-Adresse: " + host);
+            }
+            else if (System.Text.RegularExpressions.Regex.IsMatch(host, @"[A-Za-z]"))
+            {
+                ip = Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+                if (ip == null) throw new ArgumentException("Name nicht auflösbar: " + host);
+            }
+            else throw new ArgumentException("Bitte eine vollständige IP-Adresse wie 192.168.178.37 angeben.");
             endpoint = new IPEndPoint(ip, 161);
             this.community = community;
         }
@@ -83,24 +94,25 @@ namespace InkReset
             {
                 using (var udp = new UdpClient())
                 {
-                    udp.Client.ReceiveTimeout = TimeoutMs;
                     udp.Connect(endpoint);
                     udp.Send(request, request.Length);
+                    // Feste Frist pro Versuch: Fremde oder falsche Pakete verlaengern sie nicht.
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
-                        while (true)
+                        while (clock.ElapsedMilliseconds < TimeoutMs)
                         {
+                            udp.Client.ReceiveTimeout = (int)Math.Max(1, TimeoutMs - clock.ElapsedMilliseconds);
                             IPEndPoint from = null;
                             byte[] resp = udp.Receive(ref from);
                             int respId; SnmpValue value;
-                            if (ParseResponse(resp, out respId, out value) && respId == id) return value;
+                            if (from.Address.Equals(endpoint.Address) && from.Port == endpoint.Port
+                                && ParseResponse(resp, out respId, out value) && respId == id) return value;
                         }
                     }
-                    catch (SocketException)
-                    {
-                        if (attempt >= Retries)
-                            throw new IOException("Keine Antwort vom Drucker (" + endpoint.Address + "). Ist er eingeschaltet und im selben Netz?");
-                    }
+                    catch (SocketException) { }
+                    if (attempt >= Retries)
+                        throw new IOException("Keine Antwort vom Drucker (" + endpoint.Address + "). Ist er eingeschaltet und im selben Netz?");
                 }
             }
         }
@@ -117,7 +129,17 @@ namespace InkReset
         public string GetString(string dottedOid)
         {
             byte[] v = Get(ParseOid(dottedOid));
-            return v == null ? null : Encoding.ASCII.GetString(v).TrimEnd('\0');
+            return v == null ? null : Clean(Encoding.ASCII.GetString(v));
+        }
+
+        // Geraetetexte sind fremde Daten: Steuerzeichen (auch Zeilenumbrueche) durch Leerzeichen ersetzen und kuerzen.
+        public static string Clean(string s)
+        {
+            if (s == null) return null;
+            var sb = new StringBuilder(s.Length);
+            foreach (char ch in s.TrimEnd('\0')) sb.Append(ch < 0x20 || ch == 0x7F ? ' ' : ch);
+            string r = sb.ToString().Trim();
+            return r.Length > 200 ? r.Substring(0, 200) + "…" : r;
         }
 
         public static uint[] ParseOid(string dotted) { return dotted.Split('.').Select(uint.Parse).ToArray(); }
@@ -143,6 +165,7 @@ namespace InkReset
                 int id = new Random().Next(1, 1 << 30);
                 byte[] request = BuildGet("public", id, oid);
                 var targets = LocalTargets().ToList();
+                var asked = new HashSet<string>(targets.Select(a => a.ToString()));
                 // Zwei Runden: In der ersten loest Windows erst per ARP auf und verwirft dabei Pakete.
                 DateTime secondRound = DateTime.UtcNow, until = DateTime.UtcNow.AddMilliseconds(waitMs);
                 bool firstSent = false, secondSent = false;
@@ -165,8 +188,9 @@ namespace InkReset
                         IPEndPoint from = null;
                         byte[] resp = udp.Receive(ref from);
                         int respId; SnmpValue v;
+                        if (from.Port != 161 || !asked.Contains(from.Address.ToString())) continue;
                         if (!ParseResponse(resp, out respId, out v) || respId != id || v == null || v.IsMissing) continue;
-                        string desc = Encoding.ASCII.GetString(v.Data).TrimEnd('\0').Trim();
+                        string desc = Clean(Encoding.ASCII.GetString(v.Data));
                         if (desc.Length == 0) continue;
                         result[from.Address.ToString()] = new Found { Address = from.Address, Description = desc };
                     }

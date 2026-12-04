@@ -430,6 +430,13 @@ namespace InkReset
             finally { SetBusy(false, what); }
         }
 
+        // Beschreibung des Zielgeraets fuer Bestaetigungen
+        string TargetText()
+        {
+            return "Drucker: " + printer.Description + "\nIP-Adresse: " + printer.Snmp.Address +
+                   "\nSeriennummer: " + (status != null ? status.Serial ?? "?" : "?") + "\nFirmware: " + (lastFirmware ?? "?");
+        }
+
         bool Confirm(string text)
         {
             return MessageBox.Show(this, text, "Bitte bestätigen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
@@ -631,11 +638,12 @@ namespace InkReset
                 SetStatus("Probelauf fertig, nichts gesendet");
                 return;
             }
-            if (!Confirm("Epsons eingebauten temporären Reset jetzt ausführen?\n\n" +
+            if (!Confirm("Epsons eingebauten temporären Reset jetzt ausführen?\n\n" + TargetText() + "\n\n" +
                          "Der Drucker läuft danach wieder eine Weile, aber Epson begrenzt, wie oft das geht.\n\n" +
                          "Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.")) return;
             bool ok = await Run("Temporärer Reset", () =>
             {
+                printer.CheckSameDevice(serial);
                 Log("Sende temporären Reset …");
                 printer.TempReset(serial);
                 Log("Der Drucker hat den Reset bestätigt.");
@@ -649,7 +657,8 @@ namespace InkReset
         async Task FullResetAsync()
         {
             bool dry = DryRun;
-            if (!dry && !Confirm("Die Zähler im Druckerspeicher jetzt dauerhaft zurücksetzen?\n\n" +
+            string serial = status != null ? status.Serial : null;
+            if (!dry && !Confirm("Die Zähler im Druckerspeicher jetzt dauerhaft zurücksetzen?\n\n" + TargetText() + "\n\n" +
                                  "Vorher wird automatisch ein Backup in " + BackupFolder + " gespeichert.\n\n" +
                                  "Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.")) return;
             bool ok = await Run("Zurücksetzen", () =>
@@ -665,13 +674,10 @@ namespace InkReset
                     Log("  Es wurde nichts geschrieben.");
                     return;
                 }
-                string file = Backup.Save(BackupFolder, printer, current);
+                printer.CheckSameDevice(serial);
+                string file = Backup.Save(BackupFolder, printer, serial, current, "vor dauerhaftem Reset");
                 Log("Backup gespeichert: " + file);
-                foreach (var kv in model.ResetValues)
-                {
-                    printer.WriteByte(kv.Key, kv.Value);
-                    Log(string.Format("  Adresse {0,4}: {1,3} → {2,3} geprüft", kv.Key, current[kv.Key], kv.Value));
-                }
+                WriteAll(model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file);
                 Log("Fertig.");
             });
             if (ok && !dry) MessageBox.Show(this, "Die Zähler wurden zurückgesetzt.\n\nSchalte den Drucker jetzt aus und wieder ein und klicke danach auf „Verbinden“.",
@@ -686,27 +692,58 @@ namespace InkReset
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 file = dlg.FileName;
             }
-            string model;
-            Dictionary<int, byte> values;
-            try { values = Backup.Load(file, printer.Model.BackupAddresses(), out model); }
+            Backup.Data data;
+            try { data = Backup.Load(file, printer.Model.BackupAddresses()); }
             catch (Exception ex) { Log("Backup nicht verwendbar: " + ex.Message); MessageBox.Show(this, ex.Message, "Backup nicht verwendbar", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
-            if (model != printer.Model.Name)
+            string serial = status != null ? status.Serial : null;
+            string problem = data.Model != printer.Model.Name ? "Das Backup gehört zu Modell " + (data.Model ?? "?") + ", verbunden ist " + printer.Model.Name + "."
+                           : data.Serial != serial ? "Das Backup stammt von einem anderen Gerät (Seriennummer " + (data.Serial ?? "?") + ", verbunden ist " + (serial ?? "?") + ")."
+                           : null;
+            if (problem != null)
             {
-                Log("Das Backup gehört zu Modell " + (model ?? "?") + ", verbunden ist " + printer.Model.Name + ". Abgebrochen.");
+                Log(problem + " Abgebrochen.");
+                MessageBox.Show(this, problem + "\n\nEs wurde nichts geschrieben.", "Backup passt nicht", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            bool dry = DryRun;
-            if (!dry && !Confirm("Backup " + Path.GetFileName(file) + " zurückschreiben (" + values.Count + " Bytes)?")) return;
+
+            // Erst lesen, was jetzt im Speicher steht, damit Bestaetigung und Probelauf die echten Aenderungen zeigen
+            var current = new Dictionary<int, byte>();
+            if (!await Run("Backup prüfen", () => { foreach (var a in data.Values.Keys) current[a] = printer.ReadByte(a); })) return;
+            var changes = data.Values.Where(kv => current[kv.Key] != kv.Value).Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList();
+            Log((DryRun ? "PROBELAUF " : "") + "Wiederherstellen aus " + Path.GetFileName(file) + ": " + changes.Count + " von " + data.Values.Count + " Bytes ändern sich.");
+            foreach (var c in changes) Log(string.Format("  Adresse {0,4}: jetzt {1,3}, Backup {2,3}", c.Item1, c.Item3, c.Item2));
+            if (changes.Count == 0) { Log("  Nichts zu tun."); return; }
+            if (DryRun) { Log("  Es wurde nichts geschrieben."); return; }
+            if (!Confirm("Backup " + Path.GetFileName(file) + " zurückschreiben?\n\n" + TargetText() + "\n\n" +
+                         changes.Count + " Bytes ändern sich (Details im Protokoll). Der jetzige Stand wird vorher gesichert.")) return;
             await Run("Wiederherstellen", () =>
             {
-                foreach (var kv in values)
-                {
-                    if (dry) { Log(string.Format("PROBELAUF  Adresse {0,4}: würde {1,3} schreiben", kv.Key, kv.Value)); continue; }
-                    printer.WriteByte(kv.Key, kv.Value);
-                    Log(string.Format("  Adresse {0,4}: {1,3} geprüft", kv.Key, kv.Value));
-                }
-                Log(dry ? "  Es wurde nichts geschrieben." : "Backup wiederhergestellt.");
+                printer.CheckSameDevice(serial);
+                string snap = Backup.Save(BackupFolder, printer, serial, current, "vor Wiederherstellung von " + Path.GetFileName(file));
+                Log("Jetziger Stand gesichert: " + snap);
+                WriteAll(changes, snap);
+                Log("Backup wiederhergestellt.");
             });
+        }
+
+        // Schreibt (Adresse, neuer Wert, alter Wert) der Reihe nach. Bricht es mittendrin ab, sagt die Meldung, wie es zurueckgeht.
+        void WriteAll(List<Tuple<int, byte, byte>> writes, string backupFile)
+        {
+            int done = 0;
+            try
+            {
+                foreach (var w in writes)
+                {
+                    printer.WriteByte(w.Item1, w.Item2);
+                    done++;
+                    Log(string.Format("  Adresse {0,4}: {1,3} → {2,3} geprüft", w.Item1, w.Item3, w.Item2));
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new IOException(ex.Message + "\n\nAbgebrochen nach " + done + " von " + writes.Count + " Bytes. Den vorherigen Stand kannst du mit " +
+                                      "„Backup wiederherstellen“ und der Datei " + Path.GetFileName(backupFile) + " zurückschreiben.", ex);
+            }
         }
 
         // ------------------------------------------------------------ Druckerinfos

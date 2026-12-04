@@ -22,6 +22,8 @@ Ergebnis in `dist/`: `InkReset.exe` (GUI), `InkResetProbe.exe` (Konsole, liest n
 
 Schalter für Tests: `InkReset.exe --autoconnect`, `--page-info`, `--page-help`, `--theme dark|light`.
 `InkResetProbe.exe <ip>`, `<ip> --info` und `--discover`.
+
+Geräte-Daten (Seriennummer, MAC, IP) erscheinen im Protokoll, in der Zwischenablage und in gespeicherten Info-Dateien. Sie verlassen den Rechner nur, wenn man sie selbst weitergibt.
 `tools/screenshot.ps1` rendert nur das InkReset-Fenster (per `PrintWindow`) in eine PNG-Datei.
 
 ## Herkunft der Daten
