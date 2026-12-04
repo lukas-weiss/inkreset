@@ -6,11 +6,10 @@ namespace InkReset
 {
     static class HelpContent
     {
-        public const string LockedTitle = "Dauerhafter Reset über WLAN nicht möglich";
+        public const string LockedTitle = "Nur temporärer Reset möglich";
         public const string LockedText =
-            "Die Firmware dieses Druckers sperrt über das Netzwerk den Speicher (EEPROM), in dem die Zähler liegen. " +
-            "Deshalb funktioniert hier nur Epsons eingebauter temporärer Reset. Einen dauerhaften Reset machen Tools wie " +
-            "WIC Reset deshalb nur per USB-Kabel, und ob diese Firmware ihn über USB erlaubt, ist nicht belegt.";
+            "Dein Drucker lässt über WLAN nur Epsons eingebauten temporären Reset zu. Den kannst du unten ausführen. " +
+            "Einen dauerhaften Reset sperrt seine Firmware über das Netzwerk.";
 
         // Baut die Hilfe als RTF, damit Abstaende und Einrueckungen sauber sind.
         public static void Fill(RichTextBox box, Theme t, Font baseFont)
@@ -39,8 +38,8 @@ namespace InkReset
             H2("So gehst du vor");
             Item("1.", "Drucker wählen:", "InkReset übernimmt die in Windows eingerichteten Epson-Drucker. „Im Netz suchen“ findet auch andere. Du kannst die IP-Adresse auch eintippen.");
             Item("2.", "Verbinden:", "Liest den Zustand der Tintenkissen aus. Dabei wird nichts verändert.");
-            Item("3.", "Probelauf:", "Mit Haken bei „Probelauf“ zeigt jeder Knopf nur im Protokoll, was er senden würde.");
-            Item("4.", "Ausführen:", "Haken entfernen, Knopf erneut drücken und bestätigen.");
+            Item("3.", "Probelauf:", "Mit Haken bei „Probelauf“ zeigt jede Schaltfläche nur im Protokoll, was er senden würde.");
+            Item("4.", "Ausführen:", "Haken entfernen, Schaltfläche erneut drücken und bestätigen.");
             Item("5.", "Neu starten:", "Drucker aus- und wieder einschalten, danach erneut verbinden.");
 
             H2("Die zwei Arten von Reset");
@@ -53,7 +52,7 @@ namespace InkReset
 
             H2("Warum geht bei meinem Drucker nur der temporäre Reset?");
             P("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. Der Drucker " +
-              "antwortet dann mit „NA“ (nicht erlaubt). Das gilt laut dem Projekt epson_print_conf auch für den ET-4800 mit neuer Firmware.");
+              "antwortet dann mit „NA“ (nicht erlaubt). Das ist auch beim ET-4800 mit neuerer Firmware so.");
             P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb nur über ein USB-Kabel. " +
               "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt; " +
               "bei manchen Modellen bleibt der Speicher auch über USB gesperrt. InkReset unterstützt USB derzeit nicht.");

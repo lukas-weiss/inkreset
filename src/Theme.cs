@@ -11,6 +11,7 @@ namespace InkReset
     {
         public bool Dark;
         public Color Back, Surface, SurfaceAlt, Text, SubText, Border, Accent, AccentText, AccentHover;
+        public Color Disabled;
         public Color Good, Warn, Bad, InfoBack, InfoBorder, WarnBack, WarnBorder;
 
         public static Theme Current = Detect();
@@ -59,6 +60,7 @@ namespace InkReset
                 t.InfoBack = Color.FromArgb(0xEB, 0xF3, 0xFC); t.InfoBorder = Color.FromArgb(0xC7, 0xDC, 0xF2);
                 t.WarnBack = Color.FromArgb(0xFF, 0xF4, 0xCE); t.WarnBorder = Color.FromArgb(0xF0, 0xD8, 0x8A);
             }
+            t.Disabled = dark ? Color.FromArgb(0x8F, 0x8F, 0x8F) : Color.FromArgb(0x8A, 0x8A, 0x8A);
             t.AccentText = Luma(accent) > 0.6 ? Color.Black : Color.White;
             t.AccentHover = Blend(accent, dark ? Color.White : Color.Black, 0.12);
             return t;
@@ -70,7 +72,7 @@ namespace InkReset
             {
                 Dark = false, Back = SystemColors.Window, Surface = SystemColors.Window, SurfaceAlt = SystemColors.Window,
                 Text = SystemColors.WindowText, SubText = SystemColors.WindowText, Border = SystemColors.WindowText,
-                Accent = SystemColors.Highlight, AccentText = SystemColors.HighlightText, AccentHover = SystemColors.Highlight,
+                Disabled = SystemColors.GrayText, Accent = SystemColors.Highlight, AccentText = SystemColors.HighlightText, AccentHover = SystemColors.Highlight,
                 Good = SystemColors.WindowText, Warn = SystemColors.WindowText, Bad = SystemColors.WindowText,
                 InfoBack = SystemColors.Window, InfoBorder = SystemColors.WindowText, WarnBack = SystemColors.Window, WarnBorder = SystemColors.WindowText,
             };
@@ -121,6 +123,12 @@ namespace InkReset
                 DwmSetWindowAttribute(f.Handle, 20, ref on, 4);    // DWMWA_USE_IMMERSIVE_DARK_MODE
             }
             catch { }
+        }
+
+        // Kombinationsfeld: Windows bringt dafuer ein eigenes dunkles Design mit ("DarkMode_CFD").
+        public void ApplyCombo(ComboBox c)
+        {
+            try { SetWindowTheme(c.Handle, Dark ? "DarkMode_CFD" : null, null); } catch { }
         }
 
         // Bildlaufleisten und Kopfzeilen im passenden Windows-Stil zeichnen lassen.

@@ -128,13 +128,13 @@ namespace InkReset
             {
                 fill = !Enabled ? Theme.Blend(t.Surface, t.SubText, 0.25) : down ? Theme.Blend(t.Accent, t.Back, 0.2) : hover ? t.AccentHover : t.Accent;
                 stroke = fill;
-                fore = Enabled ? t.AccentText : t.SubText;
+                fore = Enabled ? t.AccentText : t.Disabled;
             }
             else
             {
                 fill = !Enabled ? t.Surface : down ? Theme.Blend(t.SurfaceAlt, t.Text, 0.08) : hover ? Theme.Blend(t.SurfaceAlt, t.Text, 0.05) : t.SurfaceAlt;
                 stroke = t.Border;
-                fore = Enabled ? t.Text : Theme.Blend(t.SubText, t.Surface, 0.35);
+                fore = Enabled ? t.Text : t.Disabled;
             }
             using (var path = Draw.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 5))
             using (var b = new SolidBrush(fill))
@@ -144,8 +144,8 @@ namespace InkReset
                 g.DrawPath(p, path);
             }
             if (Focused && ShowFocusCues)
-                using (var path = Draw.Round(new RectangleF(2.5f, 2.5f, Width - 5.5f, Height - 5.5f), 4))
-                using (var p = new Pen(Primary ? t.AccentText : t.Accent, 1.5f))
+                using (var path = Draw.Round(new RectangleF(2, 2, Width - 5, Height - 5), 4))
+                using (var p = new Pen(Primary ? t.AccentText : t.Text, 2f))
                     g.DrawPath(p, path);
 
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
@@ -178,9 +178,14 @@ namespace InkReset
 
         public override Size GetPreferredSize(Size proposed)
         {
-            Size t = TextRenderer.MeasureText(Text, new Font(Font, FontStyle.Bold));
+            Size t;
+            using (var f = new Font(Font, FontStyle.Bold)) t = TextRenderer.MeasureText(Text, f, Size.Empty, TextFormatFlags.NoPrefix);
             return new Size(t.Width + 28, (int)(Font.Height * 2.4));
         }
+
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Size = GetPreferredSize(Size.Empty); }
+        protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Size = GetPreferredSize(Size.Empty); }
+        protected override void OnParentChanged(EventArgs e) { base.OnParentChanged(e); Size = GetPreferredSize(Size.Empty); }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
@@ -204,14 +209,15 @@ namespace InkReset
                     g.FillPath(b, path);
             using (var f = new Font(Font, selected ? FontStyle.Bold : FontStyle.Regular))
                 TextRenderer.DrawText(g, Text, f, new Rectangle(0, 0, Width, Height - 4), selected ? t.Text : t.SubText,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             if (selected)
                 using (var path = Draw.Round(new RectangleF(Width / 2f - 12, Height - 5, 24, 3), 1.5f))
                 using (var b = new SolidBrush(t.Accent))
                     g.FillPath(b, path);
             if (Focused && ShowFocusCues)
-                using (var p = new Pen(t.Accent) { DashStyle = DashStyle.Dot })
-                    g.DrawRectangle(p, 1, 3, Width - 3, Height - 9);
+                using (var path = Draw.Round(new RectangleF(1, 2, Width - 3, Height - 7), 4))
+                using (var p = new Pen(t.Text, 2f))
+                    g.DrawPath(p, path);
         }
     }
 
@@ -256,7 +262,7 @@ namespace InkReset
         protected override void OnFontChanged(EventArgs e)
         {
             base.OnFontChanged(e);
-            Title.Font = new Font(Font, FontStyle.Bold);
+            Title.Font = new Font("Segoe UI Semibold", Font.Size);
             Icon.Font = Draw.IconFont(Font.Size * 1.5f);
         }
 

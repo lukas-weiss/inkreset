@@ -19,7 +19,7 @@ namespace InkReset
         readonly PictureBox logo = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom, Width = 40, Height = 40, Margin = new Padding(0, 2, 12, 0) };
         readonly Label appTitle = new Label { Text = "InkReset", AutoSize = true, Margin = new Padding(0) };
         readonly Label appSub = new Label { Text = "Tintenkissen-Zähler von Epson-Druckern auslesen und zurücksetzen", AutoSize = true, Margin = new Padding(1, 2, 0, 0) };
-        readonly ComboBox printerBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Width = 380, Margin = new Padding(0, 4, 8, 0) };
+        readonly ComboBox printerBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Width = 400, Margin = new Padding(0, 7, 8, 0) };
         readonly FlatButton searchBtn = new FlatButton { Text = "Im Netz suchen", Glyph = "" };
         readonly FlatButton connectBtn = new FlatButton { Text = "Verbinden", Primary = true, Glyph = "" };
         readonly NavButton navReset = new NavButton { Text = "Übersicht & Reset" };
@@ -35,16 +35,22 @@ namespace InkReset
         // Seite Übersicht & Reset
         readonly Banner hintBanner = new Banner { Dock = DockStyle.Top };
         readonly Card stateCard = new Card { Dock = DockStyle.Top, AutoSize = true, Visible = false };
-        readonly Label deviceLabel = new WrapLabel();
+        readonly Label deviceLabel = new WrapLabel { Margin = new Padding(0) };
         readonly TableLayoutPanel padsTable = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Margin = new Padding(0, 10, 0, 0) };
         readonly Banner lockedBanner = new Banner { Dock = DockStyle.Top, Visible = false };
         readonly Card actionCard = new Card { Dock = DockStyle.Top, AutoSize = true };
-        readonly CheckBox dryRunBox = new CheckBox { Text = "Probelauf: nur im Protokoll zeigen, was gesendet würde", Checked = true, AutoSize = true, Margin = new Padding(0, 8, 0, 6) };
+        readonly CheckBox dryRunBox = new CheckBox { Text = "Probelauf – nichts an den Drucker senden", Checked = true, AutoSize = true, Margin = new Padding(0, 10, 0, 2) };
+        readonly Label dryRunWarn = new WrapLabel { Text = "Probelauf aus: Der nächste Klick sendet wirklich an den Drucker.", Visible = false, Margin = new Padding(0, 0, 0, 6) };
+        readonly Label stateHeadline = new WrapLabel { Margin = new Padding(0, 2, 0, 4) };
+        readonly Label deviceSub = new WrapLabel { Margin = new Padding(0, 2, 0, 0) };
+        readonly FlatButton logToggleBtn = new FlatButton { Text = "Einblenden" };
+        readonly Dictionary<Control, Panel> slots = new Dictionary<Control, Panel>();
+        bool logOpen;
         readonly FlatButton tempResetBtn = new FlatButton { Text = "Temporärer Reset", Primary = true, Enabled = false };
         readonly FlatButton fullResetBtn = new FlatButton { Text = "Dauerhaft zurücksetzen", Enabled = false };
         readonly FlatButton restoreBtn = new FlatButton { Text = "Backup wiederherstellen …", Enabled = false };
-        readonly Label actionHint = new WrapLabel { Margin = new Padding(0, 10, 0, 0) };
-        readonly Card logCard = new Card { Dock = DockStyle.Top, Height = 220 };
+        readonly Label actionHint = new WrapLabel { Margin = new Padding(0, 6, 0, 0) };
+        readonly Card logCard = new Card { Dock = DockStyle.Top, Height = 60 };
         readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, WordWrap = true };
         readonly FlatButton copyLogBtn = new FlatButton { Text = "Kopieren", Glyph = "" };
 
@@ -95,10 +101,10 @@ namespace InkReset
             startArgs = args;
             themeForced = args.Contains("--theme");
             Text = "InkReset";
-            Font = new Font("Segoe UI", 9.75f);
+            Font = new Font("Segoe UI", 10.5f);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(900, 760);
-            MinimumSize = new Size(760, 620);
+            ClientSize = new Size(960, 820);
+            MinimumSize = new Size(800, 640);
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             try { logo.Image = new Icon(Icon, 48, 48).ToBitmap(); } catch { }
@@ -150,6 +156,7 @@ namespace InkReset
             pageHost.Controls.Add(pageInfo);
             pageHost.Controls.Add(pageHelp);
 
+            header.TabIndex = 0; printerRow.TabIndex = 1; nav.TabIndex = 2; pageHost.TabIndex = 3; statusBar.TabIndex = 4;
             // Reihenfolge: Fill zuerst, dann die angedockten Leisten von innen nach aussen
             Controls.Add(pageHost);
             Controls.Add(navLine);
@@ -179,59 +186,86 @@ namespace InkReset
             return new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, Margin = new Padding(0) };
         }
 
-        static Panel Gap(int h) { return new Panel { Dock = DockStyle.Top, Height = h }; }
+
+        // Jede Karte steckt in einem Rahmen mit Abstand nach unten; ausgeblendet wird der Rahmen, damit keine Luecken bleiben.
+        Panel Slot(Control c)
+        {
+            var slot = new Panel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 12) };
+            c.Dock = DockStyle.Top;
+            slot.Controls.Add(c);
+            slots[c] = slot;
+            return slot;
+        }
+
+        void ShowCard(Control c, bool visible) { slots[c].Visible = visible; c.Visible = true; }
 
         void BuildResetPage()
         {
             var s = Stack();
             s.Controls.Add(Heading("Zustand"));
+            s.Controls.Add(stateHeadline);
             s.Controls.Add(deviceLabel);
+            s.Controls.Add(deviceSub);
+            subLabels.Add(deviceSub);
             s.Controls.Add(padsTable);
             stateCard.Controls.Add(s);
             cards.Add(stateCard);
 
             var a = Stack();
             a.Controls.Add(Heading("Zurücksetzen"));
-            a.Controls.Add(Sub("Der temporäre Reset ist Epsons eigene Funktion. Der dauerhafte Reset schreibt direkt in den Druckerspeicher und braucht dafür dessen Freigabe."));
+            a.Controls.Add(Sub("Der temporäre Reset ist Epsons eigene Funktion. Der dauerhafte Reset schreibt direkt in den Speicher des Druckers und geht nur, wenn der Drucker das zulässt."));
+            actionHint.Text = "⚠  Ein Reset leert die Tintenkissen nicht. Tausche sie oder leite das Abwasser in eine externe Flasche, sonst kann Tinte auslaufen.";
+            a.Controls.Add(actionHint);
             a.Controls.Add(dryRunBox);
-            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 0) };
+            a.Controls.Add(dryRunWarn);
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 4, 0, 0) };
             foreach (var b in new[] { tempResetBtn, fullResetBtn, restoreBtn }) { b.Margin = new Padding(0, 0, 8, 4); row.Controls.Add(b); }
             a.Controls.Add(row);
-            a.Controls.Add(actionHint);
-            subLabels.Add(actionHint);
-            actionHint.Text = "Wichtig: Ein Reset leert die Tintenkissen nicht. Tausche sie oder leite das Abwasser in eine externe Flasche, sonst kann Tinte auslaufen.";
             actionCard.Controls.Add(a);
             cards.Add(actionCard);
 
-            var logHead = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(0) };
+            var logHead = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new Padding(0) };
             logHead.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             logHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var lh = Heading("Protokoll");
+            logHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var lh = Heading("Protokoll (Details)");
             lh.Margin = new Padding(0, 6, 0, 0);
             logHead.Controls.Add(lh, 0, 0);
-            copyLogBtn.Margin = new Padding(0, 0, 0, 6);
+            copyLogBtn.Margin = new Padding(0, 0, 8, 6);
+            logToggleBtn.Margin = new Padding(0, 0, 0, 6);
             logHead.Controls.Add(copyLogBtn, 1, 0);
+            logHead.Controls.Add(logToggleBtn, 2, 0);
+            log.Visible = false;
             logCard.Controls.Add(log);
             logCard.Controls.Add(logHead);
             cards.Add(logCard);
 
             lockedBanner.Title.Text = HelpContent.LockedTitle;
             lockedBanner.Body.Text = HelpContent.LockedText;
-            lockedBanner.Link.Text = "Mehr dazu in der Hilfe";
+            lockedBanner.Link.Text = "Warum? – Hilfe";
             lockedBanner.Link.Visible = true;
             cards.Add(lockedBanner);
             cards.Add(hintBanner);
 
             // Dock=Top stapelt von unten nach oben: das zuletzt Hinzugefuegte steht oben
-            pageReset.Controls.Add(logCard);
-            pageReset.Controls.Add(Gap(12));
-            pageReset.Controls.Add(actionCard);
-            pageReset.Controls.Add(Gap(12));
-            pageReset.Controls.Add(lockedBanner);
-            pageReset.Controls.Add(Gap(12));
-            pageReset.Controls.Add(stateCard);
-            pageReset.Controls.Add(Gap(12));
-            pageReset.Controls.Add(hintBanner);
+            pageReset.Controls.Add(Slot(logCard));
+            pageReset.Controls.Add(Slot(actionCard));
+            pageReset.Controls.Add(Slot(lockedBanner));
+            pageReset.Controls.Add(Slot(stateCard));
+            pageReset.Controls.Add(Slot(hintBanner));
+            slots[hintBanner].TabIndex = 0; slots[stateCard].TabIndex = 1; slots[lockedBanner].TabIndex = 2;
+            slots[actionCard].TabIndex = 3; slots[logCard].TabIndex = 4;
+            ShowCard(stateCard, false);
+            ShowCard(lockedBanner, false);
+        }
+
+        void ToggleLog()
+        {
+            logOpen = !logOpen;
+            log.Visible = logOpen;
+            logCard.Height = logOpen ? 260 : 60;
+            logToggleBtn.Text = logOpen ? "Ausblenden" : "Einblenden";
+            if (logOpen) { log.SelectionStart = log.TextLength; log.ScrollToCaret(); pageReset.ScrollControlIntoView(slots[logCard]); }
         }
 
         void BuildInfoPage()
@@ -268,6 +302,7 @@ namespace InkReset
             navInfo.Click += (s, e) => SelectPage(navInfo);
             navHelp.Click += (s, e) => SelectPage(navHelp);
             lockedBanner.Link.LinkClicked += (s, e) => SelectPage(navHelp);
+            logToggleBtn.Click += (s, e) => ToggleLog();
             dryRunBox.CheckedChanged += (s, e) => UpdateButtons();
             printerBox.TextChanged += (s, e) => UpdateButtons();
             searchBtn.Click += async (s, e) => await SearchAsync(true);
@@ -282,7 +317,7 @@ namespace InkReset
             infoSaveBtn.Click += (s, e) => SaveInfo();
             infoList.DrawColumnHeader += DrawInfoHeader;
             infoList.DrawSubItem += DrawInfoSubItem;
-            infoList.Resize += (s, e) => infoList.Columns[1].Width = Math.Max(200, infoList.ClientSize.Width - infoList.Columns[0].Width);
+            infoList.Resize += (s, e) => FitInfoColumns();
             SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
             FormClosed += (s, e) => SystemEvents.UserPreferenceChanged -= OnSystemThemeChanged;
             HandleCreated += (s, e) => Theme.Current.ApplyTitleBar(this);
@@ -298,7 +333,12 @@ namespace InkReset
                     await ConnectAsync();
                     if (startArgs.Contains("--page-info")) await LoadInfoAsync();
                 }
-                else if (printerBox.Items.Count == 0) await SearchAsync(false);
+                else if (printerBox.Items.Count == 0)
+                {
+                    await SearchAsync(false);
+                    if (printerBox.Items.Count == 0)
+                        ShowHint(false, "Kein Drucker gefunden", "Im Netz hat kein Epson-Drucker geantwortet. Prüfe, ob er eingeschaltet und im selben WLAN ist, und klicke auf „Im Netz suchen“. Die IP-Adresse kannst du auch von Hand eintragen; sie steht im Druckermenü unter den WLAN-Einstellungen.");
+                }
             };
         }
 
@@ -328,8 +368,10 @@ namespace InkReset
             SuspendLayout();
             BackColor = t.Back;
             ForeColor = t.Text;
-            appTitle.Font = new Font(Font.FontFamily, Font.Size * 1.7f, FontStyle.Bold);
-            foreach (var l in headingLabels) l.Font = new Font(Font.FontFamily, Font.Size * 1.12f, FontStyle.Bold);
+            appTitle.Font = new Font("Segoe UI Semibold", 20f);
+            foreach (var l in headingLabels) l.Font = new Font("Segoe UI Semibold", 12f);
+            stateHeadline.Font = new Font("Segoe UI Semibold", Font.Size);
+            dryRunWarn.ForeColor = actionHint.ForeColor = t.Warn;
             foreach (var l in subLabels) l.ForeColor = t.SubText;
             foreach (var c in cards) { c.Fill = t.Surface; c.Stroke = t.Border; }
             ApplyTo(this, t);
@@ -340,15 +382,15 @@ namespace InkReset
             log.Font = new Font("Consolas", Font.Size - 0.75f);
             printerBox.BackColor = t.Dark ? t.SurfaceAlt : SystemColors.Window;
             printerBox.ForeColor = t.Text;
-            printerBox.FlatStyle = t.Dark ? FlatStyle.Flat : FlatStyle.Standard;
             HelpContent.Fill(help, t, Font);
             if (IsHandleCreated) t.ApplyTitleBar(this);
-            foreach (Control c in new Control[] { log, infoList, help, printerBox, pageReset })
+            foreach (Control c in new Control[] { log, infoList, help, pageReset })
             {
                 var cc = c;
                 if (cc.IsHandleCreated) t.ApplyNative(cc);
                 else cc.HandleCreated += (s, e) => Theme.Current.ApplyNative(cc);
             }
+            if (printerBox.IsHandleCreated) t.ApplyCombo(printerBox); else printerBox.HandleCreated += (s, e) => Theme.Current.ApplyCombo(printerBox);
             if (printer != null) RenderPads();
             ResumeLayout(true);
             Invalidate(true);
@@ -387,8 +429,11 @@ namespace InkReset
             hintBanner.Title.Text = title;
             hintBanner.Body.Text = text;
             hintBanner.SetKind(warning);
-            hintBanner.Visible = true;
+            ShowCard(hintBanner, true);
+            if (IsHandleCreated) BeginInvoke(new Action(() => pageReset.AutoScrollPosition = Point.Empty));
         }
+
+        void HideHint() { ShowCard(hintBanner, false); }
 
         bool DryRun { get { return dryRunBox.Checked; } }
 
@@ -404,16 +449,17 @@ namespace InkReset
         void UpdateButtons()
         {
             bool connected = printer != null && printer.Model != null;
-            connectBtn.Enabled = printerBox.Enabled = !busy;
+            connectBtn.Enabled = !busy;
             searchBtn.Enabled = !busy && !searching;
             tempResetBtn.Enabled = !busy && connected && status != null && !string.IsNullOrEmpty(status.Serial);
-            fullResetBtn.Enabled = !busy && connected && eepromOk;
-            restoreBtn.Enabled = !busy && connected && eepromOk;
+            fullResetBtn.Enabled = restoreBtn.Enabled = !busy && connected && eepromOk;
+            // Ohne Speicherzugriff gibt es die beiden Aktionen nicht; der Hinweis oben erklaert warum.
+            fullResetBtn.Visible = restoreBtn.Visible = !connected || eepromOk;
             infoRefreshBtn.Enabled = !busy && printerBox.Text.Trim().Length > 0;
             infoCopyBtn.Enabled = infoSaveBtn.Enabled = !busy && lastInfo != null;
-            string suffix = DryRun ? " (Probelauf)" : "";
-            tempResetBtn.Text = "Temporärer Reset" + suffix;
-            fullResetBtn.Text = "Dauerhaft zurücksetzen" + suffix;
+            tempResetBtn.Text = DryRun ? "Temporärer Reset (Probelauf)" : "Temporären Reset ausführen …";
+            fullResetBtn.Text = DryRun ? "Dauerhaft zurücksetzen (Probelauf)" : "Dauerhaft zurücksetzen …";
+            dryRunWarn.Visible = !DryRun;
             dryRunBox.Font = new Font(Font, DryRun ? FontStyle.Bold : FontStyle.Regular);
         }
 
@@ -424,7 +470,8 @@ namespace InkReset
             catch (Exception ex)
             {
                 Log("FEHLER bei " + what + ": " + ex.Message);
-                MessageBox.Show(this, ex.Message, "Fehler bei " + what, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                SelectPage(navReset);
+                ShowHint(true, "Fehler bei " + what, ex.Message);
                 return false;
             }
             finally { SetBusy(false, what); }
@@ -502,12 +549,14 @@ namespace InkReset
         {
             if (searching) return;
             searching = true;
+            searchBtn.Text = "Suche …";
             SetBusy(busy, "");
             Log("Suche Drucker im lokalen Netz (SNMP) …");
             List<Snmp.Found> found = null;
             try { found = await Task.Run(() => Snmp.Discover()); }
             catch (Exception ex) { Log("Suche fehlgeschlagen: " + ex.Message); }
             searching = false;
+            searchBtn.Text = "Im Netz suchen";
             SetBusy(busy, "");
             if (found == null) return;
             var epson = found.Where(f => f.Description.IndexOf("EPSON", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
@@ -517,8 +566,7 @@ namespace InkReset
             {
                 Log("Kein Epson-Drucker gefunden.");
                 if (userStarted)
-                    MessageBox.Show(this, "Im lokalen Netz hat kein Epson-Drucker geantwortet.\n\nIst der Drucker eingeschaltet und im selben WLAN? Die IP-Adresse steht im Druckermenü unter den WLAN- bzw. Netzwerkeinstellungen und kann oben auch von Hand eingetragen werden.",
-                        "Kein Drucker gefunden", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    ShowHint(false, "Kein Drucker gefunden", "Im Netz hat kein Epson-Drucker geantwortet. Prüfe, ob er eingeschaltet und im selben WLAN ist. Die IP-Adresse kannst du auch von Hand eintragen; sie steht im Druckermenü unter den WLAN-Einstellungen.");
             }
             else if (userStarted) printerBox.DroppedDown = true;
         }
@@ -535,6 +583,7 @@ namespace InkReset
             EpsonPrinter p = null;
             PrinterStatus st = null;
 
+            connectBtn.Text = "Verbinde …";
             bool ok = await Run("Verbinden", () =>
             {
                 Log("Verbinde mit " + host + " …");
@@ -550,13 +599,18 @@ namespace InkReset
                 }
                 catch (Exception ex) { eepromError = ex.Message; levels.Clear(); }
             });
+            connectBtn.Text = "Verbinden";
             if (!ok || p == null || p.Description == null)
             {
-                stateCard.Visible = lockedBanner.Visible = false;
-                ShowHint(true, "Keine Verbindung", "Der Drucker unter " + host + " hat nicht geantwortet. Ist er eingeschaltet und im selben Netz?");
+                ShowCard(stateCard, false);
+                ShowCard(lockedBanner, false);
+                connectBtn.Primary = true;
+                ShowHint(true, "Keine Verbindung", "Der Drucker unter " + host + " antwortet nicht. Prüfe, ob er eingeschaltet und im selben WLAN ist, und klicke erneut auf „Verbinden“.");
                 UpdateButtons();
                 return;
             }
+            connectBtn.Primary = false;
+            connectBtn.Text = "Neu verbinden";
             printer = p;
             status = st;
             eepromOk = p.Model != null && eepromError == null;
@@ -569,9 +623,11 @@ namespace InkReset
             }
             foreach (var l in levels) Log(l.Item1 + ": " + l.Item2.ToString("0.00") + " %");
             if (status != null) foreach (var b in status.Boxes) Log("Tintenkissen " + b.Index + ": " + b.StateText);
+            HideHint();
             RenderPads();
             UpdateButtons();
-            pageReset.AutoScrollPosition = new Point(0, 0);
+            if (tempResetBtn.Enabled) tempResetBtn.Focus();
+            BeginInvoke(new Action(() => pageReset.AutoScrollPosition = Point.Empty));
         }
 
         void RenderPads()
@@ -581,15 +637,22 @@ namespace InkReset
             padsTable.SuspendLayout();
             padsTable.Controls.Clear();
             padsTable.RowStyles.Clear();
-            var lines = new List<string> { printer.Description + (lastFirmware != null ? "  ·  Firmware " + lastFirmware : "") };
-            if (status != null && status.Valid)
-                lines.Add("Zustand: " + status.StatusText + (status.ErrorCode >= 0 ? "  ·  Fehler: " + status.ErrorText : "") + "  ·  Seriennummer " + (status.Serial ?? "?"));
-            deviceLabel.Text = string.Join(Environment.NewLine, lines);
-            stateCard.Visible = true;
+            bool full = status != null && status.Boxes.Any(b => b.State >= 2);
+            stateHeadline.Text = full ? "Tintenkissen voll – der Drucker sperrt deshalb" : status != null && status.Valid ? "Drucker meldet: " + status.StatusText : "";
+            stateHeadline.ForeColor = full ? t.Bad : t.Text;
+            stateHeadline.Visible = stateHeadline.Text.Length > 0;
+            string message = status == null || !status.Valid ? "keine Statusmeldung" : status.ErrorCode >= 0 ? status.ErrorName : status.StatusText;
+            deviceLabel.Text = "Meldung des Druckers: " + message;
+            var sub = new List<string> { printer.Description };
+            if (lastFirmware != null) sub.Add("Firmware " + lastFirmware);
+            if (status != null && status.Serial != null) sub.Add("Seriennummer " + status.Serial);
+            if (status != null && status.ErrorCode >= 0) sub.Add("Code 0x" + status.ErrorCode.ToString("X2"));
+            deviceSub.Text = string.Join("  ·  ", sub);
+            ShowCard(stateCard, true);
 
             if (printer.Model == null)
             {
-                lockedBanner.Visible = false;
+                ShowCard(lockedBanner, false);
                 ShowHint(true, "Modell nicht unterstützt", "InkReset kennt bisher nur: " + string.Join(", ", PrinterModel.Known.Select(m => m.Name)) + ". Die Druckerinfos lassen sich trotzdem abrufen.");
                 padsTable.ResumeLayout();
                 return;
@@ -597,16 +660,11 @@ namespace InkReset
             if (status != null)
                 foreach (var b in status.Boxes)
                     AddPadRow("Tintenkissen " + b.Index, b.StateText, b.State >= 2 ? t.Bad : b.State == 1 ? t.Warn : t.Good,
-                        b.ResetCount >= 0 ? "Epson-Reset-Zähler " + b.ResetCount : "");
+                        b.ResetCount >= 0 ? "Reset-Zähler laut Drucker: " + b.ResetCount : "");
             foreach (var l in lastLevels)
                 AddPadRow(l.Item1, l.Item2.ToString("0.0") + " %", l.Item2 >= 100 ? t.Bad : l.Item2 >= 90 ? t.Warn : t.Good, "laut Speicher");
             padsTable.ResumeLayout();
-
-            lockedBanner.Visible = !eepromOk;
-            bool full = status != null && status.Boxes.Any(b => b.State >= 2);
-            if (full) ShowHint(true, "Tintenkissen voll", "Der Drucker hat mindestens ein Tintenkissen als voll gemeldet und sperrt deshalb. " +
-                (eepromOk ? "Du kannst den Zähler unten zurücksetzen." : "Unten kannst du den temporären Reset ausführen."));
-            else hintBanner.Visible = false;
+            ShowCard(lockedBanner, !eepromOk);
         }
 
         void AddPadRow(string name, string value, Color color, string extra)
@@ -634,8 +692,9 @@ namespace InkReset
                 Log("PROBELAUF temporärer Reset:");
                 Log("  Befehl „rw“ mit Modus 01 00 und SHA-1 der Seriennummer " + serial);
                 Log("  Daten: " + BitConverter.ToString(payload).Replace("-", " "));
-                Log("  Es wurde nichts gesendet. Haken bei „Probelauf“ entfernen, um es wirklich auszuführen.");
-                SetStatus("Probelauf fertig, nichts gesendet");
+                Log("  Es wurde nichts gesendet.");
+                ShowHint(false, "Probelauf beendet – nichts gesendet", "Der temporäre Reset würde den Befehl „rw“ mit der Seriennummer " + serial +
+                    " an " + printer.Snmp.Address + " senden. Zum Ausführen den Haken bei „Probelauf“ entfernen und die Schaltfläche erneut drücken. Details stehen im Protokoll.");
                 return;
             }
             if (!Confirm("Epsons eingebauten temporären Reset jetzt ausführen?\n\n" + TargetText() + "\n\n" +
@@ -648,8 +707,7 @@ namespace InkReset
                 printer.TempReset(serial);
                 Log("Der Drucker hat den Reset bestätigt.");
             });
-            if (ok) MessageBox.Show(this, "Der Drucker hat den Reset bestätigt.\n\nSchalte ihn jetzt aus und wieder ein und klicke danach auf „Verbinden“, um den neuen Zustand zu sehen.",
-                "Temporärer Reset", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (ok) ShowHint(false, "Reset bestätigt", "Der Drucker hat den temporären Reset bestätigt. Schalte ihn jetzt aus und wieder ein und klicke danach auf „Neu verbinden“, um den neuen Zustand zu sehen.");
         }
 
         // ------------------------------------------------------------ Dauerhafter Reset (EEPROM)
@@ -680,8 +738,8 @@ namespace InkReset
                 WriteAll(model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file);
                 Log("Fertig.");
             });
-            if (ok && !dry) MessageBox.Show(this, "Die Zähler wurden zurückgesetzt.\n\nSchalte den Drucker jetzt aus und wieder ein und klicke danach auf „Verbinden“.",
-                "Zurückgesetzt", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (ok && dry) ShowHint(false, "Probelauf beendet – nichts geschrieben", "Im Protokoll steht, welche Bytes der dauerhafte Reset ändern würde. Zum Ausführen den Haken bei „Probelauf“ entfernen.");
+            if (ok && !dry) ShowHint(false, "Zähler zurückgesetzt", "Schalte den Drucker jetzt aus und wieder ein und klicke danach auf „Neu verbinden“.");
         }
 
         async Task RestoreAsync()
@@ -712,8 +770,8 @@ namespace InkReset
             var changes = data.Values.Where(kv => current[kv.Key] != kv.Value).Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList();
             Log((DryRun ? "PROBELAUF " : "") + "Wiederherstellen aus " + Path.GetFileName(file) + ": " + changes.Count + " von " + data.Values.Count + " Bytes ändern sich.");
             foreach (var c in changes) Log(string.Format("  Adresse {0,4}: jetzt {1,3}, Backup {2,3}", c.Item1, c.Item3, c.Item2));
-            if (changes.Count == 0) { Log("  Nichts zu tun."); return; }
-            if (DryRun) { Log("  Es wurde nichts geschrieben."); return; }
+            if (changes.Count == 0) { Log("  Nichts zu tun."); ShowHint(false, "Nichts zu tun", "Der Speicher enthält bereits die Werte aus dem Backup."); return; }
+            if (DryRun) { Log("  Es wurde nichts geschrieben."); ShowHint(false, "Probelauf beendet – nichts geschrieben", changes.Count + " Bytes würden sich ändern, Details im Protokoll."); return; }
             if (!Confirm("Backup " + Path.GetFileName(file) + " zurückschreiben?\n\n" + TargetText() + "\n\n" +
                          changes.Count + " Bytes ändern sich (Details im Protokoll). Der jetzige Stand wird vorher gesichert.")) return;
             await Run("Wiederherstellen", () =>
@@ -753,12 +811,14 @@ namespace InkReset
             string host = SelectedHost();
             if (host == null) { MessageBox.Show(this, "Bitte oben zuerst einen Drucker auswählen oder eine IP-Adresse eintragen.", "Kein Drucker gewählt", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             List<InfoSection> info = null;
+            infoRefreshBtn.Text = "Rufe ab …";
             bool ok = await Run("Druckerinfos abrufen", () =>
             {
                 var p = new EpsonPrinter(host);
                 p.Connect();
                 info = p.CollectInfo();
             });
+            infoRefreshBtn.Text = "Infos abrufen";
             if (!ok || info == null) return;
             lastInfo = info;
             infoList.BeginUpdate();
@@ -769,8 +829,15 @@ namespace InkReset
                 foreach (var kv in sec.Items) infoList.Items.Add(new ListViewItem(new[] { kv.Key, kv.Value }));
             }
             infoList.EndUpdate();
+            FitInfoColumns();
             Log("Druckerinfos abgerufen (" + info.Sum(s => s.Items.Count) + " Werte).");
             UpdateButtons();
+        }
+
+        // Zweite Spalte fuellt den Rest, ohne eine waagerechte Bildlaufleiste auszuloesen
+        void FitInfoColumns()
+        {
+            infoList.Columns[1].Width = Math.Max(200, infoList.ClientSize.Width - infoList.Columns[0].Width - 2);
         }
 
         void SaveInfo()
@@ -789,7 +856,8 @@ namespace InkReset
             var t = Theme.Current;
             using (var b = new SolidBrush(t.Surface)) e.Graphics.FillRectangle(b, e.Bounds);
             using (var p = new Pen(t.Border)) e.Graphics.DrawLine(p, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
-            var r = new Rectangle(e.Bounds.X + 10, e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height);
+            int dx = e.ColumnIndex == 0 ? 10 : 6;
+            var r = new Rectangle(e.Bounds.X + dx, e.Bounds.Y, e.Bounds.Width - dx, e.Bounds.Height);
             TextRenderer.DrawText(e.Graphics, e.Header.Text, Font, r, t.SubText, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
@@ -797,7 +865,7 @@ namespace InkReset
         {
             var t = Theme.Current;
             bool section = "section".Equals(e.Item.Tag);
-            Color back = e.Item.Selected ? Theme.Blend(t.Surface, t.Accent, 0.25) : section ? t.SurfaceAlt : t.Surface;
+            Color back = e.Item.Selected ? Theme.Blend(t.Surface, t.Accent, 0.25) : section ? Theme.Blend(t.Surface, t.Text, 0.05) : t.Surface;
             using (var b = new SolidBrush(back)) e.Graphics.FillRectangle(b, e.Bounds);
             if (section && e.ColumnIndex == 0)
             {

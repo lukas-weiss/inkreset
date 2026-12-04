@@ -337,6 +337,17 @@ namespace InkReset
             { 0x06, "Hell-Cyan" }, { 0x07, "Hell-Magenta" }, { 0x0A, "Hellschwarz" }, { 0x0B, "Mattschwarz" },
         };
 
+        // Fehlertext ohne Code, z.B. "Tintenkissen voll (Zähler übergelaufen)"
+        public string ErrorName
+        {
+            get
+            {
+                if (ErrorCode < 0) return "kein Fehler";
+                string t;
+                return ErrorTexts.TryGetValue(ErrorCode, out t) ? t : "unbekannter Fehler";
+            }
+        }
+
         public string ErrorText
         {
             get
