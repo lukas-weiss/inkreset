@@ -163,6 +163,9 @@ namespace InkReset.Tests
             Assert.Throws<ArgumentException>(() => new Snmp("10.1"), "Kurzform 10.1");
             Assert.Throws<ArgumentException>(() => new Snmp("1"), "Kurzform 1");
             Assert.Throws<ArgumentException>(() => new Snmp("999.1.1.1"), "Oktett über 255");
+            Assert.Throws<ArgumentException>(() => new Snmp("255.255.255.255"), "Broadcast");
+            Assert.Throws<ArgumentException>(() => new Snmp("0.0.0.0"), "keine Adresse");
+            Assert.Throws<ArgumentException>(() => new Snmp("239.1.2.3"), "Multicast");
         }
     }
 
@@ -456,6 +459,7 @@ namespace InkReset.Tests
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47=300\n"), allowed), "Wert über 255");
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47\n"), allowed), "Zeile ohne =");
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# nur Kommentar\n"), allowed), "keine Werte");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# Seriennummer: A\n# Seriennummer: B\n47=1\n"), allowed), "doppelte Kopfzeile");
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, new string('#', 70 * 1024)), allowed), "zu groß");
             Directory.Delete(dir, true);
         }

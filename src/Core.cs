@@ -159,7 +159,7 @@ namespace InkReset
             byte[] r = Snmp.Get(CtrlOid("vi", new byte[] { 0 }));
             string txt = r == null ? "" : Encoding.GetEncoding("ISO-8859-1").GetString(r);
             Match m = Regex.Match(txt, "vi:00:([^;]{6})");
-            return m.Success ? m.Groups[1].Value : null;
+            return m.Success ? Snmp.Clean(m.Groups[1].Value) : null;
         }
 
         public PrinterStatus ReadStatus()
@@ -544,6 +544,12 @@ namespace InkReset
         // Kopfwerte stammen teils vom Geraet: keine Steuerzeichen, damit sie keine Datenzeilen erzeugen koennen.
         static string Header(string s) { return Snmp.Clean(s ?? "?"); }
 
+        static string Once(string old, string value, string what)
+        {
+            if (old != null) throw new FormatException("Die Kopfzeile „" + what + "“ steht mehrfach in der Datei.");
+            return value;
+        }
+
         // allowed: nur diese Adressen duerfen in der Datei stehen (Schutz vor beliebigen EEPROM-Schreibzugriffen).
         public static Data Load(string file, ICollection<int> allowed)
         {
@@ -552,10 +558,10 @@ namespace InkReset
             foreach (string line in File.ReadAllLines(file))
             {
                 string t = line.Trim();
-                if (t.StartsWith("# Modell: ")) d.Model = t.Substring(10).Trim();
-                else if (t.StartsWith("# Seriennummer: ")) d.Serial = t.Substring(16).Trim();
-                else if (t.StartsWith("# Drucker: ")) d.Device = t.Substring(11).Trim();
-                if (t.Length == 0 || t.StartsWith("#")) continue;
+                if (t.StartsWith("# Modell: ", StringComparison.Ordinal)) d.Model = Once(d.Model, t.Substring(10).Trim(), "Modell");
+                else if (t.StartsWith("# Seriennummer: ", StringComparison.Ordinal)) d.Serial = Once(d.Serial, t.Substring(16).Trim(), "Seriennummer");
+                else if (t.StartsWith("# Drucker: ", StringComparison.Ordinal)) d.Device = Once(d.Device, t.Substring(11).Trim(), "Drucker");
+                if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal)) continue;
                 string[] kv = t.Split('=');
                 int addr; byte val;
                 if (kv.Length != 2 || !int.TryParse(kv[0], out addr) || !byte.TryParse(kv[1], out val))

@@ -78,6 +78,9 @@ namespace InkReset
             {
                 if (!IPAddress.TryParse(host, out ip) || host.Split('.').Any(o => int.Parse(o) > 255))
                     throw new ArgumentException("Ungültige IP-Adresse: " + host);
+                byte first = ip.GetAddressBytes()[0];
+                if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast) || (first >= 224 && first <= 239))
+                    throw new ArgumentException("Das ist keine Geräteadresse: " + host);
             }
             else if (System.Text.RegularExpressions.Regex.IsMatch(host, @"[A-Za-z]"))
             {
