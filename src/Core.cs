@@ -128,7 +128,7 @@ namespace InkReset
             if (!m.Success)
                 throw new IOException("Adresse " + addr + " nicht lesbar (Antwort: " + Printable(txt) + "). Falscher Schlüssel oder gesperrte Firmware?");
             if (Convert.ToInt32(m.Groups[1].Value, 16) != addr)
-                throw new IOException("Drucker meldet andere Adresse als angefragt (" + m.Groups[1].Value + " statt " + addr + ").");
+                throw new IOException("Drucker meldet andere Adresse als angefragt (" + Convert.ToInt32(m.Groups[1].Value, 16) + " statt " + addr + ").");
             return Convert.ToByte(m.Groups[2].Value, 16);
         }
 
@@ -138,10 +138,10 @@ namespace InkReset
             byte[] r = Snmp.Get(WriteOid(addr, value));
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!txt.Contains(":OK;"))
-                throw new IOException("Schreiben an Adresse " + addr + " abgelehnt (Antwort: " + Printable(txt) + ").");
+                throw new WriteNotAppliedException("Schreiben an Adresse " + addr + " abgelehnt (Antwort: " + Printable(txt) + ").");
             byte back = ReadByte(addr);
             if (back != value)
-                throw new IOException("Adresse " + addr + " zeigt nach dem Schreiben " + back + " statt " + value + ". Die Firmware hat den Wert verworfen.");
+                throw new WriteNotAppliedException("Adresse " + addr + " zeigt nach dem Schreiben " + back + " statt " + value + ". Die Firmware hat den Wert verworfen.");
         }
 
         public double ReadPercent(WasteCounter c)
@@ -235,7 +235,7 @@ namespace InkReset
                 foreach (var ink in status.Inks) st.Add("Tinte " + ink.Key, ink.Value + " %");
                 st.Add("Warnungen", status.Warnings.Count == 0 ? "keine" : string.Join(", ", status.Warnings));
                 foreach (var b in status.Boxes)
-                    st.Add("Tintenkissen " + b.Index, b.StateText + (b.ResetCount >= 0 ? ", bisher " + b.ResetCount + " temporäre Resets" : ""));
+                    st.Add("Tintenkissen " + b.Index, b.StateText + (b.ResetCount >= 0 ? ", bisher " + MaintenanceBox.ResetsText(b.ResetCount) : ""));
                 if (status.PaperCounts != null)
                 {
                     st.Add("Blätter gesamt", status.PaperCounts[0].ToString("N0"));
@@ -273,12 +273,24 @@ namespace InkReset
             catch (Exception e) { return "Fehler: " + e.Message; }
         }
 
+        // Geraeteantwort fuer Meldungen: nur druckbar und gekuerzt, eine riesige Antwort darf das Protokoll nicht fluten
         public static string Printable(string s)
         {
+            const int max = 200;
             var sb = new StringBuilder();
-            foreach (char ch in s) sb.Append(ch >= 32 && ch < 127 ? ch.ToString() : "\\x" + ((int)ch).ToString("X2"));
+            foreach (char ch in s)
+            {
+                if (sb.Length >= max) { sb.Append(" … (" + s.Length + " Zeichen)"); break; }
+                sb.Append(ch >= 32 && ch < 127 ? ch.ToString() : "\\x" + ((int)ch).ToString("X2"));
+            }
             return sb.Length == 0 ? "(leer)" : sb.ToString();
         }
+    }
+
+    // Der Drucker hat das Byte nachweislich nicht uebernommen (abgelehnt oder beim Zuruecklesen anders)
+    public class WriteNotAppliedException : IOException
+    {
+        public WriteNotAppliedException(string message) : base(message) { }
     }
 
     public class TempResetUnclearException : IOException
@@ -321,6 +333,8 @@ namespace InkReset
     // ---------------------------------------------------------------- Statusblock "@BDC ST2"
     public class MaintenanceBox
     {
+        public static string ResetsText(int n) { return n == 1 ? "1 temporärer Reset" : n + " temporäre Resets"; }
+
         public int Index;
         public int State;        // 0 nicht voll, 1 fast voll, 2 voll
         public int ResetCount;   // -1 = unbekannt; sonst Zahl der bereits ausgefuehrten temporaeren Resets (laut epson_print_conf)

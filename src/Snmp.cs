@@ -69,17 +69,39 @@ namespace InkReset
         // Fuer Test-Doubles, die GetValue ueberschreiben und kein Netz brauchen
         protected Snmp() { community = "public"; }
 
+        // Broadcast-Adresse eines eigenen Netzes (z. B. 192.168.178.255 bei /24)
+        static bool IsLocalBroadcast(IPAddress ip)
+        {
+            try
+            {
+                uint target = ToUInt(ip);
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                    foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                        uint mask = ToUInt(ua.IPv4Mask);
+                        if (mask == 0xFFFFFFFF || mask == 0) continue;
+                        if ((ToUInt(ua.Address) | ~mask) == target) return true;
+                    }
+            }
+            catch (Exception) { }
+            return false;
+        }
+
         public Snmp(string host, string community = "public")
         {
             IPAddress ip;
             host = host.Trim();
             bool dotted = System.Text.RegularExpressions.Regex.IsMatch(host, @"^\d{1,3}(\.\d{1,3}){3}$");
+            // Fuehrende Nullen liest Windows als Oktalzahl (192.168.178.045 waere .37): lieber ablehnen
+            if (dotted && host.Split('.').Any(o => o.Length > 1 && o[0] == '0'))
+                throw new ArgumentException("Bitte die IP-Adresse ohne führende Nullen schreiben, z. B. 192.168.178.45 statt 192.168.178.045.");
             if (dotted)
             {
                 if (!IPAddress.TryParse(host, out ip) || host.Split('.').Any(o => int.Parse(o) > 255))
                     throw new ArgumentException("Ungültige IP-Adresse: " + host);
                 byte first = ip.GetAddressBytes()[0];
-                if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast) || (first >= 224 && first <= 239))
+                if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast) || first >= 224 || IsLocalBroadcast(ip))
                     throw new ArgumentException("Das ist keine Geräteadresse: " + host);
             }
             else if (System.Text.RegularExpressions.Regex.IsMatch(host, @"[A-Za-z]"))

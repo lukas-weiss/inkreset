@@ -47,7 +47,8 @@ def test_drucker_antwortet_nicht(mock):
 
 
 @pytest.mark.parametrize("host", ["192.168.178", "999.1.1.1", "255.255.255.255", "0.0.0.0", "239.1.2.3",
-                                  "1.2.3.4.5", "", "bad host", "-x.de", "a" * 300])
+                                  "1.2.3.4.5", "", "bad host", "-x.de", "a" * 300,
+                                  "192.168.178.045", "010.0.0.1"])
 def test_ungueltige_adressen(host):
     with pytest.raises(InkResetError):
         validate_host(host)

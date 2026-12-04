@@ -166,6 +166,9 @@ namespace InkReset.Tests
             Assert.Throws<ArgumentException>(() => new Snmp("255.255.255.255"), "Broadcast");
             Assert.Throws<ArgumentException>(() => new Snmp("0.0.0.0"), "keine Adresse");
             Assert.Throws<ArgumentException>(() => new Snmp("239.1.2.3"), "Multicast");
+            Assert.Throws<ArgumentException>(() => new Snmp("240.0.0.1"), "reserviert");
+            Assert.Throws<ArgumentException>(() => new Snmp("192.168.178.045"), "führende Null (Oktal)");
+            Assert.Throws<ArgumentException>(() => new Snmp("010.0.0.1"), "führende Null vorne");
         }
     }
 
@@ -333,6 +336,22 @@ namespace InkReset.Tests
 
     static class PrinterTests
     {
+        static void TestGeraeteantwortGekuerzt()
+        {
+            string p = EpsonPrinter.Printable(new string('A', 60000) + "\x01");
+            Assert.True(p.Length < 260, "auf etwa 200 Zeichen gekürzt");
+            Assert.True(p.Contains("60001 Zeichen"), "Länge genannt");
+            Assert.Equal("\\x01", EpsonPrinter.Printable("\x01"), "Steuerzeichen sichtbar");
+            Assert.Equal("(leer)", EpsonPrinter.Printable(""), "leer");
+        }
+
+        static void TestResetsEinzahlUndMehrzahl()
+        {
+            Assert.Equal("1 temporärer Reset", MaintenanceBox.ResetsText(1), "Einzahl");
+            Assert.Equal("0 temporäre Resets", MaintenanceBox.ResetsText(0), "null");
+            Assert.Equal("3 temporäre Resets", MaintenanceBox.ResetsText(3), "Mehrzahl");
+        }
+
         static EpsonPrinter Printer(FakeSnmp f)
         {
             return new EpsonPrinter(f) { Model = PrinterModel.Find("ET-4800"), Description = "EPSON ET-4800 Series" };
@@ -365,7 +384,7 @@ namespace InkReset.Tests
             Assert.Equal((byte)7, f.Eeprom[48], "geschrieben");
             var g = new FakeSnmp { IgnoreWrites = true };
             g.Eeprom[48] = 9;
-            Assert.Throws<IOException>(() => Printer(g).WriteByte(48, 0), ":OK; ohne echte Änderung wird erkannt");
+            Assert.Throws<WriteNotAppliedException>(() => Printer(g).WriteByte(48, 0), ":OK; ohne echte Änderung wird erkannt");
         }
 
         static void TestTemporaererResetOhneWiederholung()

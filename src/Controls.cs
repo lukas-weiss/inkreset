@@ -180,6 +180,7 @@ namespace InkReset
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             Cursor = Cursors.Hand;
             TabStop = true;
+            AccessibleRole = AccessibleRole.PageTab;
         }
 
         public override Size GetPreferredSize(Size proposed)
@@ -189,7 +190,8 @@ namespace InkReset
             return new Size(t.Width + 28, (int)(Font.Height * 2.4));
         }
 
-        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Size = GetPreferredSize(Size.Empty); }
+        // AccessibleName: fuer Screenreader der volle Text, das "&" in "Übersicht & Reset" ist kein Tastenkuerzel
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); AccessibleName = Text; Size = GetPreferredSize(Size.Empty); }
         protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Size = GetPreferredSize(Size.Empty); }
         protected override void OnParentChanged(EventArgs e) { base.OnParentChanged(e); Size = GetPreferredSize(Size.Empty); }
 

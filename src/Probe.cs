@@ -1,6 +1,7 @@
 // Kleines Konsolenprogramm zum Testen: liest nur, schreibt nie.
 // Aufruf: InkResetProbe.exe <ip>
 using System;
+using System.Linq;
 
 namespace InkReset
 {
@@ -8,8 +9,18 @@ namespace InkReset
     {
         static int Main(string[] args)
         {
-            if (args.Length == 0) { Console.WriteLine("Aufruf: InkResetProbe.exe <ip> [--info] | --discover"); return 2; }
-            string host = args[0];
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            const string usage = "Aufruf: InkResetProbe.exe <ip> [--info] | --discover";
+            bool info = args.Contains("--info"), discover = args.Contains("--discover");
+            var hosts = args.Where(a => !a.StartsWith("--")).ToList();
+            var unknown = args.Where(a => a.StartsWith("--") && a != "--info" && a != "--discover").ToList();
+            if (unknown.Count > 0 || (discover && (hosts.Count > 0 || info)) || (!discover && hosts.Count != 1))
+            {
+                if (unknown.Count > 0) Console.WriteLine("Unbekannte Option: " + unknown[0]);
+                Console.WriteLine(usage);
+                return 2;
+            }
+            string host = discover ? "--discover" : hosts[0];
             try
             {
                 if (host == "--discover")
@@ -17,7 +28,7 @@ namespace InkReset
                     foreach (var f in Snmp.Discover()) Console.WriteLine(f.Address + "  " + f.Description);
                     return 0;
                 }
-                if (args.Length > 1 && args[1] == "--info")
+                if (info)
                 {
                     var q = new EpsonPrinter(host);
                     q.Connect();

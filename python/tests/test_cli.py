@@ -132,3 +132,9 @@ def test_usb_mock_ueber_kommandozeile(capsys, monkeypatch):
     code, out, _ = run(capsys, "--device", "mock", "--model", "ET-4800", "--json", "temp-reset")
     data = json.loads(out)
     assert code == 0 and data["dry_run"] is True and data["transport"] == "usb"
+
+
+def test_einzahl_und_mehrzahl():
+    assert cli.resets_text(1) == "1 temporärer Reset"
+    assert cli.resets_text(0) == "0 temporäre Resets"
+    assert cli.resets_text(2) == "2 temporäre Resets"

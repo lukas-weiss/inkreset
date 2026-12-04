@@ -194,11 +194,15 @@ def _dispatch(args, out: Out, inp) -> int:
     return 2
 
 
+def resets_text(n: int) -> str:
+    return "1 temporärer Reset" if n == 1 else "%d temporäre Resets" % n
+
+
 def _print_status(out: Out, st) -> None:
     out.line("Zustand: %s%s" % (st.state_text, (", Fehler: %s" % st.error_text) if st.error_text else ""))
     out.line("Seriennummer: %s" % (st.serial or "?"))
     for b in st.boxes:
-        extra = ", bisher %d temporäre Resets" % b.reset_count if b.reset_count is not None else ""
+        extra = ", bisher %s" % resets_text(b.reset_count) if b.reset_count is not None else ""
         out.line("Tintenkissen %d: %s%s" % (b.index, b.state_text, extra))
     for name, level in st.inks.items():
         out.line("Tinte %s: %d %%" % (name, level))
