@@ -12,7 +12,7 @@ import os
 import sys
 from typing import List, Optional
 
-from . import __version__, _lib
+from . import __version__, _lib, history
 from .errors import InkResetError, UnclearResultError
 from .printer import ACCESS_LOCKED, ACCESS_OPEN, Printer, WriteStep
 
@@ -43,6 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=3.0, help="Wartezeit je Anfrage in Sekunden (Netzwerk)")
     ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
     ap.add_argument("-v", "--verbose", action="store_true", help="Meldungen der Bibliothek anzeigen")
+    ap.add_argument("--history-dir", default=DEFAULT_BACKUP_DIR, help="Ordner für verlauf.txt (Standard: %(default)s)")
 
     sub = ap.add_subparsers(dest="command", metavar="BEFEHL")
     sub.add_parser("models", help="bekannte Modelle auflisten")
@@ -194,6 +195,12 @@ def _dispatch(args, out: Out, inp) -> int:
     return 2
 
 
+def _record(args, out: Out, action, result, p: Printer, serial, details) -> None:
+    err = history.try_add(args.history_dir, action, result, p.description, p.target, serial, details)
+    if err:
+        out.line("Verlauf nicht speicherbar: %s" % err)
+
+
 def resets_text(n: int) -> str:
     return "1 temporärer Reset" if n == 1 else "%d temporäre Resets" % n
 
@@ -223,7 +230,17 @@ def _temp_reset(args, out: Out, p: Printer, inp) -> int:
         out.set(sent=False, cancelled=True)
         out.line("Abgebrochen, nichts gesendet.")
         return 130
-    res = p.temp_reset(execute=True, expected_serial=plan.serial)
+    try:
+        res = p.temp_reset(execute=True, expected_serial=plan.serial)
+    except UnclearResultError as exc:
+        _record(args, out, "Temporärer Reset", "unklar", p, plan.serial, str(exc))
+        raise
+    except InkResetError as exc:
+        _record(args, out, "Temporärer Reset", "fehlgeschlagen", p, plan.serial, str(exc))
+        raise
+    _record(args, out, "Temporärer Reset", "bestätigt", p, plan.serial,
+            "Reset-Zähler vorher %s, danach %s; Kissen %s" % (res.reset_count_before, res.reset_count_after,
+                                                             ", ".join(res.boxes_after)))
     out.set(dry_run=False, sent=res.sent, confirmed=res.confirmed, answer=res.answer,
             reset_count_after=res.reset_count_after, boxes_after=res.boxes_after)
     out.line("Der Drucker hat den temporären Reset bestätigt (%s)." % res.answer)
@@ -247,8 +264,14 @@ def _reset(args, out: Out, p: Printer, inp) -> int:
         out.set(cancelled=True)
         out.line("Abgebrochen, nichts geschrieben.")
         return 130
-    res = p.full_reset(execute=True, backup_dir=args.dir, expected_serial=st.serial,
-                       progress=lambda s: out.line("  Adresse %5d: %3s → %3d geprüft" % (s.address, s.old, s.new)))
+    try:
+        res = p.full_reset(execute=True, backup_dir=args.dir, expected_serial=st.serial,
+                           progress=lambda s: out.line("  Adresse %5d: %3s → %3d geprüft" % (s.address, s.old, s.new)))
+    except InkResetError as exc:
+        _record(args, out, "Dauerhafter Reset", "fehlgeschlagen", p, st.serial, str(exc))
+        raise
+    _record(args, out, "Dauerhafter Reset", "erledigt", p, st.serial,
+            "%d Bytes geschrieben, Backup %s" % (len(res.steps), os.path.basename(res.backup_file or "")))
     out.set(dry_run=False, backup=res.backup_file, levels_after=res.levels_after)
     out.line("Backup: %s" % res.backup_file)
     out.line("Fertig. Zähler jetzt: %s" % ", ".join("%s %.2f %%" % kv for kv in (res.levels_after or {}).items()))
@@ -275,7 +298,13 @@ def _restore(args, out: Out, p: Printer, inp) -> int:
         return 130
     if args.serial is None:
         args.serial = st.serial
-    res = p.restore(args.file, execute=True, backup_dir=args.dir)
+    try:
+        res = p.restore(args.file, execute=True, backup_dir=args.dir)
+    except InkResetError as exc:
+        _record(args, out, "Backup wiederhergestellt", "fehlgeschlagen", p, st.serial, str(exc))
+        raise
+    _record(args, out, "Backup wiederhergestellt", "erledigt", p, st.serial,
+            "%d Bytes aus %s" % (len(res.steps), os.path.basename(args.file)))
     out.set(dry_run=False, backup=res.backup_file)
     out.line("Wiederhergestellt. Vorheriger Stand gesichert in %s" % res.backup_file)
     return 0

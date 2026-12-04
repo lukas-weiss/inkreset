@@ -10,6 +10,12 @@ from inkreset_epc import cli
 from inkreset_epc.printer import Printer
 
 
+@pytest.fixture(autouse=True)
+def history_dir(tmp_path_factory):
+    run.history_dir = str(tmp_path_factory.mktemp("verlauf"))
+    return run.history_dir
+
+
 @pytest.fixture
 def env(monkeypatch):
     state = {"fake": NetFake(MockPrinter(et4800_config()))}
@@ -32,7 +38,10 @@ def run(capsys, *argv, typed=None):
         except StopIteration:
             raise EOFError
 
-    code = cli.run(list(argv), inp=inp)
+    argv = list(argv)
+    if argv and argv[0] != "models" and "--history-dir" not in argv:
+        argv = ["--history-dir", run.history_dir] + argv
+    code = cli.run(argv, inp=inp)
     out, err = capsys.readouterr()
     return code, out, err
 
@@ -138,3 +147,15 @@ def test_einzahl_und_mehrzahl():
     assert cli.resets_text(1) == "1 temporärer Reset"
     assert cli.resets_text(0) == "0 temporäre Resets"
     assert cli.resets_text(2) == "2 temporäre Resets"
+
+
+def test_verlauf_nur_fuer_echte_aktionen(env, capsys, history_dir, tmp_path):
+    run(capsys, "--host", "fake", "temp-reset")                                  # Probelauf: kein Eintrag
+    assert not os.path.exists(os.path.join(history_dir, "verlauf.txt"))
+    run(capsys, "--host", "fake", "temp-reset", "--execute", typed=SERIAL)
+    env["fake"].timeout_on.add("rw")
+    run(capsys, "--host", "fake", "temp-reset", "--execute", "--yes", "--serial", SERIAL)
+    lines = open(os.path.join(history_dir, "verlauf.txt"), encoding="utf-8").read().splitlines()
+    assert lines[0].startswith("#") and len(lines) == 3
+    assert [l.split("\t")[2] for l in lines[1:]] == ["bestätigt", "unklar"]
+    assert all(len(l.split("\t")) == 7 for l in lines[1:]) and SERIAL in lines[1]

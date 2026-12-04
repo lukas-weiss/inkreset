@@ -61,6 +61,8 @@ namespace InkReset
         readonly Card logCard = new Card { Dock = DockStyle.Top, Height = 60 };
         readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, WordWrap = true };
         readonly FlatButton copyLogBtn = new FlatButton { Text = "Kopieren", Glyph = "" };
+        readonly FlatButton historyBtn = new FlatButton { Text = "Verlauf", Glyph = "\uE81C" };
+        string lastError;
 
         // Seite Druckerinfos
         readonly ListView infoList = new ListView { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, OwnerDraw = true, MultiSelect = true };
@@ -251,8 +253,9 @@ namespace InkReset
             actionCard.Controls.Add(a);
             cards.Add(actionCard);
 
-            var logHead = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new Padding(0) };
+            var logHead = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, Margin = new Padding(0) };
             logHead.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            logHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             logHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             logHead.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var lh = Heading("Protokoll (Details)");
@@ -260,8 +263,10 @@ namespace InkReset
             logHead.Controls.Add(lh, 0, 0);
             copyLogBtn.Margin = new Padding(0, 0, 8, 6);
             logToggleBtn.Margin = new Padding(0, 0, 0, 6);
-            logHead.Controls.Add(copyLogBtn, 1, 0);
-            logHead.Controls.Add(logToggleBtn, 2, 0);
+            historyBtn.Margin = new Padding(0, 0, 8, 6);
+            logHead.Controls.Add(historyBtn, 1, 0);
+            logHead.Controls.Add(copyLogBtn, 2, 0);
+            logHead.Controls.Add(logToggleBtn, 3, 0);
             log.Visible = false;
             logCard.Controls.Add(log);
             logCard.Controls.Add(logHead);
@@ -343,6 +348,7 @@ namespace InkReset
             fullResetBtn.Click += async (s, e) => await FullResetAsync();
             restoreBtn.Click += async (s, e) => await RestoreAsync();
             copyLogBtn.Click += (s, e) => { if (log.TextLength > 0) CopyText(log.Text, "Protokoll kopiert"); };
+            historyBtn.Click += (s, e) => OpenHistory();
             infoRefreshBtn.Click += async (s, e) => await LoadInfoAsync();
             infoCopyBtn.Click += (s, e) => { if (lastInfo != null) CopyText(InfoSection.ToText(lastInfo), "Druckerinfos kopiert"); };
             infoSaveBtn.Click += (s, e) => SaveInfo();
@@ -491,6 +497,24 @@ namespace InkReset
             pageReset.ScrollControlIntoView(resultBody);
         }
 
+        void RecordHistory(string action, string result, string device, string address, string serial, string details)
+        {
+            string err = History.TryAdd(BackupFolder, action, result, device, address, serial, details);
+            Log(err == null ? "Im Verlauf gespeichert: " + action + " – " + result : "Verlauf nicht speicherbar: " + err);
+        }
+
+        void OpenHistory()
+        {
+            string file = History.PathIn(BackupFolder);
+            if (!File.Exists(file))
+            {
+                ShowResult("Noch kein Verlauf", "InkReset speichert jeden echten Reset und jede Wiederherstellung in " + file + ". Bisher wurde hier noch nichts ausgeführt.");
+                return;
+            }
+            try { System.Diagnostics.Process.Start("notepad.exe", "\"" + file + "\""); }
+            catch (Exception ex) { SetStatus("Verlauf nicht zu öffnen: " + ex.Message); }
+        }
+
         void HideResult() { resultTitle.Visible = resultBody.Visible = false; }
 
         void Disconnect()
@@ -564,10 +588,12 @@ namespace InkReset
         async Task<bool> Run(string what, Action work)
         {
             if (busy) return false;   // nie zwei Aktionen gleichzeitig
+            lastError = null;
             SetBusy(true, what);
             try { await Task.Run(work); return !IsDisposed; }
             catch (Exception ex)
             {
+                lastError = ex.Message;
                 if (IsDisposed) return false;
                 Log("FEHLER bei " + what + ": " + ex.Message);
                 if (CurrentPage == navInfo)
@@ -841,14 +867,22 @@ namespace InkReset
                 try { after = target.ReadStatus(); } catch (Exception ex) { Log("Status danach nicht lesbar: " + ex.Message); }
             });
             UpdateButtons();
-            if (!ok) return;
+            string addr = target.Snmp.Address.ToString(), dev = target.Description;
+            if (!ok)
+            {
+                RecordHistory("Temporärer Reset", lastError != null && lastError.Contains("unklar") ? "unklar" : "fehlgeschlagen", dev, addr, shown, lastError);
+                return;
+            }
+            RecordHistory("Temporärer Reset", "bestätigt", dev, addr, shown,
+                "Reset-Zähler vorher " + before + (after != null && after.Valid ? ", danach " + after.Boxes.Sum(b => Math.Max(0, b.ResetCount)) + "; Kissen " +
+                string.Join(", ", after.Boxes.Select(b => b.StateText)) : ""));
             if (after != null && after.Valid && printer == target)
             {
                 status = after;
                 RenderPads();
                 int now = after.Boxes.Sum(b => Math.Max(0, b.ResetCount));
                 Log("Reset-Zähler vorher " + before + ", jetzt " + now + "; Kissen: " + string.Join(", ", after.Boxes.Select(b => b.StateText)));
-                if (now <= before) Log("Hinweis: Der Reset-Zähler hat sich nicht erhöht. Ob der Reset wirkt, zeigt sich nach dem Aus- und Einschalten.");
+                if (now <= before) Log("Hinweis: Der Reset-Zähler hat sich nicht erhöht. Klicke später auf „Neu verbinden“, um den Zustand erneut zu lesen.");
             }
             ShowResult("Reset bestätigt – Drucker eingeschaltet lassen", "Der Drucker hat den temporären Reset bestätigt und sollte wieder drucken. " +
                 "Laut epson_print_conf gilt er nur bis zum nächsten Ausschalten; danach sperrt der Drucker wieder und du kannst den Reset erneut ausführen. " +
@@ -890,6 +924,8 @@ namespace InkReset
             }); }
             finally { writing = false; }
             if (ok && dry) ShowResult("Probelauf beendet – nichts geschrieben", "Im Protokoll steht, welche Bytes der dauerhafte Reset ändern würde. Zum Ausführen den Haken bei „Probelauf“ entfernen.");
+            if (!dry) RecordHistory("Dauerhafter Reset", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Address.ToString(), serial,
+                                    ok ? target.Model.ResetValues.Count + " Bytes geschrieben, Backup vorher gespeichert" : lastError);
             if (!dry) await RefreshAfterWrite(target);
             if (ok && !dry) ShowResult("Zähler zurückgesetzt", "Schalte den Drucker jetzt aus und wieder ein und klicke danach auf „Neu verbinden“.");
         }
@@ -947,6 +983,8 @@ namespace InkReset
                 Log("Backup wiederhergestellt.");
             }); }
             finally { writing = false; }
+            RecordHistory("Backup wiederhergestellt", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Address.ToString(), serial,
+                          ok ? changes.Count + " Bytes aus " + Path.GetFileName(file) : lastError);
             await RefreshAfterWrite(target);
             if (ok) ShowResult("Backup wiederhergestellt", "Schalte den Drucker aus und wieder ein und klicke danach auf „Neu verbinden“.");
         }

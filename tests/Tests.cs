@@ -433,6 +433,20 @@ namespace InkReset.Tests
             return f;
         }
 
+        static void TestVerlaufEineZeileJeAktion()
+        {
+            string dir = Dir();
+            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.37", "X8GT011805", "Reset-Zähler vorher 0, danach 1");
+            History.Add(dir, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S\r\n2026-01-01\tGefälscht", null);
+            var lines = File.ReadAllLines(History.PathIn(dir));
+            Assert.Equal(3, lines.Length, "Kopfzeile und zwei Einträge");
+            Assert.True(lines[0].StartsWith("#"), "Kopfzeile");
+            Assert.Equal(7, lines[1].Split('\t').Length, "sieben Felder");
+            Assert.Equal(7, lines[2].Split('\t').Length, "Steuerzeichen aus dem Gerät erzeugen keine Felder oder Zeilen");
+            Assert.True(lines[1].Contains("X8GT011805") && lines[1].Contains("danach 1"), "Inhalt");
+            Assert.True(History.TryAdd("\0ungültig", "a", "b", "c", "d", "e", "f") != null, "Fehler beim Speichern wird gemeldet, nicht geworfen");
+        }
+
         static void TestSpeichernUndLaden()
         {
             string dir = Dir();
