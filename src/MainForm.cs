@@ -76,7 +76,7 @@ namespace InkReset
         readonly FlatButton copyLogBtn = new FlatButton { Text = "Kopieren", Glyph = "" };
         readonly FlatButton historyBtn = new FlatButton { Text = "Verlauf", Glyph = "\uE81C" };
         string lastError;
-        UsbBridgeSnmp bridge;            // offene USB-Verbindung, gehoert zum verbundenen Drucker
+        UsbSnmp bridge;                  // offene USB-Verbindung, gehoert zum verbundenen Drucker
         const string UsbHost = "usb";
 
         // Seite Druckerinfos
@@ -102,12 +102,11 @@ namespace InkReset
         readonly string[] startArgs;
         readonly bool themeForced;
 
-        static readonly string BackupFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "InkReset");
 
         class PrinterEntry
         {
             public string Ip, Name, Source;
-            public override string ToString() { return Ip == UsbHost ? Name + "  (über " + Source + ")" : Name + "  ·  " + Ip + "  (" + Source + ")"; }
+            public override string ToString() { return Ip == UsbHost ? Name + "  (" + Source + ")" : Name + "  ·  " + Ip + "  (" + Source + ")"; }
         }
 
         [STAThread]
@@ -345,8 +344,6 @@ namespace InkReset
         {
             var top = Stack();
             top.Controls.Add(Heading("Was InkReset am Drucker ausgeführt hat"));
-            historyNote.Text = "Jeder echte Reset und jede Wiederherstellung, mit Ergebnis. Gespeichert in " + History.PathIn(BackupFolder) +
-                               " (SQLite). Was zählt, meldet der Drucker selbst: Die Zahl der temporären Resets steht unter „Übersicht & Reset“.";
             subLabels.Add(historyNote);
             top.Controls.Add(historyNote);
             subLabels.Add(historyEmpty);
@@ -367,7 +364,10 @@ namespace InkReset
         void LoadHistory()
         {
             List<HistoryEntry> entries;
-            try { entries = History.Load(BackupFolder, HistoryLimit); }
+            string folder = DataFolder.ForReading();
+            historyNote.Text = "Jeder echte Reset und jede Wiederherstellung, mit Ergebnis. Gespeichert in " + History.PathIn(folder) +
+                               " (SQLite), daneben die Backups. Was zählt, meldet der Drucker selbst: Die Zahl der temporären Resets steht unter „Übersicht & Reset“.";
+            try { entries = History.Load(folder, HistoryLimit); }
             catch (Exception ex)
             {
                 historyEmpty.Text = "Der Verlauf ist nicht lesbar: " + ex.Message;
@@ -464,7 +464,7 @@ namespace InkReset
             historyList.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) ShowHistoryEntry(); if (e.Control && e.KeyCode == Keys.C) CopyHistory(); };
             historyFolderBtn.Click += (s, e) =>
             {
-                try { Directory.CreateDirectory(BackupFolder); System.Diagnostics.Process.Start("explorer.exe", "\"" + BackupFolder + "\""); }
+                try { System.Diagnostics.Process.Start("explorer.exe", "\"" + DataFolder.ForWriting() + "\""); LoadHistory(); }
                 catch (Exception ex) { SetStatus("Ordner nicht zu öffnen: " + ex.Message); }
             };
             lockedBanner.Link.LinkClicked += (s, e) => SelectPage(navHelp);
@@ -507,11 +507,14 @@ namespace InkReset
             {
                 printerBox.Select();
                 await LoadWindowsPrintersAsync();
-                if (UsbBridgeSnmp.FindHelper() != null)
+                var python = await Task.Run(() => PythonRuntime.Find());
+                if (IsDisposed) return;
+                if (python != null)
                 {
-                    AddPrinter(UsbHost, "USB-Kabel", "epson_print_conf");
-                    Log("USB über epson_print_conf verfügbar (" + UsbBridgeSnmp.HelperName + ").");
+                    AddPrinter(UsbHost, "USB-Kabel", "Python " + python.VersionText);
+                    Log("USB verfügbar über epson-usb in Python " + python.VersionText + " (" + python.Exe + ").");
                 }
+                else Log("USB nicht verfügbar: kein Python ab 3.9 gefunden. Über WLAN geht alles.");
                 if (startArgs.Contains("--page-info")) SelectPage(navInfo);
                 if (startArgs.Contains("--page-help")) SelectPage(navHelp);
                 if (startArgs.Contains("--page-history")) SelectPage(navHistory);
@@ -640,19 +643,20 @@ namespace InkReset
 
         void RecordHistory(string action, string result, string device, string address, string serial, string details)
         {
-            string err = History.TryAdd(BackupFolder, action, result, device, address, serial, details);
+            string err;
+            try { err = History.TryAdd(DataFolder.ForWriting(), action, result, device, address, serial, details); }
+            catch (Exception ex) { err = ex.Message; }
             Log(err == null ? "Im Verlauf gespeichert: " + action + " – " + result : "Verlauf nicht speicherbar: " + err);
             if (pageHistory.Visible) LoadHistory();
         }
 
         // Startet die USB-Bruecke (im Hintergrund aufgerufen). Eine alte Verbindung wird vorher geschlossen.
-        UsbBridgeSnmp OpenBridge()
+        UsbSnmp OpenBridge()
         {
-            string exe = UsbBridgeSnmp.FindHelper();
-            if (exe == null) throw new IOException("Für USB fehlt " + UsbBridgeSnmp.HelperName + " neben InkReset.exe.");
             CloseBridge();
-            Log("Starte USB-Verbindung über epson_print_conf …");
-            var b = new UsbBridgeSnmp(exe);
+            var python = PythonRuntime.Find();
+            Log(python == null ? "Kein Python gefunden." : "Starte USB-Verbindung über epson-usb in Python " + python.VersionText + " …");
+            var b = new UsbSnmp(python);
             Log("USB: " + b.Device + " über " + b.Backend);
             bridge = b;
             return b;
@@ -1054,7 +1058,7 @@ namespace InkReset
             string serial = status.Serial, serialRaw = status.SerialRaw;
             var target = printer;   // Ziel festhalten: ein Neu-Verbinden aendert es nicht mehr
             if (!dry && !Confirm("Die Zähler im Druckerspeicher jetzt dauerhaft zurücksetzen?\n\n" + TargetText() + "\n\n" +
-                                 "Vorher wird automatisch ein Backup in " + BackupFolder + " gespeichert.\n\n" +
+                                 "Vorher wird automatisch ein Backup in " + DataFolder.ForReading() + " gespeichert.\n\n" +
                                  "Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.")) return;
             if (target != printer) return;
             writing = !dry;
@@ -1073,7 +1077,7 @@ namespace InkReset
                     Log("  Es wurde nichts geschrieben.");
                     return;
                 }
-                string file = Backup.Save(BackupFolder, target, serial, current, "vor dauerhaftem Reset");
+                string file = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor dauerhaftem Reset");
                 Log("Backup gespeichert: " + file);
                 WriteAll(target, serialRaw, model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file);
                 Log("Fertig.");
@@ -1092,7 +1096,7 @@ namespace InkReset
             var target = printer;
             string serial = status.Serial, serialRaw = status.SerialRaw;
             string file;
-            using (var dlg = new OpenFileDialog { InitialDirectory = BackupFolder, Filter = "InkReset-Backup (*.txt)|*.txt", Title = "Backup auswählen" })
+            using (var dlg = new OpenFileDialog { InitialDirectory = DataFolder.ForReading(), Filter = "InkReset-Backup (*.txt)|*.txt", Title = "Backup auswählen" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 file = dlg.FileName;
@@ -1133,7 +1137,7 @@ namespace InkReset
                 foreach (var a in current.Keys.ToList())
                     if (target.ReadByte(a) != current[a])
                         throw new IOException("Der Speicher hat sich seit der Prüfung geändert (Adresse " + a + "). Es wurde nichts geschrieben. Bitte erneut versuchen.");
-                string snap = Backup.Save(BackupFolder, target, serial, current, "vor Wiederherstellung von " + Path.GetFileName(file));
+                string snap = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor Wiederherstellung von " + Path.GetFileName(file));
                 Log("Jetziger Stand gesichert: " + snap);
                 WriteAll(target, serialRaw, changes, snap);
                 Log("Backup wiederhergestellt.");

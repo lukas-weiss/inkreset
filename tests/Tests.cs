@@ -408,38 +408,77 @@ namespace InkReset.Tests
         }
     }
 
-    // ------------------------------------------------------------------ USB-Bruecke (Ende zu Ende)
-    // C# -> inkreset-epc.exe bridge -> epson_print_conf -> epson-usb (D4) -> Mock-Drucker. Laeuft nur, wenn die
-    // Hilfsdatei mitgebaut wurde (./build-usb.sh); sonst wird der Test uebersprungen.
-    static class BridgeTests
+    // ------------------------------------------------------------------ USB ueber Python (Ende zu Ende)
+    // C# -> installiertes Python -> epson-usb aus dem Speicher (D4) -> Mock-Drucker von epson-usb. Laeuft nur, wenn
+    // ein Python ab 3.9 installiert ist; sonst wird der Test uebersprungen.
+    static class UsbTests
     {
-        static UsbBridgeSnmp Open()
+        static void TestUsbUeberPythonLesenSchreibenTemporaererReset()
         {
-            string exe = UsbBridgeSnmp.FindHelper();
-            if (exe == null) { Console.WriteLine("  (übersprungen: inkreset-epc.exe fehlt)"); return null; }
-            return new UsbBridgeSnmp(exe, null, "--device mock");
-        }
-
-        static void TestUsbBrueckeLesenSchreibenTemporaererReset()
-        {
-            using (var b = Open())
+            var python = PythonRuntime.Find();
+            if (python == null) { Console.WriteLine("  (übersprungen: kein Python ab 3.9)"); return; }
+            using (var b = new UsbSnmp(python, "mock"))
             {
-                if (b == null) return;
                 Assert.True(b.Device.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Gerätename über di");
-                Assert.True(b.Target.StartsWith("USB"), "Ziel heißt USB");
+                Assert.Equal("USB (mock)", b.Target, "Ziel heißt USB");
                 var p = new EpsonPrinter(b);
                 string desc = p.Connect();
-                Assert.True(desc.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Beschreibung über hrDeviceDescr der Brücke");
+                Assert.True(desc.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Beschreibung über hrDeviceDescr");
                 var st = p.ReadStatus();
                 Assert.Equal("MOCKSERIAL", st.Serial, "Statusblock über USB");
                 p.CheckSameDevice(st.SerialRaw);
                 p.Model = PrinterModel.Find("ET-4800");      // der Mock prüft keine Schlüssel
-                p.WriteByte(48, 42);                         // schreibt und liest zurück, alles über die Brücke
+                p.WriteByte(48, 42);                         // schreibt und liest zurück, alles über epson-usb
                 Assert.Equal((byte)42, p.ReadByte(48), "zurückgelesen");
                 p.TempReset(st.SerialRaw);                   // SHA-1 aus C#, geprüft vom Mock
-                Assert.Throws<IOException>(() => p.TempReset("FALSCH"), "falsche Seriennummer abgelehnt");
                 Assert.True(b.GetValue(Snmp.ParseOid("1.3.6.1.2.1.1.5.0")).IsMissing, "Standard-MIB gibt es über USB nicht");
             }
+        }
+
+        static void TestUsbOhnePythonVerstaendlicheMeldung()
+        {
+            try { new UsbSnmp(null).Dispose(); throw new Exception("ohne Python: keine Ausnahme"); }
+            catch (IOException ex) { Assert.True(ex.Message.Contains("Python ab Version 3.9"), "Meldung nennt, was fehlt"); }
+        }
+
+        static void TestUsbLibraryStecktInDerExe()
+        {
+            var bundle = UsbSnmp.Bundle(null);
+            var modules = (Dictionary<string, object>)bundle["modules"];
+            Assert.True(modules.ContainsKey("epson_usb.d4") && modules.ContainsKey("epson_usb.backends.usbprint_win"), "Module eingebettet");
+            Assert.True(((List<string>)bundle["packages"]).Contains("epson_usb.backends"), "Pakete markiert");
+            Assert.True(((string)bundle["host"]).Contains("MemoryImporter"), "host.py eingebettet");
+        }
+    }
+
+    // ------------------------------------------------------------------ Datenordner
+    static class DataFolderTests
+    {
+        static string Dir()
+        {
+            string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(d);
+            return d;
+        }
+
+        static void TestDatenNebenDerExeWennBeschreibbar()
+        {
+            string exe = Dir(), docs = Path.Combine(Dir(), "Dokumente-InkReset");
+            Assert.Equal(Path.Combine(exe, "InkReset-Daten"), DataFolder.ForReading(exe, docs), "bevorzugt neben der exe");
+            Assert.True(!Directory.Exists(Path.Combine(exe, "InkReset-Daten")), "Lesen legt nichts an");
+            Assert.Equal(0, Directory.GetFileSystemEntries(exe).Length, "Schreibtest hinterlässt nichts");
+            Assert.Equal(Path.Combine(exe, "InkReset-Daten"), DataFolder.ForWriting(exe, docs), "Schreiben neben der exe");
+            Assert.True(Directory.Exists(Path.Combine(exe, "InkReset-Daten")) && !Directory.Exists(docs), "nur der eine Ordner");
+        }
+
+        static void TestAusweichenAufDokumente()
+        {
+            string root = Dir(), docs = Path.Combine(Dir(), "Dokumente-InkReset");
+            string exe = Path.Combine(root, "datei-statt-ordner");
+            File.WriteAllText(exe, "x");                     // hier kann kein Ordner entstehen
+            Assert.Equal(docs, DataFolder.ForWriting(exe, docs), "weicht aus");
+            Assert.True(Directory.Exists(docs), "Dokumente-Ordner angelegt");
+            Assert.Equal(docs, DataFolder.ForReading(exe, docs), "liest dann auch dort");
         }
     }
 

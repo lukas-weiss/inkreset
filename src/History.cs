@@ -10,6 +10,70 @@ using System.Runtime.InteropServices;
 
 namespace InkReset
 {
+    // Wo Verlauf und Backups liegen: im Ordner InkReset-Daten neben der exe (portabel). Darf dort nicht geschrieben
+    // werden (z.B. unter „Programme“), weicht InkReset auf Dokumente\InkReset aus. Angelegt wird erst beim Schreiben.
+    public static class DataFolder
+    {
+        public const string PortableName = "InkReset-Daten";
+
+        public static string ExeFolder
+        {
+            get { return Path.GetDirectoryName(System.Reflection.Assembly.GetEntryAssembly() != null
+                    ? System.Reflection.Assembly.GetEntryAssembly().Location : System.Reflection.Assembly.GetExecutingAssembly().Location); }
+        }
+
+        public static string Documents
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "InkReset"); }
+        }
+
+        // Zum Lesen und Anzeigen: legt nichts an
+        public static string ForReading() { return ForReading(ExeFolder, Documents); }
+
+        // Zum Schreiben: legt den Ordner an und prueft, ob dort wirklich geschrieben werden darf
+        public static string ForWriting() { return ForWriting(ExeFolder, Documents); }
+
+        public static string ForReading(string exeFolder, string documents)
+        {
+            string portable = Path.Combine(exeFolder, PortableName);
+            if (Directory.Exists(portable)) return portable;
+            if (Directory.Exists(documents) && !CanWrite(exeFolder)) return documents;
+            return portable;
+        }
+
+        public static string ForWriting(string exeFolder, string documents)
+        {
+            string portable = Path.Combine(exeFolder, PortableName);
+            bool existed = Directory.Exists(portable);
+            try
+            {
+                Directory.CreateDirectory(portable);
+                if (WriteTest(portable)) return portable;
+            }
+            catch (Exception) { }
+            if (!existed) { try { Directory.Delete(portable); } catch (Exception) { } }
+            Directory.CreateDirectory(documents);
+            return documents;
+        }
+
+        // Ob im exe-Ordner geschrieben werden darf, ohne dort etwas zu hinterlassen
+        static bool CanWrite(string folder)
+        {
+            try { return WriteTest(folder); } catch (Exception) { return false; }
+        }
+
+        static bool WriteTest(string folder)
+        {
+            string probe = Path.Combine(folder, ".inkreset-schreibtest-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+    }
+
     public class HistoryEntry
     {
         public long Id;

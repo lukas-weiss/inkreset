@@ -56,10 +56,11 @@ namespace InkReset
               "antwortet dann mit „NA“ (nicht erlaubt). Das ist auch beim ET-4800 mit neuerer Firmware so.");
             P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb über ein USB-Kabel. " +
               "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt.");
-            P("InkReset kann das auch: Liegt inkreset-epc.exe neben InkReset.exe, erscheint in der Druckerauswahl „USB-Kabel“ " +
-              "(oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der Speicher lesbar ist. " +
-              "Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und Zurücklesen. " +
-              "Die USB-Übertragung stammt aus epson_print_conf und epson-usb und nutzt den normalen Windows-Druckertreiber.");
+            P("InkReset kann das auch: Ist Python ab Version 3.9 installiert (z.B. aus dem Microsoft Store), erscheint in der " +
+              "Druckerauswahl „USB-Kabel“ (oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der " +
+              "Speicher lesbar ist. Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und " +
+              "Zurücklesen. Die USB-Übertragung macht die freie Library epson-usb; sie steckt in InkReset.exe und wird direkt in " +
+              "Python geladen, ohne etwas zu installieren oder abzulegen. Sie nutzt den normalen Windows-Druckertreiber.");
 
             H2("Wichtig: Der Reset leert die Kissen nicht");
             P("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
@@ -73,7 +74,8 @@ namespace InkReset
 
             H2("Netzwerk und Daten");
             P("InkReset spricht nur mit Geräten im eigenen Netz, per SNMP (UDP-Port 161, Community „public“). " +
-              "Es verbindet sich nicht mit dem Internet. Backups landen unter Dokumente\\InkReset.");
+              "Es verbindet sich nicht mit dem Internet. Backups und Verlauf landen im Ordner InkReset-Daten neben InkReset.exe, " +
+              "oder unter Dokumente\\InkReset, wenn dort nicht geschrieben werden darf.");
 
             H2("Herkunft und Haftung");
             Note("Protokoll, Schlüssel und Speicheradressen stammen aus dem freien Projekt epson_print_conf von Ircama " +

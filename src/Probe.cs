@@ -7,12 +7,7 @@ namespace InkReset
 {
     static class Probe
     {
-        static UsbBridgeSnmp OpenUsb()
-        {
-            string exe = UsbBridgeSnmp.FindHelper();
-            if (exe == null) throw new System.IO.IOException(UsbBridgeSnmp.HelperName + " fehlt neben InkResetProbe.exe.");
-            return new UsbBridgeSnmp(exe);
-        }
+        static UsbSnmp OpenUsb() { return new UsbSnmp(PythonRuntime.Find()); }
 
         static int Main(string[] args)
         {
@@ -42,7 +37,7 @@ namespace InkReset
                     Console.Write(InfoSection.ToText(q.CollectInfo()));
                     return 0;
                 }
-                // "usb": ueber inkreset-epc.exe (epson_print_conf) neben dem Programm, nur lesen
+                // "usb": ueber epson-usb im installierten Python, nur lesen
                 var p = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
                 Console.WriteLine("Beschreibung: " + p.Connect());
                 Console.WriteLine("Firmware: " + p.ReadFirmware());
