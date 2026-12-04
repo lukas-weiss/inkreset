@@ -14,10 +14,10 @@ cp src/*.cs "$BUILD/"
 
 cd "$BUILD"
 common=(/nologo /codepage:65001 /optimize+ /platform:anycpu /r:System.dll /r:System.Core.dll)
-"$CSC" "${common[@]}" /target:exe /out:InkResetProbe.exe Core.cs Probe.cs | tr -d '\r'
+"$CSC" "${common[@]}" /target:exe /out:InkResetProbe.exe Core.cs Snmp.cs Probe.cs | tr -d '\r'
 "$CSC" "${common[@]}" /target:winexe /out:InkReset.exe \
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll \
-  Core.cs MainForm.cs | tr -d '\r'
+  Core.cs Snmp.cs MainForm.cs | tr -d '\r'
 cd - >/dev/null
 
 cp "$BUILD/InkReset.exe" "$BUILD/InkResetProbe.exe" dist/

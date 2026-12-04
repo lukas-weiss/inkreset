@@ -329,7 +329,7 @@ namespace InkReset
             }
             string model;
             Dictionary<int, byte> values;
-            try { values = Backup.Load(file, out model); }
+            try { values = Backup.Load(file, printer.Model.BackupAddresses(), out model); }
             catch (Exception ex) { Log("Backup nicht lesbar: " + ex.Message); return; }
             if (model != printer.Model.Name)
             {

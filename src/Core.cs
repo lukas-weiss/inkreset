@@ -73,151 +73,6 @@ namespace InkReset
         }
     }
 
-    // ---------------------------------------------------------------- SNMP v1, nur GET
-    public class Snmp
-    {
-        readonly IPEndPoint endpoint;
-        readonly string community;
-        int requestId = new Random().Next(1, 1 << 30);
-        public int TimeoutMs = 3000;
-        public int Retries = 2;
-
-        public Snmp(string host, string community = "public")
-        {
-            IPAddress ip;
-            if (!IPAddress.TryParse(host.Trim(), out ip))
-                ip = Dns.GetHostAddresses(host.Trim()).First(a => a.AddressFamily == AddressFamily.InterNetwork);
-            endpoint = new IPEndPoint(ip, 161);
-            this.community = community;
-        }
-
-        public byte[] Get(uint[] oid)
-        {
-            int id = ++requestId;
-            byte[] request = BuildGet(id, oid);
-            for (int attempt = 0; ; attempt++)
-            {
-                using (var udp = new UdpClient())
-                {
-                    udp.Client.ReceiveTimeout = TimeoutMs;
-                    udp.Connect(endpoint);
-                    udp.Send(request, request.Length);
-                    try
-                    {
-                        while (true)
-                        {
-                            IPEndPoint from = null;
-                            byte[] resp = udp.Receive(ref from);
-                            byte[] value;
-                            if (ParseResponse(resp, id, out value)) return value;
-                        }
-                    }
-                    catch (SocketException)
-                    {
-                        if (attempt >= Retries)
-                            throw new IOException("Keine Antwort vom Drucker (" + endpoint.Address + "). Ist er an und im selben Netz?");
-                    }
-                }
-            }
-        }
-
-        public string GetString(string dottedOid)
-        {
-            byte[] v = Get(dottedOid.Split('.').Select(uint.Parse).ToArray());
-            return v == null ? null : Encoding.ASCII.GetString(v);
-        }
-
-        byte[] BuildGet(int id, uint[] oid)
-        {
-            byte[] varbind = Tlv(0x30, Concat(Tlv(0x06, EncodeOid(oid)), new byte[] { 0x05, 0x00 }));
-            byte[] pdu = Tlv(0xA0, Concat(Int(id), Int(0), Int(0), Tlv(0x30, varbind)));
-            return Tlv(0x30, Concat(Int(0), Tlv(0x04, Encoding.ASCII.GetBytes(community)), pdu));
-        }
-
-        static byte[] EncodeOid(uint[] oid)
-        {
-            var b = new List<byte> { (byte)(oid[0] * 40 + oid[1]) };
-            for (int i = 2; i < oid.Length; i++)
-            {
-                uint v = oid[i];
-                var tmp = new Stack<byte>();
-                tmp.Push((byte)(v & 0x7F));
-                v >>= 7;
-                while (v > 0) { tmp.Push((byte)(0x80 | (v & 0x7F))); v >>= 7; }
-                b.AddRange(tmp);
-            }
-            return b.ToArray();
-        }
-
-        static byte[] Int(int v)
-        {
-            var bytes = BitConverter.GetBytes(v).Reverse().ToList();
-            while (bytes.Count > 1 && ((bytes[0] == 0 && (bytes[1] & 0x80) == 0) || (bytes[0] == 0xFF && (bytes[1] & 0x80) != 0)))
-                bytes.RemoveAt(0);
-            return Tlv(0x02, bytes.ToArray());
-        }
-
-        static byte[] Tlv(byte tag, byte[] content)
-        {
-            var b = new List<byte> { tag };
-            int n = content.Length;
-            if (n < 128) b.Add((byte)n);
-            else if (n < 256) { b.Add(0x81); b.Add((byte)n); }
-            else { b.Add(0x82); b.Add((byte)(n >> 8)); b.Add((byte)n); }
-            b.AddRange(content);
-            return b.ToArray();
-        }
-
-        static byte[] Concat(params byte[][] parts) { return parts.SelectMany(p => p).ToArray(); }
-
-        // Liest Tag/Laenge an pos, gibt Inhaltsbeginn und -laenge zurueck.
-        static void ReadTlv(byte[] d, ref int pos, out byte tag, out int start, out int len)
-        {
-            tag = d[pos++];
-            int l = d[pos++];
-            if ((l & 0x80) != 0)
-            {
-                int n = l & 0x7F; l = 0;
-                for (int i = 0; i < n; i++) l = (l << 8) | d[pos++];
-            }
-            start = pos; len = l;
-        }
-
-        static int ReadInt(byte[] d, int start, int len)
-        {
-            int v = (d[start] & 0x80) != 0 ? -1 : 0;
-            for (int i = 0; i < len; i++) v = (v << 8) | d[start + i];
-            return v;
-        }
-
-        static bool ParseResponse(byte[] d, int expectedId, out byte[] value)
-        {
-            value = null;
-            try
-            {
-                int pos = 0; byte tag; int s, l;
-                ReadTlv(d, ref pos, out tag, out s, out l);          // Message
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // Version
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // Community
-                ReadTlv(d, ref pos, out tag, out s, out l);          // PDU
-                if (tag != 0xA2) return false;
-                ReadTlv(d, ref pos, out tag, out s, out l); int id = ReadInt(d, s, l); pos = s + l;
-                if (id != expectedId) return false;
-                ReadTlv(d, ref pos, out tag, out s, out l); int err = ReadInt(d, s, l); pos = s + l;
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // error index
-                ReadTlv(d, ref pos, out tag, out s, out l);          // varbind list
-                ReadTlv(d, ref pos, out tag, out s, out l);          // varbind
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // OID
-                ReadTlv(d, ref pos, out tag, out s, out l);          // Wert
-                if (err != 0 || tag == 0x05 || tag == 0x80 || tag == 0x81) { value = null; return true; }
-                value = new byte[l];
-                Array.Copy(d, s, value, 0, l);
-                return true;
-            }
-            catch (IndexOutOfRangeException) { return false; }
-        }
-    }
-
     // ---------------------------------------------------------------- Epson-Befehle
     public class EpsonPrinter
     {
@@ -266,7 +121,7 @@ namespace InkReset
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             Match m = Regex.Match(txt, "EE:([0-9A-Fa-f]{4})([0-9A-Fa-f]{2})");
             if (!m.Success)
-                throw new IOException("Adresse " + addr + " nicht lesbar (Antwort: " + Printable(txt) + "). Falscher Schluessel oder gesperrte Firmware?");
+                throw new IOException("Adresse " + addr + " nicht lesbar (Antwort: " + Printable(txt) + "). Falscher Schlüssel oder gesperrte Firmware?");
             if (Convert.ToInt32(m.Groups[1].Value, 16) != addr)
                 throw new IOException("Drucker meldet andere Adresse als angefragt (" + m.Groups[1].Value + " statt " + addr + ").");
             return Convert.ToByte(m.Groups[2].Value, 16);
@@ -325,7 +180,61 @@ namespace InkReset
             byte[] r = Snmp.Get(CtrlOid("rw", TempResetPayload(serial)));
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!(txt.Contains("rw:") && txt.Contains(":OK;")))
-                throw new IOException("Der Drucker hat den temporaeren Reset nicht bestaetigt (Antwort: " + Printable(txt) + ").");
+                throw new IOException("Der Drucker hat den temporären Reset nicht bestätigt (Antwort: " + Printable(txt) + ").");
+        }
+
+        // ---- Alles, was der Drucker ueber sich verraet (nur lesend)
+
+        public List<InfoSection> CollectInfo()
+        {
+            var list = new List<InfoSection>();
+            var dev = new InfoSection("Gerät");
+            dev.Add("IP-Adresse", Snmp.Address.ToString());
+            dev.AddOid(Snmp, "Modell", "1.3.6.1.2.1.25.3.2.1.3.1");
+            dev.AddOid(Snmp, "Systembeschreibung", "1.3.6.1.2.1.1.1.0");
+            dev.AddOid(Snmp, "Gerätename im Netz", "1.3.6.1.2.1.1.5.0");
+            dev.AddOid(Snmp, "Epson-Druckername", "1.3.6.1.4.1.1248.1.2.2.1.1.1.2.1");
+            dev.AddOid(Snmp, "MAC-Adresse", "1.3.6.1.2.1.2.2.1.6.1");
+            dev.AddOid(Snmp, "Laufzeit seit Einschalten", "1.3.6.1.2.1.1.3.0");
+            dev.AddOid(Snmp, "Gedruckte Seiten gesamt", "1.3.6.1.2.1.43.10.2.1.4.1.1");
+            dev.Add("Firmware", Try(() => ReadFirmware()));
+            dev.AddOid(Snmp, "IEEE-1284-Geräte-ID", "1.3.6.1.4.1.11.2.3.9.1.1.7.0");
+            list.Add(dev);
+
+            var st = new InfoSection("Status (Statusblock des Druckers)");
+            PrinterStatus status = null;
+            try { status = ReadStatus(); } catch (Exception e) { st.Add("Statusblock", "Fehler: " + e.Message); }
+            if (status != null && status.Valid)
+            {
+                st.Add("Zustand", status.StatusText);
+                st.Add("Fehler", status.ErrorText);
+                st.Add("Seriennummer", status.Serial ?? "(nicht gemeldet)");
+                foreach (var ink in status.Inks) st.Add("Tinte " + ink.Key, ink.Value + " %");
+                foreach (var b in status.Boxes)
+                    st.Add("Tintenkissen " + b.Index, b.StateText + (b.ResetCount >= 0 ? ", Epson-Reset-Zähler " + b.ResetCount : ""));
+            }
+            else if (status != null) st.Add("Statusblock", "keine gültige Antwort");
+            list.Add(st);
+
+            var acc = new InfoSection("Zugriff für InkReset");
+            acc.Add("Modell bekannt", Model != null ? "ja (" + Model.Name + ")" : "nein");
+            if (Model != null)
+            {
+                try
+                {
+                    foreach (var c in Model.Counters) acc.Add(c.Name + " (EEPROM)", ReadPercent(c).ToString("0.00") + " %");
+                    acc.Add("EEPROM über Netzwerk", "lesbar");
+                }
+                catch (Exception e) { acc.Add("EEPROM über Netzwerk", "gesperrt (" + e.Message + ")"); }
+            }
+            list.Add(acc);
+            return list;
+        }
+
+        static string Try(Func<string> f)
+        {
+            try { return f() ?? "(keine Antwort)"; }
+            catch (Exception e) { return "Fehler: " + e.Message; }
         }
 
         public static string Printable(string s)
@@ -333,6 +242,38 @@ namespace InkReset
             var sb = new StringBuilder();
             foreach (char ch in s) sb.Append(ch >= 32 && ch < 127 ? ch.ToString() : "\\x" + ((int)ch).ToString("X2"));
             return sb.Length == 0 ? "(leer)" : sb.ToString();
+        }
+    }
+
+    public class InfoSection
+    {
+        public string Title;
+        public List<KeyValuePair<string, string>> Items = new List<KeyValuePair<string, string>>();
+        public InfoSection(string title) { Title = title; }
+        public void Add(string key, string value) { Items.Add(new KeyValuePair<string, string>(key, value)); }
+
+        public void AddOid(Snmp snmp, string key, string oid)
+        {
+            string v;
+            try
+            {
+                SnmpValue sv = snmp.GetValue(oid);
+                v = sv == null ? "(keine Antwort)" : sv.ToString();
+            }
+            catch (Exception e) { v = "Fehler: " + e.Message; }
+            Add(key, v);
+        }
+
+        public static string ToText(IEnumerable<InfoSection> sections)
+        {
+            var sb = new StringBuilder();
+            foreach (var sec in sections)
+            {
+                sb.AppendLine("[" + sec.Title + "]");
+                foreach (var kv in sec.Items) sb.AppendLine("  " + kv.Key + ": " + kv.Value);
+                sb.AppendLine();
+            }
+            return sb.ToString();
         }
     }
 
@@ -363,6 +304,34 @@ namespace InkReset
         public int ErrorCode = -1;
         public string Serial;
         public List<MaintenanceBox> Boxes = new List<MaintenanceBox>();
+        public List<KeyValuePair<string, int>> Inks = new List<KeyValuePair<string, int>>();
+        public bool Valid;
+
+        static readonly Dictionary<int, string> ErrorTexts = new Dictionary<int, string>
+        {
+            { 0x00, "Schwerer Fehler" }, { 0x01, "Andere Schnittstelle aktiv" }, { 0x02, "Abdeckung offen" },
+            { 0x04, "Papierstau" }, { 0x05, "Tinte leer" }, { 0x06, "Papier leer" },
+            { 0x0C, "Papierformat, Papiertyp oder Papierweg falsch" },
+            { 0x10, "Tintenkissen voll (Zähler übergelaufen)" }, { 0x12, "Doppeleinzug" },
+            { 0x22, "Wartungsbox fehlt" }, { 0x37, "Scanner oder Frontabdeckung offen" },
+            { 0x41, "Wartung erforderlich" }, { 0x47, "Drucken gesperrt" }, { 0x4A, "Wartungsbox fast voll" },
+        };
+
+        static readonly Dictionary<int, string> InkNames = new Dictionary<int, string>
+        {
+            { 0x01, "Schwarz" }, { 0x03, "Cyan" }, { 0x04, "Magenta" }, { 0x05, "Gelb" },
+            { 0x06, "Hell-Cyan" }, { 0x07, "Hell-Magenta" }, { 0x0A, "Hellschwarz" }, { 0x0B, "Mattschwarz" },
+        };
+
+        public string ErrorText
+        {
+            get
+            {
+                if (ErrorCode < 0) return "keiner";
+                string t;
+                return (ErrorTexts.TryGetValue(ErrorCode, out t) ? t : "unbekannt") + " (Code 0x" + ErrorCode.ToString("X2") + ")";
+            }
+        }
 
         public string StatusText
         {
@@ -372,12 +341,12 @@ namespace InkReset
                 {
                     case 0: return "Fehler";
                     case 1: return "Druckt Testseite";
-                    case 2: return "Beschaeftigt";
+                    case 2: return "Beschäftigt";
                     case 3: return "Wartet";
                     case 4: return "Bereit";
                     case 5: return "Pausiert";
                     case 7: return "Reinigung";
-                    case 10: return "Faehrt herunter";
+                    case 10: return "Fährt herunter";
                     default: return StatusCode < 0 ? "unbekannt" : "Code " + StatusCode;
                 }
             }
@@ -395,6 +364,7 @@ namespace InkReset
             int len = d[p] | (d[p + 1] << 8);
             p += 2;
             int end = Math.Min(d.Length, p + len);
+            s.Valid = true;
             while (p + 2 <= end)
             {
                 int type = d[p], l = d[p + 1];
@@ -402,6 +372,16 @@ namespace InkReset
                 if (p + l > end) break;
                 if (type == 0x01 && l >= 1) s.StatusCode = d[p];
                 else if (type == 0x02 && l >= 1) s.ErrorCode = d[p];
+                else if (type == 0x0F && l >= 1 && d[p] >= 3)
+                {
+                    int step = d[p];
+                    for (int i = 1; i + 2 < l; i += step)
+                    {
+                        string name;
+                        if (!InkNames.TryGetValue(d[p + i], out name)) name = "Farbe 0x" + d[p + i].ToString("X2");
+                        s.Inks.Add(new KeyValuePair<string, int>(name, d[p + i + 2]));
+                    }
+                }
                 else if (type == 0x40) s.Serial = Encoding.ASCII.GetString(d, p, l).Trim('\0', ' ');
                 else if (type == 0x37 && l >= 1)
                 {
@@ -448,7 +428,8 @@ namespace InkReset
             return file;
         }
 
-        public static Dictionary<int, byte> Load(string file, out string model)
+        // allowed: nur diese Adressen duerfen in der Datei stehen (Schutz vor beliebigen EEPROM-Schreibzugriffen).
+        public static Dictionary<int, byte> Load(string file, ICollection<int> allowed, out string model)
         {
             model = null;
             var d = new Dictionary<int, byte>();
@@ -458,8 +439,11 @@ namespace InkReset
                 if (t.StartsWith("# Modell: ")) model = t.Substring(10).Trim();
                 if (t.Length == 0 || t.StartsWith("#")) continue;
                 string[] kv = t.Split('=');
-                if (kv.Length != 2) throw new FormatException("Ungueltige Zeile in der Backup-Datei: " + t);
-                d[int.Parse(kv[0])] = byte.Parse(kv[1]);
+                if (kv.Length != 2) throw new FormatException("Ungültige Zeile in der Backup-Datei: " + t);
+                int addr = int.Parse(kv[0]);
+                if (!allowed.Contains(addr))
+                    throw new FormatException("Adresse " + addr + " gehört nicht zu den Tintenkissen-Zählern dieses Modells. Die Datei wird nicht verwendet.");
+                d[addr] = byte.Parse(kv[1]);
             }
             return d;
         }

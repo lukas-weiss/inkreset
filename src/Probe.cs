@@ -11,6 +11,18 @@ namespace InkReset
             string host = args.Length > 0 ? args[0] : "192.168.178.37";
             try
             {
+                if (host == "--discover")
+                {
+                    foreach (var f in Snmp.Discover()) Console.WriteLine(f.Address + "  " + f.Description);
+                    return 0;
+                }
+                if (args.Length > 1 && args[1] == "--info")
+                {
+                    var q = new EpsonPrinter(host);
+                    q.Connect();
+                    Console.Write(InfoSection.ToText(q.CollectInfo()));
+                    return 0;
+                }
                 var p = new EpsonPrinter(host);
                 Console.WriteLine("Beschreibung: " + p.Connect());
                 Console.WriteLine("Firmware: " + p.ReadFirmware());
