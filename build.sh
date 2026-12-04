@@ -11,6 +11,7 @@ BUILD="$WINTEMP/inkreset-build"
 
 rm -rf "$BUILD" && mkdir -p "$BUILD" dist
 cp src/*.cs tools/*.cs res/app.manifest "$BUILD/"
+cp tests/Tests.cs "$BUILD/"
 
 csc() { "$CSC" /nologo /codepage:65001 /warnaserror+ "$@" | tr -d '\r'; return "${PIPESTATUS[0]}"; }
 
@@ -23,9 +24,13 @@ common=(/optimize+ /platform:anycpu /r:System.dll /r:System.Core.dll)
 # 2. Konsolen-Werkzeug (nur lesen)
 csc "${common[@]}" /target:exe /out:InkResetProbe.exe Core.cs Snmp.cs Probe.cs
 # 3. GUI: alle Quellen ausser den Konsolenprogrammen
-gui_sources=$(ls *.cs | grep -v -x -e Probe.cs -e MakeIcon.cs)
+gui_sources=$(ls *.cs | grep -v -x -e Probe.cs -e MakeIcon.cs -e Tests.cs)
 csc "${common[@]}" /target:winexe /out:InkReset.exe /win32icon:InkReset.ico /win32manifest:app.manifest \
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll $gui_sources
+# 4. Unit-Tests (Kern ohne GUI) bauen und ausfuehren; ein Fehler bricht den Build ab
+csc "${common[@]}" /target:exe /out:InkResetTests.exe Core.cs Snmp.cs Tests.cs
+./InkResetTests.exe | tr -d '\r'
+[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "Unit-Tests fehlgeschlagen"; exit 1; }
 cd - >/dev/null
 
 cp "$BUILD/InkReset.exe" "$BUILD/InkResetProbe.exe" dist/

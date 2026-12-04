@@ -19,6 +19,8 @@ von Epson-Druckern über das Netzwerk (SNMP). Getestet mit einem EcoTank ET-4800
 
 Unter WSL: `./build.sh`. Das Skript nutzt das in Windows eingebaute `csc.exe`, ein SDK ist nicht nötig.
 Ergebnis in `dist/`: `InkReset.exe` (GUI), `InkResetProbe.exe` (Konsole, liest nur) und das Icon.
+Der Build führt die Unit-Tests aus `tests/Tests.cs` aus (eigener kleiner Test-Runner, ohne Framework, ohne Drucker
+und ohne Netzwerk) und bricht ab, wenn einer fehlschlägt.
 
 Schalter für Tests: `InkReset.exe --autoconnect`, `--page-info`, `--page-help`, `--theme dark|light`.
 `InkResetProbe.exe <ip>`, `<ip> --info` und `--discover`.

@@ -234,14 +234,14 @@ namespace InkReset
 
         // ------------------------------------------------------------ BER
 
-        static byte[] BuildGet(string community, int id, uint[] oid)
+        internal static byte[] BuildGet(string community, int id, uint[] oid)
         {
             byte[] varbind = Tlv(0x30, Concat(Tlv(0x06, EncodeOid(oid)), new byte[] { 0x05, 0x00 }));
             byte[] pdu = Tlv(0xA0, Concat(Int(id), Int(0), Int(0), Tlv(0x30, varbind)));
             return Tlv(0x30, Concat(Int(0), Tlv(0x04, Encoding.ASCII.GetBytes(community)), pdu));
         }
 
-        static byte[] EncodeOid(uint[] oid)
+        internal static byte[] EncodeOid(uint[] oid)
         {
             var b = new List<byte> { (byte)(oid[0] * 40 + oid[1]) };
             for (int i = 2; i < oid.Length; i++)
@@ -302,7 +302,7 @@ namespace InkReset
             return v;
         }
 
-        static bool ParseResponse(byte[] d, out int id, out SnmpValue value)
+        internal static bool ParseResponse(byte[] d, out int id, out SnmpValue value)
         {
             id = 0; value = null;
             try

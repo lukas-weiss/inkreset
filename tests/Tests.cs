@@ -1,0 +1,340 @@
+// InkReset: Unit-Tests ohne Framework. Jede statische Methode, deren Name mit "Test" beginnt, ist ein Test.
+// Sie brauchen weder Drucker noch Netzwerk. Aufruf: InkResetTests.exe (Rueckgabewert 0 = alles gruen).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+
+namespace InkReset.Tests
+{
+    static class Program
+    {
+        static int Main()
+        {
+            int ok = 0, failed = 0;
+            foreach (var m in typeof(Program).Assembly.GetTypes().Where(t => t.Namespace == "InkReset.Tests")
+                         .SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                         .Where(m => m.Name.StartsWith("Test") && m.GetParameters().Length == 0).OrderBy(m => m.DeclaringType.Name + m.Name))
+            {
+                try { m.Invoke(null, null); ok++; Console.WriteLine("  ok    " + m.DeclaringType.Name + "." + m.Name); }
+                catch (TargetInvocationException e)
+                {
+                    failed++;
+                    Console.WriteLine("  FEHLER " + m.DeclaringType.Name + "." + m.Name + ": " + e.InnerException.Message);
+                }
+            }
+            Console.WriteLine(ok + " bestanden, " + failed + " fehlgeschlagen");
+            return failed == 0 ? 0 : 1;
+        }
+    }
+
+    static class Assert
+    {
+        public static void True(bool cond, string msg) { if (!cond) throw new Exception(msg); }
+        public static void Equal<T>(T expected, T actual, string what)
+        {
+            if (!EqualityComparer<T>.Default.Equals(expected, actual))
+                throw new Exception(what + ": erwartet <" + expected + ">, war <" + actual + ">");
+        }
+        public static void Bytes(byte[] expected, byte[] actual, string what)
+        {
+            if (!expected.SequenceEqual(actual))
+                throw new Exception(what + ": erwartet " + BitConverter.ToString(expected) + ", war " + BitConverter.ToString(actual));
+        }
+        public static void Throws<TEx>(Action a, string what) where TEx : Exception
+        {
+            try { a(); }
+            catch (TEx) { return; }
+            catch (Exception e) { throw new Exception(what + ": falsche Ausnahme " + e.GetType().Name); }
+            throw new Exception(what + ": keine Ausnahme");
+        }
+    }
+
+    // ------------------------------------------------------------------ SNMP / BER
+    static class SnmpTests
+    {
+        // Minimaler BER-Encoder nur fuer Testantworten
+        static byte[] Tlv(byte tag, params byte[][] parts)
+        {
+            var c = parts.SelectMany(x => x).ToArray();
+            var b = new List<byte> { tag };
+            if (c.Length < 128) b.Add((byte)c.Length); else { b.Add(0x82); b.Add((byte)(c.Length >> 8)); b.Add((byte)c.Length); }
+            b.AddRange(c);
+            return b.ToArray();
+        }
+
+        static byte[] Int(int v) { return Tlv(0x02, BitConverter.GetBytes(v).Reverse().ToArray()); }
+
+        static byte[] Response(int id, byte tag, byte[] value)
+        {
+            var oid = Tlv(0x06, Snmp.EncodeOid(Snmp.ParseOid("1.3.6.1.2.1.25.3.2.1.3.1")));
+            var pdu = Tlv(0xA2, Int(id), Int(0), Int(0), Tlv(0x30, Tlv(0x30, oid, Tlv(tag, value))));
+            return Tlv(0x30, Int(0), Tlv(0x04, Encoding.ASCII.GetBytes("public")), pdu);
+        }
+
+        static void TestOidKodierung()
+        {
+            byte[] enc = Snmp.EncodeOid(Snmp.ParseOid("1.3.6.1.4.1.1248"));
+            Assert.Bytes(new byte[] { 0x2B, 0x06, 0x01, 0x04, 0x01, 0x89, 0x60 }, enc, "1248 in Basis 128");
+        }
+
+        static void TestGetAnfrageAufbau()
+        {
+            byte[] req = Snmp.BuildGet("public", 0x1234, Snmp.ParseOid("1.3.6.1.2.1.1.1.0"));
+            Assert.Equal((byte)0x30, req[0], "äußere SEQUENCE");
+            Assert.Equal(req.Length - 2, (int)req[1], "Gesamtlänge");
+            Assert.True(Encoding.ASCII.GetString(req).Contains("public"), "Community enthalten");
+            Assert.True(req.Contains((byte)0xA0), "GetRequest-PDU");
+            Assert.Bytes(new byte[] { 0x05, 0x00 }, req.Skip(req.Length - 2).ToArray(), "NULL-Wert am Ende");
+        }
+
+        static void TestAntwortRundreise()
+        {
+            byte[] resp = Response(4711, 0x04, Encoding.ASCII.GetBytes("EPSON ET-4800 Series"));
+            int id; SnmpValue v;
+            Assert.True(Snmp.ParseResponse(resp, out id, out v), "Antwort wird erkannt");
+            Assert.Equal(4711, id, "Request-ID");
+            Assert.Equal("EPSON ET-4800 Series", v.ToString(), "Wert");
+        }
+
+        static void TestAnfrageIstKeineAntwort()
+        {
+            byte[] req = Snmp.BuildGet("public", 1, Snmp.ParseOid("1.3.6.1.2.1.1.1.0"));
+            int id; SnmpValue v;
+            Assert.True(!Snmp.ParseResponse(req, out id, out v), "GetRequest wird nicht als Antwort akzeptiert");
+        }
+
+        static void TestKaputtePaketeWerfenNicht()
+        {
+            byte[] good = Response(99, 0x04, Encoding.ASCII.GetBytes("abc"));
+            int id; SnmpValue v;
+            for (int len = 0; len < good.Length; len++)   // jede Kuerzung
+                Snmp.ParseResponse(good.Take(len).ToArray(), out id, out v);
+            var rnd = new Random(1);
+            for (int i = 0; i < 20000; i++)                // zufaellige Bitfehler und Zufallsdaten
+            {
+                byte[] b = (byte[])good.Clone();
+                b[rnd.Next(b.Length)] = (byte)rnd.Next(256);
+                Snmp.ParseResponse(b, out id, out v);
+                byte[] junk = new byte[rnd.Next(1, 80)];
+                rnd.NextBytes(junk);
+                Snmp.ParseResponse(junk, out id, out v);
+            }
+            // Laengenangabe weit hinter dem Paketende
+            Assert.True(!Snmp.ParseResponse(new byte[] { 0x30, 0x84, 0xFF, 0xFF, 0xFF, 0xFF }, out id, out v), "Riesenlänge abgelehnt");
+        }
+
+        static void TestLangeAntwortMitMehrbyteLaenge()
+        {
+            byte[] big = Encoding.ASCII.GetBytes(new string('x', 300));
+            int id; SnmpValue v;
+            Assert.True(Snmp.ParseResponse(Response(7, 0x04, big), out id, out v), "300-Byte-Wert");
+            Assert.Equal(300, v.Data.Length, "Länge");
+        }
+
+        static void TestFehlerstatusGiltAlsFehlend()
+        {
+            var oid = Tlv(0x06, Snmp.EncodeOid(Snmp.ParseOid("1.3.6.1.2.1.1.1.0")));
+            var pdu = Tlv(0xA2, Int(5), Int(2), Int(1), Tlv(0x30, Tlv(0x30, oid, new byte[] { 0x05, 0x00 })));
+            int id; SnmpValue v;
+            Assert.True(Snmp.ParseResponse(Tlv(0x30, Int(0), Tlv(0x04, Encoding.ASCII.GetBytes("public")), pdu), out id, out v), "erkannt");
+            Assert.True(v.IsMissing, "noSuchName gilt als fehlend");
+        }
+
+        static void TestWerteAlsText()
+        {
+            Assert.Equal(1797.ToString("N0"), new SnmpValue { Tag = 0x41, Data = new byte[] { 0x07, 0x05 } }.ToString(), "Counter32");
+            Assert.Equal("0 Tage 00:34:37", new SnmpValue { Tag = 0x43, Data = BitConverter.GetBytes(207700).Reverse().ToArray() }.ToString(), "TimeTicks");
+            Assert.Equal("38:1A:52", new SnmpValue { Tag = 0x04, Data = new byte[] { 0x38, 0x1A, 0x52 } }.ToString(), "Binärdaten als Hex");
+            Assert.Equal("(nicht vorhanden)", new SnmpValue { Tag = 0x80, Data = new byte[0] }.ToString(), "noSuchObject");
+        }
+
+        static void TestGeraetetexteOhneSteuerzeichen()
+        {
+            Assert.Equal("EPSON  48=0", Snmp.Clean("EPSON\r\n48=0\0\0"), "Zeilenumbrüche ersetzt, Nullbytes entfernt");
+            Assert.True(Snmp.Clean(new string('A', 500)).Length <= 201, "auf 200 Zeichen gekürzt");
+        }
+
+        static void TestNurVollstaendigeIpAdressen()
+        {
+            Assert.Equal("192.168.178.37", new Snmp("192.168.178.37").Address.ToString(), "gültige Adresse");
+            Assert.Throws<ArgumentException>(() => new Snmp("10.1"), "Kurzform 10.1");
+            Assert.Throws<ArgumentException>(() => new Snmp("1"), "Kurzform 1");
+            Assert.Throws<ArgumentException>(() => new Snmp("999.1.1.1"), "Oktett über 255");
+        }
+    }
+
+    // ------------------------------------------------------------------ Epson-Befehle und Status
+    static class EpsonTests
+    {
+        static EpsonPrinter Et4800()
+        {
+            var p = new EpsonPrinter("127.0.0.1");   // kein Netzverkehr: es werden nur OIDs gebaut
+            p.Model = PrinterModel.Find("EPSON ET-4800 Series");
+            p.Description = "EPSON ET-4800 Series";
+            return p;
+        }
+
+        static uint[] Tail(uint[] oid) { return oid.Skip(15).ToArray(); }   // ohne 1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1
+
+        static void TestModellExaktErkannt()
+        {
+            Assert.True(PrinterModel.Find("EPSON ET-4800 Series") != null, "volle Beschreibung");
+            Assert.True(PrinterModel.Find("ET-4800") != null, "Kurzname");
+            Assert.True(PrinterModel.Find("EPSON ET-4800 Series EXTRA") == null, "kein Teilstring");
+            Assert.True(PrinterModel.Find("EPSON ET-48000 Series") == null, "anderes Modell");
+            Assert.True(PrinterModel.Find(null) == null, "null");
+        }
+
+        static void TestEepromLesebefehl()
+        {
+            uint[] t = Tail(Et4800().ReadOid(47));
+            Assert.Bytes(new byte[] { 124, 124, 7, 0, 74, 54, 65, 190, 160, 47, 0 }, t.Select(x => (byte)x).ToArray(), "||-Lesebefehl Adresse 47");
+            uint[] hi = Tail(Et4800().ReadOid(1604));
+            Assert.Equal(1604 % 256, (int)hi[9], "Adresse niederwertig");
+            Assert.Equal(1604 / 256, (int)hi[10], "Adresse höherwertig");
+        }
+
+        static void TestEepromSchreibbefehlMitSchluessel()
+        {
+            uint[] t = Tail(Et4800().WriteOid(48, 0));
+            // || Laenge 16, Lese-Schluessel, 'B' und Pruefbytes, Adresse, Wert, Schreib-Schluessel "Maribaya" je +1
+            var expected = new byte[] { 124, 124, 16, 0, 74, 54, 66, 189, 33, 48, 0, 0, 78, 98, 115, 106, 99, 98, 122, 98 };
+            Assert.Bytes(expected, t.Select(x => (byte)x).ToArray(), "Schreibbefehl");
+        }
+
+        static void TestTemporaererResetNutzlast()
+        {
+            byte[] p = Et4800().TempResetPayload("X8GT011805");
+            Assert.Equal(22, p.Length, "2 Bytes Modus + 20 Bytes SHA-1");
+            Assert.Equal((byte)1, p[0], "Modus 1");
+            byte[] sha;
+            using (var s = System.Security.Cryptography.SHA1.Create()) sha = s.ComputeHash(Encoding.ASCII.GetBytes("X8GT011805"));
+            Assert.Bytes(sha, p.Skip(2).ToArray(), "SHA-1 der Seriennummer");
+        }
+
+        static byte[] StatusBlock(params byte[][] fields)
+        {
+            var body = fields.SelectMany(f => f).ToArray();
+            var b = new List<byte> { 0 };
+            b.AddRange(Encoding.ASCII.GetBytes("@BDC ST2\r\n"));
+            b.Add((byte)(body.Length & 0xFF)); b.Add((byte)(body.Length >> 8));
+            b.AddRange(body);
+            return b.ToArray();
+        }
+
+        static void TestStatusblockWieEt4800()
+        {
+            byte[] serial = Encoding.ASCII.GetBytes("X8GT011805");
+            var data = StatusBlock(
+                new byte[] { 0x01, 0x01, 0x00 },                               // Status: Fehler
+                new byte[] { 0x02, 0x01, 0x10 },                               // Fehler: Tintenkissen voll
+                new byte[] { 0x0F, 0x0D, 0x03, 0x01, 0x00, 0x69, 0x05, 0x03, 0x69, 0x04, 0x02, 0x69, 0x03, 0x01, 0x69 }, // 4 Tinten
+                new byte[] { 0x37, 0x05, 0x02, 0x02, 0x00, 0x00, 0x00 },       // Kissen 1 voll, Kissen 2 nicht voll
+                new byte[] { 0x40, (byte)serial.Length }.Concat(serial).ToArray());
+            var s = PrinterStatus.Parse(data);
+            Assert.True(s.Valid, "gültig");
+            Assert.Equal("Fehler", s.StatusText, "Zustand");
+            Assert.Equal("Tintenkissen voll (Zähler übergelaufen)", s.ErrorName, "Fehler");
+            Assert.Equal("X8GT011805", s.Serial, "Seriennummer");
+            Assert.Equal(2, s.Boxes.Count, "zwei Kissen");
+            Assert.Equal(2, s.Boxes[0].State, "Kissen 1 voll");
+            Assert.Equal(0, s.Boxes[1].State, "Kissen 2 nicht voll");
+            Assert.Equal(4, s.Inks.Count, "vier Tinten");
+            Assert.Equal("Schwarz", s.Inks[0].Key, "erste Tinte");
+            Assert.Equal(105, s.Inks[0].Value, "Füllstand");
+        }
+
+        static void TestStatusblockKaputtWirftNicht()
+        {
+            var data = StatusBlock(new byte[] { 0x37, 0x05, 0x02, 0x02, 0x00, 0x00, 0x00 }, new byte[] { 0x40, 0x0A, 0x41 });
+            for (int len = 0; len <= data.Length; len++) PrinterStatus.Parse(data.Take(len).ToArray());
+            var rnd = new Random(2);
+            for (int i = 0; i < 20000; i++)
+            {
+                byte[] b = (byte[])data.Clone();
+                b[rnd.Next(b.Length)] = (byte)rnd.Next(256);
+                PrinterStatus.Parse(b);
+            }
+            Assert.True(!PrinterStatus.Parse(null).Valid, "null ist ungültig");
+            Assert.True(!PrinterStatus.Parse(Encoding.ASCII.GetBytes("kein Status")).Valid, "ohne Kopf ungültig");
+        }
+    }
+
+    // ------------------------------------------------------------------ Backup-Dateien
+    static class BackupTests
+    {
+        static string Dir()
+        {
+            string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(d);
+            return d;
+        }
+
+        static EpsonPrinter Printer(string description)
+        {
+            var p = new EpsonPrinter("127.0.0.1");
+            p.Model = PrinterModel.Known[0];
+            p.Description = description;
+            return p;
+        }
+
+        static string Write(string dir, string content)
+        {
+            string f = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(f, content);
+            return f;
+        }
+
+        static void TestSpeichernUndLaden()
+        {
+            string dir = Dir();
+            var allowed = PrinterModel.Known[0].BackupAddresses();
+            var values = new Dictionary<int, byte> { { 47, 3 }, { 48, 200 }, { 255, 94 } };
+            string file = Backup.Save(dir, Printer("EPSON ET-4800 Series"), "X8GT011805", values, "Test");
+            var d = Backup.Load(file, allowed);
+            Assert.Equal("ET-4800", d.Model, "Modell");
+            Assert.Equal("X8GT011805", d.Serial, "Seriennummer");
+            Assert.Equal(3, d.Values.Count, "Anzahl");
+            Assert.Equal((byte)200, d.Values[48], "Wert");
+            Directory.Delete(dir, true);
+        }
+
+        static void TestZweiSicherungenInDerselbenSekunde()
+        {
+            string dir = Dir();
+            var v = new Dictionary<int, byte> { { 47, 1 } };
+            string a = Backup.Save(dir, Printer("x"), "S", v, "a");
+            System.Threading.Thread.Sleep(5);
+            string b = Backup.Save(dir, Printer("x"), "S", v, "b");
+            Assert.True(a != b && File.Exists(a) && File.Exists(b), "beide Dateien bleiben erhalten");
+            Directory.Delete(dir, true);
+        }
+
+        static void TestKopfzeilenKoennenKeineWerteEinschleusen()
+        {
+            string dir = Dir();
+            var allowed = PrinterModel.Known[0].BackupAddresses();
+            string file = Backup.Save(dir, Printer("EPSON\r\n48=0\r\n# Seriennummer: FREMD"), "S1", new Dictionary<int, byte> { { 47, 9 } }, "Test");
+            var d = Backup.Load(file, allowed);
+            Assert.Equal(1, d.Values.Count, "nur der echte Wert");
+            Assert.Equal("S1", d.Serial, "Seriennummer nicht überschrieben");
+            Directory.Delete(dir, true);
+        }
+
+        static void TestUngueltigeDateienAbgelehnt()
+        {
+            string dir = Dir();
+            var allowed = PrinterModel.Known[0].BackupAddresses();
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# Modell: ET-4800\n1000=0\n"), allowed), "fremde Adresse");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47=1\n47=2\n"), allowed), "doppelte Adresse");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47=300\n"), allowed), "Wert über 255");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47\n"), allowed), "Zeile ohne =");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# nur Kommentar\n"), allowed), "keine Werte");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, new string('#', 70 * 1024)), allowed), "zu groß");
+            Directory.Delete(dir, true);
+        }
+    }
+}
