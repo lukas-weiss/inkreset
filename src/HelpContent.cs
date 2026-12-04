@@ -45,7 +45,8 @@ namespace InkReset
             H2("Die zwei Arten von Reset");
             Item("•", "Temporärer Reset:", "Eine Funktion, die Epson selbst in die Firmware eingebaut hat. Sie braucht nur die Seriennummer " +
                  "und funktioniert auch, wenn der Speicher gesperrt ist. Der Drucker läuft danach wieder eine Weile, " +
-                 "Epson begrenzt aber, wie oft das geht.");
+                 "Epson begrenzt aber, wie oft das geht. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
+                 "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt.");
             Item("•", "Dauerhafter Reset:", "Schreibt die Zähler direkt im Speicher des Druckers (EEPROM) auf null. Vorher speichert " +
                  "InkReset ein Backup, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
                  "Geht nur, wenn die Firmware den Speicher über das Netzwerk freigibt.");
@@ -56,6 +57,9 @@ namespace InkReset
             P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb nur über ein USB-Kabel. " +
               "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt; " +
               "bei manchen Modellen bleibt der Speicher auch über USB gesperrt. InkReset unterstützt USB derzeit nicht.");
+            P("Wer es über USB versuchen will: Das freie Python-Programm epson_print_conf (github.com/Ircama/epson_print_conf) " +
+              "kann mit der Option --usb dieselben Befehle über das USB-Kabel senden. Es liest auch den Speicher aus, " +
+              "bevor es etwas ändert. Mach vorher ein Backup und probiere zuerst nur das Lesen.");
 
             H2("Wichtig: Der Reset leert die Kissen nicht");
             P("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
@@ -64,7 +68,7 @@ namespace InkReset
 
             H2("Druckerinfos");
             P("Die Seite „Druckerinfos“ zeigt, was der Drucker über sich meldet: Modell, Firmware, Seriennummer, Laufzeit, " +
-              "gedruckte Seiten, Zustand, Fehler und Tintenkissen. Dabei wird nur gelesen. Die Tintenstände sind Schätzungen " +
+              "gedruckte Seiten, Papierzähler, Warnungen, Zustand, Fehler und Tintenkissen. Dabei wird nur gelesen. Die Tintenstände sind Schätzungen " +
               "des Druckers. EcoTank-Modelle messen den Füllstand nicht.");
 
             H2("Netzwerk und Daten");

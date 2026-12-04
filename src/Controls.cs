@@ -40,11 +40,17 @@ namespace InkReset
     {
         public WrapLabel() { AutoSize = true; }
 
+        Control watched;
+
         protected override void OnParentChanged(EventArgs e)
         {
             base.OnParentChanged(e);
-            if (Parent != null) { Parent.SizeChanged += (s, a) => Fit(); Fit(); }
+            if (watched != null) watched.SizeChanged -= ParentResized;   // alten Handler abmelden
+            watched = Parent;
+            if (Parent != null) { Parent.SizeChanged += ParentResized; Fit(); }
         }
+
+        void ParentResized(object sender, EventArgs e) { Fit(); }
 
         void Fit()
         {
@@ -262,8 +268,12 @@ namespace InkReset
         protected override void OnFontChanged(EventArgs e)
         {
             base.OnFontChanged(e);
+            if (Title.Font.Size == Font.Size && Title.Font.Name == "Segoe UI Semibold") return;   // nichts geaendert
+            var oldTitle = Title.Font; var oldIcon = Icon.Font;
             Title.Font = new Font("Segoe UI Semibold", Font.Size);
             Icon.Font = Draw.IconFont(Font.Size * 1.5f);
+            if (oldTitle != Font) oldTitle.Dispose();
+            if (oldIcon != Font) oldIcon.Dispose();
         }
 
         protected override void OnLayout(LayoutEventArgs e)

@@ -114,6 +114,7 @@ namespace InkReset
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
         [DllImport("dwmapi.dll")] static extern int DwmGetColorizationColor(out uint color, out bool opaque);
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
 
         public void ApplyTitleBar(Form f)
         {
@@ -134,7 +135,17 @@ namespace InkReset
         // Bildlaufleisten und Kopfzeilen im passenden Windows-Stil zeichnen lassen.
         public void ApplyNative(Control c)
         {
-            try { SetWindowTheme(c.Handle, Dark ? "DarkMode_Explorer" : "Explorer", null); } catch { }
+            try
+            {
+                SetWindowTheme(c.Handle, Dark ? "DarkMode_Explorer" : "Explorer", null);
+                // Der Spaltenkopf einer Liste ist ein eigenes Fenster und zeichnet den Rest nach der letzten Spalte selbst
+                if (c is ListView)
+                {
+                    IntPtr header = SendMessage(c.Handle, 0x101F /* LVM_GETHEADER */, IntPtr.Zero, IntPtr.Zero);
+                    if (header != IntPtr.Zero) SetWindowTheme(header, Dark ? "DarkMode_ItemsView" : "ItemsView", null);
+                }
+            }
+            catch { }
         }
     }
 }
