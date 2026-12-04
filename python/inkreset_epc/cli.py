@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--yes", action="store_true", help="ohne Rückfrage (nur zusammen mit --serial)")
         return p
 
-    writer("temp-reset", "Epsons eingebauten temporären Reset senden (Probelauf ohne --execute)")
+    writer("temp-reset", "Epsons temporären Reset senden, gilt bis zum Ausschalten (Probelauf ohne --execute)")
     r = writer("reset", "Zähler dauerhaft zurücksetzen, mit Backup (Probelauf ohne --execute)")
     r.add_argument("--dir", default=DEFAULT_BACKUP_DIR, help="Ordner für Backups (Standard: %(default)s)")
     rs = writer("restore", "Backup zurückschreiben (Probelauf ohne --execute)")
@@ -229,7 +229,7 @@ def _temp_reset(args, out: Out, p: Printer, inp) -> int:
     out.line("Der Drucker hat den temporären Reset bestätigt (%s)." % res.answer)
     if res.reset_count_before is not None and res.reset_count_after is not None:
         out.line("Reset-Zähler vorher %d, jetzt %d." % (res.reset_count_before, res.reset_count_after))
-    out.line("Drucker jetzt aus- und einschalten.")
+    out.line("Drucker eingeschaltet lassen: Der temporäre Reset gilt nur bis zum nächsten Ausschalten.")
     return 0
 
 

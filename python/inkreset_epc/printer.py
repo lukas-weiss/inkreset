@@ -324,7 +324,7 @@ class Printer:
         except TimeoutError as exc:
             raise UnclearResultError(
                 "Der Drucker hat auf den temporären Reset nicht geantwortet. Ob er angekommen ist, ist unklar. "
-                "Nicht sofort wiederholen: Drucker aus- und einschalten und mit „status“ nachsehen, ob sich der "
+                "Nicht sofort wiederholen und den Drucker nicht ausschalten: mit „status“ nachsehen, ob das Kissen „nicht voll“ meldet und sich der "
                 "Reset-Zähler erhöht hat.") from exc
         finally:
             if self.transport == "network":

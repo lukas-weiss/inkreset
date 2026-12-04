@@ -826,7 +826,7 @@ namespace InkReset
             }
             string untested = printer.Model == null ? "Achtung: Dieses Modell ist mit InkReset nicht getestet.\n\n" : "";
             if (!Confirm(untested + "Epsons eingebauten temporären Reset jetzt ausführen?\n\n" + TargetText() + "\n\n" +
-                         "Der Drucker läuft danach wieder eine Weile, aber Epson begrenzt, wie oft das geht.\n\n" +
+                         "Der Drucker druckt danach wieder, bis er ausgeschaltet wird. Epson begrenzt eventuell, wie oft das geht.\n\n" +
                          "Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.")) return;
             int before = status.Boxes.Sum(b => Math.Max(0, b.ResetCount));
             var target = printer;
@@ -850,7 +850,9 @@ namespace InkReset
                 Log("Reset-Zähler vorher " + before + ", jetzt " + now + "; Kissen: " + string.Join(", ", after.Boxes.Select(b => b.StateText)));
                 if (now <= before) Log("Hinweis: Der Reset-Zähler hat sich nicht erhöht. Ob der Reset wirkt, zeigt sich nach dem Aus- und Einschalten.");
             }
-            ShowResult("Reset bestätigt", "Der Drucker hat den temporären Reset bestätigt. Schalte ihn jetzt aus und wieder ein und klicke danach auf „Neu verbinden“, um den neuen Zustand zu sehen.");
+            ShowResult("Reset bestätigt – Drucker eingeschaltet lassen", "Der Drucker hat den temporären Reset bestätigt und sollte wieder drucken. " +
+                "Laut epson_print_conf gilt er nur bis zum nächsten Ausschalten; danach sperrt der Drucker wieder und du kannst den Reset erneut ausführen. " +
+                "Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.");
         }
 
         // ------------------------------------------------------------ Dauerhafter Reset (EEPROM)

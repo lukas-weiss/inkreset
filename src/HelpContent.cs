@@ -40,12 +40,12 @@ namespace InkReset
             Item("2.", "Verbinden:", "Liest den Zustand der Tintenkissen aus. Dabei wird nichts verändert.");
             Item("3.", "Probelauf:", "Mit Haken bei „Probelauf“ zeigt jede Schaltfläche nur im Protokoll, was er senden würde.");
             Item("4.", "Ausführen:", "Haken entfernen, Schaltfläche erneut drücken und bestätigen.");
-            Item("5.", "Neu starten:", "Drucker aus- und wieder einschalten, danach erneut verbinden.");
+            Item("5.", "Danach:", "Nach einem dauerhaften Reset den Drucker aus- und wieder einschalten. Nach dem temporären Reset nicht: Er gilt nur bis zum nächsten Ausschalten.");
 
             H2("Die zwei Arten von Reset");
             Item("•", "Temporärer Reset:", "Eine Funktion, die Epson selbst in die Firmware eingebaut hat. Sie braucht nur die Seriennummer " +
-                 "und funktioniert auch, wenn der Speicher gesperrt ist. Der Drucker läuft danach wieder eine Weile, " +
-                 "Epson begrenzt aber, wie oft das geht. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
+                 "und funktioniert auch, wenn der Speicher gesperrt ist. Sie ändert den Zähler im Speicher nicht, sondern hebt die Sperre auf, " +
+                 "bis der Drucker das nächste Mal ausgeschaltet wird. Danach sperrt er wieder und der Reset lässt sich wiederholen. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
                  "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt.");
             Item("•", "Dauerhafter Reset:", "Schreibt die Zähler direkt im Speicher des Druckers (EEPROM) auf null. Vorher speichert " +
                  "InkReset ein Backup, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +

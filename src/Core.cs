@@ -199,7 +199,7 @@ namespace InkReset
             catch (IOException)
             {
                 throw new TempResetUnclearException("Der Drucker hat auf den temporären Reset nicht geantwortet. Ob er angekommen ist, ist unklar. " +
-                    "Bitte nicht sofort wiederholen: Schalte den Drucker aus und ein, klicke auf „Neu verbinden“ und sieh nach, ob sich der Reset-Zähler erhöht hat.");
+                    "Bitte nicht sofort wiederholen und den Drucker nicht ausschalten: Klicke auf „Neu verbinden“ und sieh nach, ob das Kissen jetzt „nicht voll“ meldet und sich der Reset-Zähler erhöht hat.");
             }
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!(txt.Contains("rw:") && txt.Contains(":OK;")))
