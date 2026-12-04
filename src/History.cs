@@ -78,12 +78,15 @@ namespace InkReset
     {
         public long Id;
         public string Time, Action, Result, Device, Address, Serial, Details, Program;
+        public string Answer, Before, After;   // Originalantwort des Druckers, Zustand vorher und nachher (mehrzeilig)
+        public bool Backfilled;                // spaeter von Hand nachgetragen, nicht waehrend der Aktion aufgezeichnet
+        public string Recorded;                // wann der Eintrag geschrieben wurde
     }
 
     public static class History
     {
         public const string FileName = "verlauf.db";
-        public const int SchemaVersion = 1;
+        public const int SchemaVersion = 2;
 
         // Gleiches Schema in python/inkreset_epc/history.py; ein Test dort vergleicht beide.
         // SCHEMA-BEGIN
@@ -97,25 +100,44 @@ namespace InkReset
             " adresse TEXT NOT NULL DEFAULT ''," +
             " seriennummer TEXT NOT NULL DEFAULT ''," +
             " details TEXT NOT NULL DEFAULT ''," +
-            " programm TEXT NOT NULL DEFAULT ''" +
+            " programm TEXT NOT NULL DEFAULT ''," +
+            " antwort TEXT NOT NULL DEFAULT ''," +
+            " vorher TEXT NOT NULL DEFAULT ''," +
+            " nachher TEXT NOT NULL DEFAULT ''," +
+            " nachgetragen INTEGER NOT NULL DEFAULT 0 CHECK (nachgetragen IN (0, 1))," +
+            " eingetragen TEXT NOT NULL DEFAULT ''" +
             ")";
+        // Spalten, die Version 2 zu einer Datenbank aus Version 1 hinzufuegt
+        public static readonly string[][] Upgrades =
+        {
+            new[] { "antwort", "TEXT NOT NULL DEFAULT ''" },
+            new[] { "vorher", "TEXT NOT NULL DEFAULT ''" },
+            new[] { "nachher", "TEXT NOT NULL DEFAULT ''" },
+            new[] { "nachgetragen", "INTEGER NOT NULL DEFAULT 0 CHECK (nachgetragen IN (0, 1))" },
+            new[] { "eingetragen", "TEXT NOT NULL DEFAULT ''" },
+        };
         // SCHEMA-END
 
-        const int MaxField = 500;
+        const int MaxField = 500, MaxLongField = 8000;
 
         public static string PathIn(string folder) { return Path.Combine(folder, FileName); }
 
-        public static void Add(string folder, string action, string result, string device, string address, string serial, string details)
+        public static void Add(string folder, string action, string result, string device, string address, string serial, string details,
+                               string answer = null, string before = null, string after = null)
         {
             Directory.CreateDirectory(folder);
             using (var db = Sqlite.Open(PathIn(folder), false))
             {
-                Prepare(db);
-                db.Exec("BEGIN IMMEDIATE");
+                db.Exec("PRAGMA journal_mode = DELETE");   // kein WAL: der Ordner kann synchronisiert werden (OneDrive)
+                db.Exec("PRAGMA synchronous = FULL");
+                db.Exec("BEGIN IMMEDIATE");                // sperrt sofort: Anlegen, Erweitern und Eintrag in einem Zug
                 try
                 {
-                    db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), F(action), F(result), F(device), F(address), F(serial), F(details), "InkReset");
+                    Prepare(db);
+                    string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                    db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, antwort, vorher, nachher, nachgetragen, eingetragen)" +
+                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                        now, F(action), F(result), F(device), F(address), F(serial), F(details), "InkReset", Long(answer), Long(before), Long(after), now);
                     db.Exec("COMMIT");
                 }
                 catch (Exception) { try { db.Exec("ROLLBACK"); } catch (Exception) { } throw; }
@@ -123,13 +145,14 @@ namespace InkReset
         }
 
         // Fehler beim Verlauf duerfen eine Aktion nie stoeren
-        public static string TryAdd(string folder, string action, string result, string device, string address, string serial, string details)
+        public static string TryAdd(string folder, string action, string result, string device, string address, string serial, string details,
+                                    string answer = null, string before = null, string after = null)
         {
-            try { Add(folder, action, result, device, address, serial, details); return null; }
+            try { Add(folder, action, result, device, address, serial, details, answer, before, after); return null; }
             catch (Exception ex) { return ex.Message; }
         }
 
-        // Neueste zuerst. Fehlt die Datenbank, ist der Verlauf leer (es wird nichts angelegt).
+        // Neueste zuerst. Fehlt die Datenbank, ist der Verlauf leer (es wird nichts angelegt). Liest auch Version 1.
         public static List<HistoryEntry> Load(string folder, int limit)
         {
             var list = new List<HistoryEntry>();
@@ -138,31 +161,58 @@ namespace InkReset
             using (var db = Sqlite.Open(file, true))
             {
                 if (db.ScalarInt("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'verlauf'") == 0) return list;
-                db.Query("SELECT id, zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm FROM verlauf ORDER BY id DESC LIMIT ?",
+                if (db.ScalarInt("PRAGMA user_version") > SchemaVersion)
+                    throw new IOException("Der Verlauf stammt von einer neueren InkReset-Version.");
+                var cols = Columns(db);
+                Func<string, string, string> col = (name, fallback) => cols.Contains(name) ? name : fallback + " AS " + name;
+                db.Query("SELECT id, zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, " +
+                         col("antwort", "''") + ", " + col("vorher", "''") + ", " + col("nachher", "''") + ", " +
+                         col("nachgetragen", "0") + ", " + col("eingetragen", "zeit") + " FROM verlauf ORDER BY id DESC LIMIT ?",
                     r => list.Add(new HistoryEntry
                     {
                         Id = r.Int64(0), Time = r.Text(1), Action = r.Text(2), Result = r.Text(3), Device = r.Text(4),
                         Address = r.Text(5), Serial = r.Text(6), Details = r.Text(7), Program = r.Text(8),
+                        Answer = r.Text(9), Before = r.Text(10), After = r.Text(11), Backfilled = r.Int64(12) == 1, Recorded = r.Text(13),
                     }), limit);
             }
             return list;
         }
 
+        // Legt die Tabelle an oder erweitert eine aeltere; laeuft innerhalb der Schreib-Transaktion
         static void Prepare(Sqlite db)
         {
-            db.Exec("PRAGMA journal_mode = DELETE");   // kein WAL: Dokumente kann von OneDrive synchronisiert werden
-            db.Exec("PRAGMA synchronous = FULL");
             long version = db.ScalarInt("PRAGMA user_version");
             if (version > SchemaVersion)
                 throw new IOException("Der Verlauf stammt von einer neueren InkReset-Version und wird nicht verändert.");
             db.Exec(Schema);
+            var cols = Columns(db);
+            foreach (var u in Upgrades)
+                if (!cols.Contains(u[0])) db.Exec("ALTER TABLE verlauf ADD COLUMN " + u[0] + " " + u[1]);
+            db.Exec("UPDATE verlauf SET eingetragen = zeit WHERE eingetragen = ''");
             if (version < SchemaVersion) db.Exec("PRAGMA user_version = " + SchemaVersion);
+        }
+
+        static HashSet<string> Columns(Sqlite db)
+        {
+            var cols = new HashSet<string>();
+            db.Query("PRAGMA table_info(verlauf)", r => cols.Add(r.Text(1)));
+            return cols;
         }
 
         static string F(string s)
         {
             string c = Snmp.Clean(s ?? "");
             return c.Length > MaxField ? c.Substring(0, MaxField) : c;
+        }
+
+        // Mehrzeilig erlaubt (Zustand, Antwort), sonst keine Steuerzeichen
+        static string Long(string s)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in (s ?? "").Replace("\r\n", "\n"))
+                sb.Append(c == '\n' ? c : char.IsControl(c) ? ' ' : c);
+            string t = sb.ToString().Trim();
+            return t.Length > MaxLongField ? t.Substring(0, MaxLongField) : t;
         }
     }
 

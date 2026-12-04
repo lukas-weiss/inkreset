@@ -530,6 +530,34 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
 
+        static void TestVerlaufErweitertAlteDatenbankUndSpeichertZustand()
+        {
+            string dir = Dir();
+            // Datenbank wie aus Version 1, mit einem Eintrag
+            using (var db = Sqlite.Open(History.PathIn(dir), false))
+            {
+                db.Exec("CREATE TABLE verlauf (id INTEGER PRIMARY KEY, zeit TEXT NOT NULL, aktion TEXT NOT NULL, ergebnis TEXT NOT NULL CHECK (ergebnis IN ('bestätigt', 'unklar', 'fehlgeschlagen', 'erledigt')), drucker TEXT NOT NULL DEFAULT '', adresse TEXT NOT NULL DEFAULT '', seriennummer TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '', programm TEXT NOT NULL DEFAULT '')");
+                db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, programm) VALUES (?, ?, ?, ?)", "2026-12-01 10:00:00", "Alt", "erledigt", "InkReset");
+                db.Exec("PRAGMA user_version = 1");
+            }
+            var old = History.Load(dir, 10);
+            Assert.Equal(1, old.Count, "Version 1 lesbar, ohne sie zu ändern");
+            Assert.Equal("2026-12-01 10:00:00", old[0].Recorded, "eingetragen fällt auf die Zeit zurück");
+            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "USB (usbprint)", "X8GT011805", "d",
+                        "rw:01:OK;\nHex: 72 77", "Zustand: Fehler\r\nTintenkissen 1: voll", "Zustand: Bereit\nTintenkissen 1: nicht voll\u0007");
+            var all = History.Load(dir, 10);
+            Assert.Equal(2, all.Count, "alter Eintrag bleibt erhalten");
+            Assert.Equal("Alt", all[1].Action, "alter Eintrag unverändert");
+            Assert.Equal("2026-12-01 10:00:00", all[1].Recorded, "eingetragen für alte Einträge ergänzt");
+            Assert.Equal("rw:01:OK;\nHex: 72 77", all[0].Answer, "Antwort mehrzeilig gespeichert");
+            Assert.Equal("Zustand: Fehler\nTintenkissen 1: voll", all[0].Before, "Zustand vorher");
+            Assert.Equal("Zustand: Bereit\nTintenkissen 1: nicht voll", all[0].After, "Steuerzeichen entfernt, Zeilen bleiben");
+            Assert.True(!all[0].Backfilled && all[0].Recorded == all[0].Time, "nicht nachgetragen");
+            using (var db = Sqlite.Open(History.PathIn(dir), true))
+                Assert.Equal(2L, db.ScalarInt("PRAGMA user_version"), "auf Version 2 erweitert");
+            Directory.Delete(dir, true);
+        }
+
         static void TestSpeichernUndLaden()
         {
             string dir = Dir();

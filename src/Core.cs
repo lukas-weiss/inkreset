@@ -133,9 +133,20 @@ namespace InkReset
         }
 
         // Schreibt ein Byte und prueft es durch erneutes Lesen.
+        // Rohantwort des Druckers auf den letzten temporaeren Reset oder Schreibbefehl, fuer den Verlauf
+        public string LastReply;
+
+        static string Reply(byte[] r)
+        {
+            if (r == null) return "(keine Daten)";
+            string hex = BitConverter.ToString(r.Take(300).ToArray()).Replace("-", " ") + (r.Length > 300 ? " …" : "");
+            return Printable(Encoding.ASCII.GetString(r)) + "\nHex: " + hex;
+        }
+
         public void WriteByte(int addr, byte value)
         {
             byte[] r = Snmp.Get(WriteOid(addr, value));
+            LastReply = Reply(r);
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!txt.Contains(":OK;"))
                 throw new WriteNotAppliedException("Schreiben an Adresse " + addr + " abgelehnt (Antwort: " + Printable(txt) + ").");
@@ -194,13 +205,16 @@ namespace InkReset
         public void TempReset(string serial)
         {
             byte[] r;
+            LastReply = null;
             // Kein automatisches Wiederholen: Ging nur die Antwort verloren, wuerde ein zweiter Reset verbraucht.
             try { r = Snmp.Get(CtrlOid("rw", TempResetPayload(serial)), 0); }
             catch (IOException)
             {
+                LastReply = "(keine Antwort)";
                 throw new TempResetUnclearException("Der Drucker hat auf den temporären Reset nicht geantwortet. Ob er angekommen ist, ist unklar. " +
                     "Bitte nicht sofort wiederholen und den Drucker nicht ausschalten: Klicke auf „Neu verbinden“ und sieh nach, ob das Kissen jetzt „nicht voll“ meldet und sich der Reset-Zähler erhöht hat.");
             }
+            LastReply = Reply(r);
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!(txt.Contains("rw:") && txt.Contains(":OK;")))
                 throw new IOException("Der Drucker hat den temporären Reset nicht bestätigt (Antwort: " + Printable(txt) + ").");
@@ -355,6 +369,20 @@ namespace InkReset
 
     public class PrinterStatus
     {
+        // Kurzbeschreibung fuer den Verlauf: Zustand, Kissen, Tinte, Seiten und (falls lesbar) die Zaehlerstaende
+        public string Summary(IList<Tuple<string, double>> levels)
+        {
+            var lines = new List<string>();
+            if (Valid) lines.Add("Zustand: " + StatusText + "; Fehler: " + ErrorText);
+            foreach (var b in Boxes)
+                lines.Add("Tintenkissen " + b.Index + ": " + b.StateText + (b.ResetCount >= 0 ? ", bisher " + MaintenanceBox.ResetsText(b.ResetCount) : ""));
+            if (Inks.Count > 0) lines.Add("Tinte: " + string.Join(", ", Inks.Select(i => i.Key + " " + i.Value + " %")));
+            if (PaperCounts != null) lines.Add("Seiten gesamt: " + PaperCounts[1].ToString("N0"));
+            if (levels != null && levels.Count > 0)
+                lines.Add("Zähler: " + string.Join(", ", levels.Select(l => l.Item1 + " " + l.Item2.ToString("0.00") + " %")));
+            return string.Join("\n", lines);
+        }
+
         public int StatusCode = -1;
         public int ErrorCode = -1;
         public string Serial;       // zur Anzeige (getrimmt)

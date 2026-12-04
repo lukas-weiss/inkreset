@@ -379,8 +379,8 @@ namespace InkReset
             historyList.Items.Clear();
             foreach (var e in entries)
             {
-                historyList.Items.Add(new ListViewItem(new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial, e.Details })
-                    { Tag = e, ToolTipText = e.Details });
+                historyList.Items.Add(new ListViewItem(new[] { e.Time, e.Backfilled ? e.Action + " · nachgetragen" : e.Action, e.Result, e.Device, e.Address, e.Serial, e.Details })
+                    { Tag = e, ToolTipText = e.Backfilled ? "Nachgetragen am " + e.Recorded + ". " + e.Details : e.Details });
             }
             FitHistoryColumns();
             historyList.EndUpdate();
@@ -398,7 +398,7 @@ namespace InkReset
                 int w = TextRenderer.MeasureText(historyList.Columns[i].Text, Font).Width;
                 foreach (var e in historyEntries)
                 {
-                    string v = new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial }[i];
+                    string v = new[] { e.Time, e.Backfilled ? e.Action + " · nachgetragen" : e.Action, e.Result, e.Device, e.Address, e.Serial }[i];
                     w = Math.Max(w, TextRenderer.MeasureText(v, Font).Width);
                 }
                 historyList.Columns[i].Width = Math.Min(w + 18, cap);
@@ -411,9 +411,51 @@ namespace InkReset
         {
             if (historyList.SelectedItems.Count != 1) return;
             var e = (HistoryEntry)historyList.SelectedItems[0].Tag;
-            MessageBox.Show(this, "Zeit: " + e.Time + "\nAktion: " + e.Action + "\nErgebnis: " + e.Result + "\nDrucker: " + e.Device +
-                "\nAnschluss: " + e.Address + "\nSeriennummer: " + e.Serial + "\nProgramm: " + e.Program + "\n\n" + e.Details,
-                "Verlaufseintrag", MessageBoxButtons.OK, MessageBoxIcon.None);
+            var t = Theme.Current;
+            using (var f = new Form { Text = "Verlaufseintrag – " + e.Action + ", " + e.Time, StartPosition = FormStartPosition.CenterParent,
+                                      Size = new Size(Font.Height * 46, Font.Height * 36), MinimizeBox = false, ShowIcon = false, ShowInTaskbar = false,
+                                      BackColor = t.Back, ForeColor = t.Text, Font = Font })
+            {
+                var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
+                                        Text = HistoryText(e), BackColor = t.Surface, ForeColor = t.Text, Font = logFont };
+                var holder = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 12, 6, 12), BackColor = t.Surface };
+                holder.Controls.Add(box);
+                var copy = new FlatButton { Text = "Kopieren", Glyph = "\uE8C8", Margin = new Padding(0, 0, 8, 0) };
+                var close = new FlatButton { Text = "Schließen", Primary = true, DialogResult = DialogResult.OK };
+                copy.Click += (s, a) => CopyText(box.Text, "Eintrag kopiert");
+                var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(12, 10, 12, 12) };
+                bar.Controls.Add(close);
+                bar.Controls.Add(copy);
+                f.Controls.Add(holder);
+                f.Controls.Add(bar);
+                f.AcceptButton = close;
+                f.CancelButton = close;
+                f.HandleCreated += (s, a) => { t.ApplyTitleBar(f); t.ApplyNative(box); };
+                box.Select(0, 0);
+                f.ShowDialog(this);
+            }
+        }
+
+        static string HistoryText(HistoryEntry e)
+        {
+            var sb = new StringBuilder();
+            if (e.Backfilled)
+                sb.Append("NACHGETRAGEN am " + e.Recorded + ": Dieser Eintrag wurde später von Hand ergänzt,\r\n" +
+                          "nicht von InkReset während der Aktion aufgezeichnet.\r\n\r\n");
+            sb.Append("Zeit:          " + e.Time + "\r\n");
+            sb.Append("Aktion:        " + e.Action + "\r\n");
+            sb.Append("Ergebnis:      " + e.Result + "\r\n");
+            sb.Append("Drucker:       " + e.Device + "\r\n");
+            sb.Append("Anschluss:     " + e.Address + "\r\n");
+            sb.Append("Seriennummer:  " + e.Serial + "\r\n");
+            sb.Append("Programm:      " + e.Program + (e.Backfilled ? "" : ", eingetragen " + e.Recorded) + "\r\n");
+            Action<string, string> block = (title, text) =>
+                sb.Append("\r\n" + title + "\r\n" + (string.IsNullOrEmpty(text) ? "  (nicht gespeichert)" : "  " + text.Replace("\n", "\r\n  ")) + "\r\n");
+            block("Details", e.Details);
+            block("Zustand vorher", e.Before);
+            block("Antwort des Druckers", e.Answer);
+            block("Zustand nachher", e.After);
+            return sb.ToString();
         }
 
         void DrawHistorySubItem(object sender, DrawListViewSubItemEventArgs e)
@@ -422,9 +464,11 @@ namespace InkReset
             Color back = e.Item.Selected ? Theme.Blend(t.Surface, t.Accent, 0.25) : t.Surface;
             using (var b = new SolidBrush(back)) e.Graphics.FillRectangle(b, e.Bounds);
             bool warn = e.ColumnIndex == 2 && (e.SubItem.Text == "fehlgeschlagen" || e.SubItem.Text == "unklar");
+            var entry = e.Item.Tag as HistoryEntry;
+            bool backfilled = entry != null && entry.Backfilled;
             int dx = e.ColumnIndex == 0 ? 10 : 6;
             var r = new Rectangle(e.Bounds.X + dx, e.Bounds.Y, e.Bounds.Width - dx - 2, e.Bounds.Height);
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, warn ? semiboldFont : Font, r, warn ? (t.Dark ? t.Text : t.Warn) : t.Text,
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, warn ? semiboldFont : Font, r, warn ? (t.Dark ? t.Text : t.Warn) : backfilled ? t.SubText : t.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
             if (warn && t.Dark)
                 using (var p = new Pen(t.Warn, 2)) e.Graphics.DrawLine(p, e.Bounds.X + 1, e.Bounds.Y + 3, e.Bounds.X + 1, e.Bounds.Bottom - 4);
@@ -435,9 +479,9 @@ namespace InkReset
             var rows = historyList.SelectedItems.Count > 0
                 ? historyList.SelectedItems.Cast<ListViewItem>().Select(i => (HistoryEntry)i.Tag)
                 : historyEntries;
-            var sb = new StringBuilder("Zeit\tAktion\tErgebnis\tDrucker\tAnschluss\tSeriennummer\tDetails\r\n");
+            var sb = new StringBuilder("Zeit\tAktion\tErgebnis\tDrucker\tAnschluss\tSeriennummer\tDetails\tNachgetragen\r\n");
             foreach (var e in rows)
-                sb.Append(string.Join("\t", new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial, e.Details })).Append("\r\n");
+                sb.Append(string.Join("\t", new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial, e.Details, e.Backfilled ? "ja, am " + e.Recorded : "" })).Append("\r\n");
             CopyText(sb.ToString(), historyList.SelectedItems.Count > 0 ? "Ausgewählte Einträge kopiert" : "Verlauf kopiert");
         }
 
@@ -518,6 +562,12 @@ namespace InkReset
                 if (startArgs.Contains("--page-info")) SelectPage(navInfo);
                 if (startArgs.Contains("--page-help")) SelectPage(navHelp);
                 if (startArgs.Contains("--page-history")) SelectPage(navHistory);
+                // --open-latest: neuesten Verlaufseintrag im Detailfenster zeigen (fuer Tests und Screenshots)
+                if (startArgs.Contains("--open-latest") && historyList.Items.Count > 0)
+                {
+                    historyList.Items[0].Selected = true;
+                    BeginInvoke(new Action(ShowHistoryEntry));
+                }
                 // --autoconnect: direkt verbinden und auslesen (nur lesen, fuer Tests)
                 if (startArgs.Contains("--autoconnect"))
                 {
@@ -641,13 +691,32 @@ namespace InkReset
             pageReset.ScrollControlIntoView(resultBody);
         }
 
-        void RecordHistory(string action, string result, string device, string address, string serial, string details)
+        void RecordHistory(string action, string result, string device, string address, string serial, string details,
+                           string answer = null, string before = null, string after = null)
         {
             string err;
-            try { err = History.TryAdd(DataFolder.ForWriting(), action, result, device, address, serial, details); }
+            try { err = History.TryAdd(DataFolder.ForWriting(), action, result, device, address, serial, details, answer, before, after); }
             catch (Exception ex) { err = ex.Message; }
             Log(err == null ? "Im Verlauf gespeichert: " + action + " – " + result : "Verlauf nicht speicherbar: " + err);
             if (pageHistory.Visible) LoadHistory();
+        }
+
+        // Liest den Zustand fuer den Verlauf (im Hintergrund aufgerufen, nur lesend). Scheitert das, steht der Grund im Text.
+        string Snapshot(EpsonPrinter t, out PrinterStatus st)
+        {
+            st = null;
+            try
+            {
+                st = t.ReadStatus();
+                var levels = new List<Tuple<string, double>>();
+                if (eepromOk && t.Model != null)
+                {
+                    try { foreach (var c in t.Model.Counters) levels.Add(Tuple.Create(c.Name, t.ReadPercent(c))); }
+                    catch (Exception ex) { levels.Clear(); return st.Summary(null) + "\nZähler nicht lesbar: " + ex.Message; }
+                }
+                return st.Summary(levels);
+            }
+            catch (Exception ex) { return "Zustand nicht lesbar: " + ex.Message; }
         }
 
         // Startet die USB-Bruecke (im Hintergrund aufgerufen). Eine alte Verbindung wird vorher geschlossen.
@@ -1016,26 +1085,35 @@ namespace InkReset
                          "Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.")) return;
             int before = status.Boxes.Sum(b => Math.Max(0, b.ResetCount));
             var target = printer;
-            PrinterStatus after = null;
+            PrinterStatus after = null, ignored;
+            string beforeText = null, afterText = null;
+            bool sent = false;
             tempResetSent = true;   // auch bei Fehler oder unklarem Ausgang nicht direkt erneut senden
             bool ok = await Run("Temporärer Reset", () =>
             {
                 target.CheckSameDevice(serial);
+                beforeText = Snapshot(target, out ignored);
                 Log("Sende temporären Reset (einmalig, ohne Wiederholung) …");
-                target.TempReset(serial);
-                Log("Der Drucker hat den Reset bestätigt.");
-                try { after = target.ReadStatus(); } catch (Exception ex) { Log("Status danach nicht lesbar: " + ex.Message); }
+                sent = true;
+                try
+                {
+                    target.TempReset(serial);
+                    Log("Der Drucker hat den Reset bestätigt.");
+                }
+                finally { afterText = Snapshot(target, out after); }   // auch bei unklarem Ausgang: zeigt, ob der Zähler stieg
+                if (after == null) Log("Status danach nicht lesbar.");
             });
             UpdateButtons();
-            string addr = target.Snmp.Target, dev = target.Description;
+            string addr = target.Snmp.Target, dev = target.Description, answer = sent ? target.LastReply : "(nicht gesendet)";
             if (!ok)
             {
-                RecordHistory("Temporärer Reset", lastError != null && lastError.Contains("unklar") ? "unklar" : "fehlgeschlagen", dev, addr, shown, lastError);
+                RecordHistory("Temporärer Reset", lastError != null && lastError.Contains("unklar") ? "unklar" : "fehlgeschlagen", dev, addr, shown, lastError,
+                              answer, beforeText, afterText);
                 return;
             }
             RecordHistory("Temporärer Reset", "bestätigt", dev, addr, shown,
                 "Reset-Zähler vorher " + before + (after != null && after.Valid ? ", danach " + after.Boxes.Sum(b => Math.Max(0, b.ResetCount)) + "; Kissen " +
-                string.Join(", ", after.Boxes.Select(b => b.StateText)) : ""));
+                string.Join(", ", after.Boxes.Select(b => b.StateText)) : ""), answer, beforeText, afterText);
             if (after != null && after.Valid && printer == target)
             {
                 status = after;
@@ -1063,10 +1141,13 @@ namespace InkReset
             if (target != printer) return;
             writing = !dry;
             bool ok;
+            string beforeText = null, afterText = null;
+            PrinterStatus ignored;
+            var replies = new List<string>();
             try { ok = await Run("Zurücksetzen", () =>
             {
                 var model = target.Model;
-                if (!dry) target.CheckSameDevice(serialRaw);
+                if (!dry) { target.CheckSameDevice(serialRaw); beforeText = Snapshot(target, out ignored); }
                 var current = new Dictionary<int, byte>();
                 foreach (int a in model.BackupAddresses()) current[a] = target.ReadByte(a);
                 if (dry)
@@ -1079,13 +1160,15 @@ namespace InkReset
                 }
                 string file = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor dauerhaftem Reset");
                 Log("Backup gespeichert: " + file);
-                WriteAll(target, serialRaw, model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file);
+                try { WriteAll(target, serialRaw, model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file, replies); }
+                finally { afterText = Snapshot(target, out ignored); }
                 Log("Fertig.");
             }); }
             finally { writing = false; }
             if (ok && dry) ShowResult("Probelauf beendet – nichts geschrieben", "Im Protokoll steht, welche Bytes der dauerhafte Reset ändern würde. Zum Ausführen den Haken bei „Probelauf“ entfernen.");
             if (!dry) RecordHistory("Dauerhafter Reset", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Target, serial,
-                                    ok ? target.Model.ResetValues.Count + " Bytes geschrieben, Backup vorher gespeichert" : lastError);
+                                    ok ? target.Model.ResetValues.Count + " Bytes geschrieben, Backup vorher gespeichert" : lastError,
+                                    string.Join("\n", replies), beforeText, afterText);
             if (!dry) await RefreshAfterWrite(target);
             if (ok && !dry) ShowResult("Zähler zurückgesetzt", "Schalte den Drucker jetzt aus und wieder ein und klicke danach auf „Neu verbinden“.");
         }
@@ -1130,21 +1213,26 @@ namespace InkReset
             if (target != printer) return;
             writing = true;
             bool ok;
+            string beforeText = null, afterText = null;
+            PrinterStatus ignored;
+            var replies = new List<string>();
             try { ok = await Run("Wiederherstellen", () =>
             {
                 target.CheckSameDevice(serialRaw);
+                beforeText = Snapshot(target, out ignored);
                 // Hat sich seit der Bestaetigung etwas geaendert (z.B. durch Drucken), lieber abbrechen
                 foreach (var a in current.Keys.ToList())
                     if (target.ReadByte(a) != current[a])
                         throw new IOException("Der Speicher hat sich seit der Prüfung geändert (Adresse " + a + "). Es wurde nichts geschrieben. Bitte erneut versuchen.");
                 string snap = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor Wiederherstellung von " + Path.GetFileName(file));
                 Log("Jetziger Stand gesichert: " + snap);
-                WriteAll(target, serialRaw, changes, snap);
+                try { WriteAll(target, serialRaw, changes, snap, replies); }
+                finally { afterText = Snapshot(target, out ignored); }
                 Log("Backup wiederhergestellt.");
             }); }
             finally { writing = false; }
             RecordHistory("Backup wiederhergestellt", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Target, serial,
-                          ok ? changes.Count + " Bytes aus " + Path.GetFileName(file) : lastError);
+                          ok ? changes.Count + " Bytes aus " + Path.GetFileName(file) : lastError, string.Join("\n", replies), beforeText, afterText);
             await RefreshAfterWrite(target);
             if (ok) ShowResult("Backup wiederhergestellt", "Schalte den Drucker aus und wieder ein und klicke danach auf „Neu verbinden“.");
         }
@@ -1174,7 +1262,7 @@ namespace InkReset
 
         // Schreibt (Adresse, neuer Wert, alter Wert) der Reihe nach auf das festgehaltene Geraet und prueft vor jedem Byte,
         // ob noch dasselbe Geraet antwortet. Bricht es mittendrin ab, sagt die Meldung, wie es zurueckgeht.
-        void WriteAll(EpsonPrinter target, string serialRaw, List<Tuple<int, byte, byte>> writes, string backupFile)
+        void WriteAll(EpsonPrinter target, string serialRaw, List<Tuple<int, byte, byte>> writes, string backupFile, List<string> replies)
         {
             int done = 0;
             bool sending = false;
@@ -1185,7 +1273,14 @@ namespace InkReset
                     sending = false;
                     target.CheckSameDevice(serialRaw);
                     sending = true;
-                    target.WriteByte(w.Item1, w.Item2);
+                    target.LastReply = null;
+                    try { target.WriteByte(w.Item1, w.Item2); }
+                    catch (Exception)
+                    {
+                        replies.Add(string.Format("Adresse {0}: {1} → {2} nicht übernommen. Antwort: {3}", w.Item1, w.Item3, w.Item2, target.LastReply ?? "(keine)"));
+                        throw;
+                    }
+                    replies.Add(string.Format("Adresse {0}: {1} → {2} zurückgelesen. Antwort: {3}", w.Item1, w.Item3, w.Item2, (target.LastReply ?? "").Split('\n')[0]));
                     done++;
                     Log(string.Format("  Adresse {0,4}: {1,3} → {2,3} geprüft", w.Item1, w.Item3, w.Item2));
                 }

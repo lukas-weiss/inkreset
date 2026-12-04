@@ -29,7 +29,7 @@ Der Ende-zu-Ende-Test für USB läuft über das installierte Python und den Mock
 Der Build führt die Unit-Tests aus `tests/Tests.cs` aus (eigener kleiner Test-Runner, ohne Framework, ohne Drucker
 und ohne Netzwerk) und bricht ab, wenn einer fehlschlägt.
 
-Schalter für Tests: `InkReset.exe --autoconnect`, `--page-info`, `--page-history`, `--page-help`, `--theme dark|light`.
+Schalter für Tests: `InkReset.exe --autoconnect`, `--page-info`, `--page-history` (mit `--open-latest`), `--page-help`, `--theme dark|light`.
 `InkResetProbe.exe <ip>|usb`, `<ip>|usb --info` und `--discover`.
 
 Geräte-Daten (Seriennummer, MAC, IP) erscheinen im Protokoll, in der Zwischenablage und in gespeicherten Info-Dateien. Sie verlassen den Rechner nur, wenn man sie selbst weitergibt.

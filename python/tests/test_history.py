@@ -12,7 +12,9 @@ def test_schema_gleich_wie_in_der_app():
     src = open(CS, encoding="utf-8").read()
     block = src[src.index("// SCHEMA-BEGIN"):src.index("// SCHEMA-END")]
     cs_schema = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block))
-    assert cs_schema == history.SCHEMA
+    assert cs_schema.startswith(history.SCHEMA)
+    upgrades = re.findall(r'new\[\] \{ "(\w+)", "([^"]*)" \}', block)
+    assert tuple(upgrades) == history.UPGRADES
     assert "SchemaVersion = %d;" % history.SCHEMA_VERSION in src
 
 
@@ -42,3 +44,28 @@ def test_fehler_wird_gemeldet_nicht_geworfen(tmp_path):
     blocker = tmp_path / "datei"
     blocker.write_text("x")
     assert history.try_add(str(blocker / "unter"), "a", "erledigt", "", "", "", "") is not None
+
+
+def test_nachgetragen_und_zustand(tmp_path):
+    d = str(tmp_path)
+    history.add(d, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.37", "X8GT011805",
+                "später ergänzt", before="Zustand: Fehler\r\nKissen 1: voll", after="Zustand: Bereit\nKissen 1: nicht voll\x07",
+                backfilled=True, time="2026-12-04, vor 20:56")
+    row = history.load(d)[0]
+    assert row["nachgetragen"] == 1 and row["zeit"] == "2026-12-04, vor 20:56"
+    assert row["eingetragen"] != row["zeit"] and row["antwort"] == ""
+    assert row["vorher"] == "Zustand: Fehler\nKissen 1: voll" and row["nachher"] == "Zustand: Bereit\nKissen 1: nicht voll"
+
+
+def test_alte_datenbank_wird_erweitert(tmp_path):
+    d = str(tmp_path)
+    db = sqlite3.connect(history.path_in(d))
+    db.execute(history.SCHEMA.split(" programm")[0] + " programm TEXT NOT NULL DEFAULT '')")
+    db.execute("INSERT INTO verlauf (zeit, aktion, ergebnis) VALUES ('2026-12-01 10:00:00', 'Alt', 'erledigt')")
+    db.execute("PRAGMA user_version = 1")
+    db.commit()
+    db.close()
+    assert history.load(d)[0]["eingetragen"] == "2026-12-01 10:00:00"
+    history.add(d, "Neu", "erledigt", "", "", "", "")
+    rows = history.load(d)
+    assert [r["aktion"] for r in rows] == ["Neu", "Alt"] and rows[1]["nachgetragen"] == 0
