@@ -49,6 +49,8 @@ namespace InkReset
                 {
                     string d = dir.Trim().Trim('"');
                     if (d.Length == 0) continue;
+                    try { if (!Path.IsPathRooted(d) || d.StartsWith("\\\\")) continue; }   // keine relativen Eintraege, keine Netzfreigaben
+                    catch (ArgumentException) { continue; }
                     string exe;
                     try { exe = Path.Combine(d, name); } catch (ArgumentException) { continue; }
                     if (!seen.Add(exe) || !File.Exists(exe)) continue;
@@ -82,6 +84,12 @@ namespace InkReset
         }
     }
 
+    // Der Befehl hat den Drucker sicher nicht erreicht (Senden an Python gescheitert)
+    public class NotSentException : IOException
+    {
+        public NotSentException(string message) : base(message) { }
+    }
+
     public class UsbSnmp : Snmp, IDisposable
     {
         public int StartTimeoutMs = 30000;
@@ -101,6 +109,8 @@ namespace InkReset
         readonly object gate = new object();
         Task<string> pendingLine;
         int nextId;
+        bool disposed;
+        readonly Queue<string> stderrTail = new Queue<string>();   // letzte Zeilen von Python, fuer Fehlermeldungen
 
         public string Device { get; private set; }
         public string Backend { get; private set; }
@@ -125,20 +135,26 @@ namespace InkReset
                 StandardOutputEncoding = new UTF8Encoding(false),
             };
             process = Process.Start(psi);
-            process.ErrorDataReceived += (s, e) => { };   // stderr leeren, damit der Puffer nie voll laeuft
+            process.ErrorDataReceived += (s, e) =>   // stderr leeren (Puffer laeuft nie voll), letzte Zeilen merken
+            {
+                if (e.Data == null) return;
+                lock (stderrTail) { stderrTail.Enqueue(e.Data); while (stderrTail.Count > 8) stderrTail.Dequeue(); }
+            };
             process.BeginErrorReadLine();
             Dictionary<string, object> hello;
             try
             {
-                process.StandardInput.WriteLine(Ascii(json.Serialize(Bundle(device))));
-                process.StandardInput.Flush();
+                string bundle = Ascii(json.Serialize(Bundle(device)));
+                var send = Task.Run(() => { process.StandardInput.WriteLine(bundle); process.StandardInput.Flush(); });
+                if (!send.Wait(StartTimeoutMs)) throw new IOException("USB: Python nimmt keine Daten an (Zeitüberschreitung beim Start).");
                 hello = ReadMessage(StartTimeoutMs);
             }
+            catch (AggregateException ex) { string t = StderrText(); Dispose(); throw new IOException("USB: Python ließ sich nicht starten (" + ex.InnerException.Message + ")" + t); }
             catch (Exception) { Dispose(); throw; }
             object ready;
             if (hello == null || !hello.TryGetValue("ready", out ready) || !(ready is bool) || !(bool)ready)
             {
-                string err = hello != null && hello.ContainsKey("error") ? Clean(Convert.ToString(hello["error"])) : "Python hat nicht geantwortet.";
+                string err = hello != null && hello.ContainsKey("error") ? Clean(Convert.ToString(hello["error"])) : "Python hat nicht geantwortet." + StderrText();
                 Dispose();
                 throw new IOException(err.StartsWith("USB") ? err : "USB: " + err);
             }
@@ -169,6 +185,12 @@ namespace InkReset
             return new Dictionary<string, object> { { "host", host }, { "modules", modules }, { "packages", packages }, { "device", device } };
         }
 
+        string StderrText()
+        {
+            System.Threading.Thread.Sleep(100);   // letzte Zeilen nach dem Prozessende noch einsammeln
+            lock (stderrTail) return stderrTail.Count == 0 ? "" : " Python meldet: " + Clean(string.Join(" | ", stderrTail));
+        }
+
         // Nur ASCII ueber stdin: Die Kodierung der Leitung ist dann egal
         static string Ascii(string s)
         {
@@ -183,14 +205,14 @@ namespace InkReset
         {
             lock (gate)
             {
-                if (process.HasExited) throw new IOException("USB: Die Verbindung zum Drucker ist beendet.");
+                if (disposed || process.HasExited) throw new NotSentException("USB: Die Verbindung zum Drucker ist beendet.");
                 int id = ++nextId;
                 try
                 {
                     process.StandardInput.WriteLine("{\"id\":" + id + ",\"oid\":\"" + string.Join(".", oid) + "\"}");
                     process.StandardInput.Flush();
                 }
-                catch (Exception ex) { throw new IOException("USB: Senden nicht möglich (" + ex.Message + ")."); }
+                catch (Exception ex) { throw new NotSentException("USB: Senden nicht möglich (" + ex.Message + ")."); }
                 var deadline = DateTime.UtcNow.AddMilliseconds(RequestTimeoutMs);
                 while (true)
                 {
@@ -215,9 +237,18 @@ namespace InkReset
         Dictionary<string, object> ReadMessage(int timeoutMs)
         {
             if (pendingLine == null) pendingLine = process.StandardOutput.ReadLineAsync();
-            if (!pendingLine.Wait(timeoutMs)) throw new IOException("Keine Antwort vom Drucker über USB (Zeitüberschreitung).");
-            string line = pendingLine.Result;
-            pendingLine = null;
+            string line;
+            try
+            {
+                if (!pendingLine.Wait(timeoutMs)) throw new IOException("Keine Antwort vom Drucker über USB (Zeitüberschreitung).");
+                line = pendingLine.Result;
+                pendingLine = null;
+            }
+            catch (AggregateException ex)
+            {
+                pendingLine = null;   // eine gescheiterte Leseoperation nicht wiederverwenden
+                throw new IOException("USB: Die Verbindung zu Python ist abgebrochen (" + ex.InnerException.Message + ").");
+            }
             if (line == null) return null;
             if (line.Length > 1 << 20) throw new IOException("USB: Antwort zu groß.");
             try { return json.Deserialize<Dictionary<string, object>>(line); }
@@ -226,8 +257,8 @@ namespace InkReset
 
         static byte[] FromHex(string hex)
         {
-            string h = new string((hex ?? "").Where(Uri.IsHexDigit).ToArray());
-            if (h.Length % 2 != 0) throw new IOException("USB: kaputte Antwort.");
+            string h = hex ?? "";
+            if (h.Length % 2 != 0 || h.Length > 1 << 16 || !h.All(Uri.IsHexDigit)) throw new IOException("USB: kaputte Antwort.");
             var b = new byte[h.Length / 2];
             for (int i = 0; i < b.Length; i++) b[i] = Convert.ToByte(h.Substring(2 * i, 2), 16);
             return b;
@@ -235,6 +266,8 @@ namespace InkReset
 
         public void Dispose()
         {
+            if (disposed) return;
+            disposed = true;
             try { if (!process.HasExited) { process.StandardInput.Close(); if (!process.WaitForExit(3000)) process.Kill(); } }
             catch (Exception) { }
             process.Dispose();

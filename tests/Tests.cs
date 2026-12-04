@@ -25,8 +25,29 @@ namespace InkReset.Tests
                     Console.WriteLine("  FEHLER " + m.DeclaringType.Name + "." + m.Name + ": " + e.InnerException.Message);
                 }
             }
+            TempDirs.DeleteAll();
             Console.WriteLine(ok + " bestanden, " + failed + " fehlgeschlagen");
             return failed == 0 ? 0 : 1;
+        }
+    }
+
+    // Temporaere Ordner der Tests, am Ende wieder geloescht
+    static class TempDirs
+    {
+        static readonly List<string> dirs = new List<string>();
+
+        public static string New()
+        {
+            string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(d);
+            dirs.Add(d);
+            return d;
+        }
+
+        public static void DeleteAll()
+        {
+            foreach (var d in dirs)
+                try { Directory.Delete(d, true); } catch (Exception) { }
         }
     }
 
@@ -456,9 +477,7 @@ namespace InkReset.Tests
     {
         static string Dir()
         {
-            string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(d);
-            return d;
+            return TempDirs.New();
         }
 
         static void TestDatenNebenDerExeWennBeschreibbar()
@@ -480,6 +499,17 @@ namespace InkReset.Tests
             Assert.True(Directory.Exists(docs), "Dokumente-Ordner angelegt");
             Assert.Equal(docs, DataFolder.ForReading(exe, docs), "liest dann auch dort");
         }
+
+        static void TestVorhandenerDokumenteOrdnerGiltFuerLesenUndSchreiben()
+        {
+            string exe = Dir(), docs = Path.Combine(Dir(), "Dokumente-InkReset");
+            Directory.CreateDirectory(docs);                 // z.B. von einer aelteren Version oder frueherem Ausweichen
+            Assert.Equal(docs, DataFolder.ForReading(exe, docs), "liest den vorhandenen Verlauf");
+            Assert.Equal(docs, DataFolder.ForWriting(exe, docs), "schreibt in denselben Ordner");
+            Directory.CreateDirectory(Path.Combine(exe, "InkReset-Daten"));
+            Assert.Equal(Path.Combine(exe, "InkReset-Daten"), DataFolder.ForReading(exe, docs), "portabler Ordner hat Vorrang");
+            Assert.Equal(Path.Combine(exe, "InkReset-Daten"), DataFolder.ForWriting(exe, docs), "auch beim Schreiben");
+        }
     }
 
     // ------------------------------------------------------------------ Backup-Dateien
@@ -487,9 +517,7 @@ namespace InkReset.Tests
     {
         static string Dir()
         {
-            string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(d);
-            return d;
+            return TempDirs.New();
         }
 
         static EpsonPrinter Printer(string description)
@@ -524,6 +552,13 @@ namespace InkReset.Tests
             Assert.Equal(1, History.Load(dir, 1).Count, "Limit");
             Assert.True(History.TryAdd(dir, "x", "erfunden", "", "", "", "") != null, "unbekanntes Ergebnis lehnt die Datenbank ab");
             Assert.Equal(2, History.Load(dir, 10).Count, "abgelehnter Eintrag hinterlässt nichts");
+            string longText = new string('x', 600) + " Datei inkreset-backup-1.txt";
+            History.Add(dir, "Dauerhafter Reset", "unklar", "d", "a", "s", longText);
+            Assert.Equal(longText, History.Load(dir, 1)[0].Details, "lange Details bleiben vollständig (Backup-Name am Ende)");
+            History.Add(dir, "Nachtrag-Test", "erledigt", "d", "a", "s", "alt");
+            using (var db = Sqlite.Open(History.PathIn(dir), false))
+                db.Run("UPDATE verlauf SET zeit = '2000-01-01 00:00:00' WHERE aktion = 'Nachtrag-Test'");
+            Assert.True(History.Load(dir, 10)[0].Action != "Nachtrag-Test", "sortiert nach Zeit, nicht nach Einfügen");
             Assert.True(History.TryAdd("\0ungültig", "a", "erledigt", "c", "d", "e", "f") != null, "Fehler beim Speichern wird gemeldet, nicht geworfen");
             using (var db = Sqlite.Open(History.PathIn(dir), false)) db.Exec("PRAGMA user_version = 99");
             Assert.True(History.TryAdd(dir, "a", "erledigt", "", "", "", "") != null, "neuere Datenbank wird nicht verändert");

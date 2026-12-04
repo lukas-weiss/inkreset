@@ -69,3 +69,12 @@ def test_alte_datenbank_wird_erweitert(tmp_path):
     history.add(d, "Neu", "erledigt", "", "", "", "")
     rows = history.load(d)
     assert [r["aktion"] for r in rows] == ["Neu", "Alt"] and rows[1]["nachgetragen"] == 0
+
+
+def test_ordner_mit_sonderzeichen_und_sortierung_nach_zeit(tmp_path):
+    d = str(tmp_path / "pct%41 #?ordner")
+    history.add(d, "Temporärer Reset", "bestätigt", "EPSON", "1.2.3.4", "S1", "neu")
+    history.add(d, "Temporärer Reset", "bestätigt", "EPSON", "1.2.3.4", "S1", "alt", backfilled=True,
+                time="2000-01-01 00:00:00")
+    rows = history.load(d)
+    assert [r["details"] for r in rows] == ["neu", "alt"]

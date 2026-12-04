@@ -14,7 +14,8 @@ von Epson-Druckern über das Netzwerk (SNMP) oder über USB. Getestet mit einem 
   Ressourcen in `InkReset.exe`. InkReset startet `python -I` und lädt beides über stdin direkt in den Speicher: nichts
   wird entpackt, installiert oder abgelegt. `host.py` überträgt nur die Befehle, alle Schutzregeln bleiben in InkReset.
 - **Verlauf und Backups** liegen im Ordner `InkReset-Daten` neben `InkReset.exe` (portabel); darf dort nicht geschrieben
-  werden, unter `Dokumente\InkReset`. Angelegt wird der Ordner erst beim ersten echten Reset oder Backup. Der Verlauf
+  werden (oder gibt es `Dokumente\InkReset` schon), unter `Dokumente\InkReset`. Lesen und Schreiben nutzen immer
+  denselben Ordner. Angelegt wird er erst beim ersten echten Reset oder Backup. Der Verlauf
   ist eine SQLite-Datenbank (`verlauf.db`, Windows-eigenes `winsqlite3.dll` per P/Invoke) mit eigener Seite „Verlauf“.
 - **Druckerinfos**: alles, was der Drucker per SNMP und im Statusblock meldet, zum Kopieren oder Speichern.
 - **Hilfe** im Programm erklärt die Abläufe und warum ein dauerhafter Reset über WLAN gesperrt sein kann.

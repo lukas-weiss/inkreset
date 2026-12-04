@@ -1,8 +1,8 @@
-// InkReset: Verlauf echter Aktionen in einer SQLite-Datenbank (Dokumente\InkReset\verlauf.db).
-// SQLite kommt aus Windows selbst (winsqlite3.dll, ab Windows 10), angesprochen per P/Invoke: keine fremde DLL.
+// InkReset: Verlauf echter Aktionen in einer SQLite-Datenbank (verlauf.db im Datenordner, siehe DataFolder).
+// SQLite kommt aus Windows selbst (winsqlite3.dll aus System32, ab Windows 10), angesprochen per P/Invoke: keine fremde DLL.
 // Jeder Eintrag ist eine Transaktion: entweder ganz gespeichert oder gar nicht, auch bei Absturz oder Stromausfall.
-// Die Windows-App und der Python-Wrapper (python/inkreset_epc/history.py) schreiben dieselbe Datenbank;
-// SQLite sperrt beim Schreiben, damit sich gleichzeitige Eintraege nicht vermischen.
+// Das Kommandozeilen-Werkzeug (python/inkreset_epc/history.py) nutzt dasselbe Schema; in dieselbe Datei schreibt es
+// mit --history-dir <Datenordner>. SQLite sperrt beim Schreiben, gleichzeitige Eintraege vermischen sich nicht.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,8 +10,12 @@ using System.Runtime.InteropServices;
 
 namespace InkReset
 {
-    // Wo Verlauf und Backups liegen: im Ordner InkReset-Daten neben der exe (portabel). Darf dort nicht geschrieben
-    // werden (z.B. unter „Programme“), weicht InkReset auf Dokumente\InkReset aus. Angelegt wird erst beim Schreiben.
+    // Wo Verlauf und Backups liegen. Eine Entscheidung fuer Lesen und Schreiben:
+    // 1. InkReset-Daten neben der exe, wenn es den Ordner gibt und dort geschrieben werden darf
+    // 2. Dokumente\InkReset, wenn es den Ordner schon gibt (aeltere Version oder frueheres Ausweichen)
+    // 3. InkReset-Daten neben der exe, wenn dort geschrieben werden darf (portabel)
+    // 4. sonst Dokumente\InkReset (z.B. exe unter „Programme“ oder auf schreibgeschuetztem Laufwerk)
+    // Der Schreibtest hinterlaesst nichts; angelegt wird ein Ordner erst beim ersten echten Schreiben.
     public static class DataFolder
     {
         public const string PortableName = "InkReset-Daten";
@@ -27,42 +31,28 @@ namespace InkReset
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "InkReset"); }
         }
 
-        // Zum Lesen und Anzeigen: legt nichts an
-        public static string ForReading() { return ForReading(ExeFolder, Documents); }
-
-        // Zum Schreiben: legt den Ordner an und prueft, ob dort wirklich geschrieben werden darf
+        public static string ForReading() { return Resolve(ExeFolder, Documents); }
         public static string ForWriting() { return ForWriting(ExeFolder, Documents); }
+        public static string ForReading(string exeFolder, string documents) { return Resolve(exeFolder, documents); }
 
-        public static string ForReading(string exeFolder, string documents)
+        public static string Resolve(string exeFolder, string documents)
         {
             string portable = Path.Combine(exeFolder, PortableName);
-            if (Directory.Exists(portable)) return portable;
-            if (Directory.Exists(documents) && !CanWrite(exeFolder)) return documents;
-            return portable;
+            if (Directory.Exists(portable)) return CanWrite(portable) ? portable : documents;
+            if (Directory.Exists(documents)) return documents;
+            return CanWrite(exeFolder) ? portable : documents;
         }
 
         public static string ForWriting(string exeFolder, string documents)
         {
-            string portable = Path.Combine(exeFolder, PortableName);
-            bool existed = Directory.Exists(portable);
-            try
-            {
-                Directory.CreateDirectory(portable);
-                if (WriteTest(portable)) return portable;
-            }
-            catch (Exception) { }
-            if (!existed) { try { Directory.Delete(portable); } catch (Exception) { } }
-            Directory.CreateDirectory(documents);
+            string folder = Resolve(exeFolder, documents);
+            try { Directory.CreateDirectory(folder); if (folder == documents || CanWrite(folder)) return folder; }
+            catch (Exception) { if (folder == documents) throw; }
+            Directory.CreateDirectory(documents);   // z.B. Rechte haben sich zwischen Pruefung und Anlegen geaendert
             return documents;
         }
 
-        // Ob im exe-Ordner geschrieben werden darf, ohne dort etwas zu hinterlassen
         static bool CanWrite(string folder)
-        {
-            try { return WriteTest(folder); } catch (Exception) { return false; }
-        }
-
-        static bool WriteTest(string folder)
         {
             string probe = Path.Combine(folder, ".inkreset-schreibtest-" + Guid.NewGuid().ToString("N"));
             try
@@ -118,7 +108,7 @@ namespace InkReset
         };
         // SCHEMA-END
 
-        const int MaxField = 500, MaxLongField = 8000;
+        const int MaxField = 300, MaxDetails = 2000, MaxLongField = 8000;
 
         public static string PathIn(string folder) { return Path.Combine(folder, FileName); }
 
@@ -137,7 +127,7 @@ namespace InkReset
                     string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                     db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, antwort, vorher, nachher, nachgetragen, eingetragen)" +
                            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
-                        now, F(action), F(result), F(device), F(address), F(serial), F(details), "InkReset", Long(answer), Long(before), Long(after), now);
+                        now, F(action), F(result), F(device), F(address), F(serial), Line(details, MaxDetails), "InkReset", Long(answer), Long(before), Long(after), now);
                     db.Exec("COMMIT");
                 }
                 catch (Exception) { try { db.Exec("ROLLBACK"); } catch (Exception) { } throw; }
@@ -149,7 +139,7 @@ namespace InkReset
                                     string answer = null, string before = null, string after = null)
         {
             try { Add(folder, action, result, device, address, serial, details, answer, before, after); return null; }
-            catch (Exception ex) { return ex.Message; }
+            catch (Exception ex) { return Explain(ex); }
         }
 
         // Neueste zuerst. Fehlt die Datenbank, ist der Verlauf leer (es wird nichts angelegt). Liest auch Version 1.
@@ -167,7 +157,7 @@ namespace InkReset
                 Func<string, string, string> col = (name, fallback) => cols.Contains(name) ? name : fallback + " AS " + name;
                 db.Query("SELECT id, zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, " +
                          col("antwort", "''") + ", " + col("vorher", "''") + ", " + col("nachher", "''") + ", " +
-                         col("nachgetragen", "0") + ", " + col("eingetragen", "zeit") + " FROM verlauf ORDER BY id DESC LIMIT ?",
+                         col("nachgetragen", "0") + ", " + col("eingetragen", "zeit") + " FROM verlauf ORDER BY zeit DESC, id DESC LIMIT ?",
                     r => list.Add(new HistoryEntry
                     {
                         Id = r.Int64(0), Time = r.Text(1), Action = r.Text(2), Result = r.Text(3), Device = r.Text(4),
@@ -199,10 +189,28 @@ namespace InkReset
             return cols;
         }
 
-        static string F(string s)
+        static string F(string s) { return Line(s, MaxField); }
+
+        // Eine Zeile ohne Steuerzeichen (Geraetetexte koennen keine Felder oder Zeilen faelschen)
+        static string Line(string s, int max)
         {
-            string c = Snmp.Clean(s ?? "");
-            return c.Length > MaxField ? c.Substring(0, MaxField) : c;
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in (s ?? "").TrimEnd('\0')) sb.Append(char.IsControl(c) ? ' ' : c);
+            string t = sb.ToString().Trim();
+            return t.Length > max ? t.Substring(0, max) + "…" : t;
+        }
+
+        // SQLite meldet auf Englisch; fuer die Oberflaeche die haeufigen Faelle auf Deutsch
+        public static string Explain(Exception ex)
+        {
+            string m = ex.Message;
+            if (m.IndexOf("locked", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("busy", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Die Verlaufsdatei ist gerade von einem anderen Programm gesperrt. Versuche es gleich noch einmal.";
+            if (m.IndexOf("not a database", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("malformed", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Die Verlaufsdatei ist beschädigt oder keine InkReset-Datei. Sie wird nicht verändert.";
+            if (m.IndexOf("readonly", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("unable to open", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Die Verlaufsdatei lässt sich nicht öffnen oder nicht beschreiben (Rechte oder Laufwerk prüfen).";
+            return m;
         }
 
         // Mehrzeilig erlaubt (Zustand, Antwort), sonst keine Steuerzeichen
@@ -249,6 +257,13 @@ namespace InkReset
 
         IntPtr db;
 
+        // winsqlite3.dll exportiert __stdcall (anders als ein selbst gebautes sqlite3.dll mit cdecl), daher StdCall oben.
+        // Vorab nur aus System32 laden: Eine gleichnamige DLL neben der exe wird so nie benutzt.
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
+        const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800;
+        static readonly bool loaded = LoadLibraryExW(Dll, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32) != IntPtr.Zero;
+
         Sqlite(IntPtr handle) { db = handle; }
 
         public static Sqlite Open(string file, bool readOnly)
@@ -257,6 +272,7 @@ namespace InkReset
             int flags = (readOnly ? OPEN_READONLY : OPEN_READWRITE | OPEN_CREATE) | OPEN_FULLMUTEX;
             byte[] name = System.Text.Encoding.UTF8.GetBytes(file + "\0");
             int rc;
+            if (!loaded) throw new IOException("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).");
             try { rc = sqlite3_open_v2(name, out h, flags, IntPtr.Zero); }
             catch (DllNotFoundException) { throw new IOException("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10)."); }
             var s = new Sqlite(h);

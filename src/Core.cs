@@ -208,6 +208,11 @@ namespace InkReset
             LastReply = null;
             // Kein automatisches Wiederholen: Ging nur die Antwort verloren, wuerde ein zweiter Reset verbraucht.
             try { r = Snmp.Get(CtrlOid("rw", TempResetPayload(serial)), 0); }
+            catch (NotSentException ex)
+            {
+                LastReply = "(nicht gesendet)";
+                throw new IOException("Der temporäre Reset wurde nicht gesendet: " + ex.Message + " Du kannst es nach „Neu verbinden“ erneut versuchen.");
+            }
             catch (IOException)
             {
                 LastReply = "(keine Antwort)";
@@ -365,6 +370,12 @@ namespace InkReset
                 }
             }
         }
+    }
+
+    // Schreiben abgebrochen, ohne dass klar ist, ob das letzte Byte noch ankam (keine Antwort, Zuruecklesen gescheitert)
+    public class WriteUnclearException : IOException
+    {
+        public WriteUnclearException(string message, Exception inner) : base(message, inner) { }
     }
 
     public class PrinterStatus

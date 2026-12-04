@@ -1,4 +1,7 @@
-"""Verlauf echter Aktionen in SQLite, dieselbe Datenbank wie die Windows-App (``Dokumente/InkReset/verlauf.db``).
+"""Verlauf echter Aktionen in SQLite, im selben Format wie die Windows-App (``verlauf.db``).
+
+Die App legt ihn im Ordner ``InkReset-Daten`` neben InkReset.exe ab (sonst ``Dokumente/InkReset``). Für einen
+gemeinsamen Verlauf dem Kommandozeilen-Werkzeug diesen Ordner mit ``--history-dir`` geben.
 
 Jeder Eintrag ist eine eigene Transaktion: ganz gespeichert oder gar nicht. SQLite sperrt beim Schreiben, damit
 App und Wrapper sich nicht in die Quere kommen. Das Schema muss mit ``src/History.cs`` übereinstimmen (Test).
@@ -122,7 +125,7 @@ def load(folder: str, limit: int = 1000) -> List[dict]:
     path = path_in(folder)
     if not os.path.exists(path):
         return []
-    uri = "file:%s?mode=ro" % path.replace("?", "%3f").replace("#", "%23")
+    uri = "file:%s?mode=ro" % path.replace("%", "%25").replace("?", "%3f").replace("#", "%23")
     db = sqlite3.connect(uri, uri=True, timeout=5.0)
     try:
         db.row_factory = sqlite3.Row
@@ -130,7 +133,7 @@ def load(folder: str, limit: int = 1000) -> List[dict]:
             return []
         if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA_VERSION:
             raise sqlite3.DatabaseError("Der Verlauf stammt von einer neueren InkReset-Version.")
-        rows = [dict(r) for r in db.execute("SELECT * FROM verlauf ORDER BY id DESC LIMIT ?", (limit,))]
+        rows = [dict(r) for r in db.execute("SELECT * FROM verlauf ORDER BY zeit DESC, id DESC LIMIT ?", (limit,))]
         for r in rows:            # Version 1 hat die neuen Spalten noch nicht
             for name, _ in UPGRADES:
                 r.setdefault(name, 0 if name == "nachgetragen" else "")

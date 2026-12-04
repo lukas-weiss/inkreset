@@ -55,12 +55,16 @@ namespace InkReset
             P("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. Der Drucker " +
               "antwortet dann mit „NA“ (nicht erlaubt). Das ist auch beim ET-4800 mit neuerer Firmware so.");
             P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb über ein USB-Kabel. " +
-              "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt.");
-            P("InkReset kann das auch: Ist Python ab Version 3.9 installiert (z.B. aus dem Microsoft Store), erscheint in der " +
-              "Druckerauswahl „USB-Kabel“ (oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der " +
+              "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt. " +
+              "InkReset kann das auch, siehe „Über das USB-Kabel verbinden“.");
+
+            H2("Über das USB-Kabel verbinden");
+            P("Ist Python ab Version 3.9 installiert (z.B. aus dem Microsoft Store), erscheint in der Druckerauswahl " +
+              "„Drucker am USB-Kabel“ (oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der " +
               "Speicher lesbar ist. Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und " +
-              "Zurücklesen. Die USB-Übertragung macht die freie Library epson-usb; sie steckt in InkReset.exe und wird direkt in " +
-              "Python geladen, ohne etwas zu installieren oder abzulegen. Sie nutzt den normalen Windows-Druckertreiber.");
+              "Zurücklesen.");
+            P("Dafür nutzt InkReset ein kleines freies Zusatzprogramm (epson-usb), das schon in InkReset.exe steckt. Es wird nichts " +
+              "zusätzlich installiert. Der normale Windows-Druckertreiber reicht.");
 
             H2("Wichtig: Der Reset leert die Kissen nicht");
             P("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
@@ -72,10 +76,16 @@ namespace InkReset
               "gedruckte Seiten, Papierzähler, Warnungen, Zustand, Fehler und Tintenkissen. Dabei wird nur gelesen. Die Tintenstände sind Schätzungen " +
               "des Druckers. EcoTank-Modelle messen den Füllstand nicht.");
 
+            H2("Verlauf");
+            P("Unter „Verlauf“ steht jeder echte Reset und jede Wiederherstellung, auch fehlgeschlagene. Probeläufe nicht. " +
+              "Doppelklick auf einen Eintrag zeigt den Zustand vorher und nachher und die Antwort des Druckers. Einträge mit " +
+              "„nachgetragen“ wurden später von Hand ergänzt, nicht während der Aktion aufgezeichnet.");
+
             H2("Netzwerk und Daten");
-            P("InkReset spricht nur mit Geräten im eigenen Netz, per SNMP (UDP-Port 161, Community „public“). " +
+            P("InkReset spricht nur mit deinem Drucker: im eigenen Netz per SNMP (UDP-Port 161, Community „public“) oder über das USB-Kabel. " +
               "Es verbindet sich nicht mit dem Internet. Backups und Verlauf landen im Ordner InkReset-Daten neben InkReset.exe, " +
-              "oder unter Dokumente\\InkReset, wenn dort nicht geschrieben werden darf.");
+              "oder unter Dokumente\\InkReset, wenn dort nicht geschrieben werden darf. Der Verlauf enthält Seriennummer und Adresse " +
+              "des Druckers; gib den Ordner also nur weiter, wenn das in Ordnung ist.");
 
             H2("Herkunft und Haftung");
             Note("Protokoll, Schlüssel und Speicheradressen stammen aus dem freien Projekt epson_print_conf von Ircama " +

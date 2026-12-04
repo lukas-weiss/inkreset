@@ -43,7 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=3.0, help="Wartezeit je Anfrage in Sekunden (Netzwerk)")
     ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
     ap.add_argument("-v", "--verbose", action="store_true", help="Meldungen der Bibliothek anzeigen")
-    ap.add_argument("--history-dir", default=DEFAULT_BACKUP_DIR, help="Ordner für verlauf.db (Standard: %(default)s)")
+    ap.add_argument("--history-dir", default=DEFAULT_BACKUP_DIR, help="Ordner für verlauf.db (Standard: %(default)s). Für denselben Verlauf wie die App: "
+                         "der Ordner InkReset-Daten neben InkReset.exe")
 
     sub = ap.add_subparsers(dest="command", metavar="BEFEHL")
     sub.add_parser("models", help="bekannte Modelle auflisten")
