@@ -6,6 +6,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Management;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -24,11 +25,23 @@ namespace InkReset
         readonly FlatButton connectBtn = new FlatButton { Text = "Verbinden", Primary = true, Glyph = "" };
         readonly NavButton navReset = new NavButton { Text = "Übersicht & Reset" };
         readonly NavButton navInfo = new NavButton { Text = "Druckerinfos" };
+        readonly NavButton navHistory = new NavButton { Text = "Verlauf" };
         readonly NavButton navHelp = new NavButton { Text = "Hilfe" };
         readonly Panel pageHost = new Panel { Dock = DockStyle.Fill };
         readonly Panel pageReset = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(20, 12, 20, 16) };
         readonly Panel pageInfo = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 12, 20, 16) };
         readonly Panel pageHelp = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 12, 20, 16) };
+        readonly Panel pageHistory = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 12, 20, 16) };
+
+        // Seite Verlauf
+        readonly ListView historyList = new ListView { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, MultiSelect = true, OwnerDraw = true, ShowItemToolTips = true };
+        readonly FlatButton historyRefreshBtn = new FlatButton { Text = "Aktualisieren", Glyph = "\uE72C" };
+        readonly FlatButton historyCopyBtn = new FlatButton { Text = "Kopieren", Glyph = "\uE8C8", Enabled = false };
+        readonly FlatButton historyFolderBtn = new FlatButton { Text = "Ordner öffnen", Glyph = "\uE838" };
+        readonly Label historyNote = new WrapLabel { Margin = new Padding(0, 0, 0, 10), UseMnemonic = false };
+        readonly Label historyEmpty = new WrapLabel { Text = "Noch keine Einträge. Hier steht jeder echte Reset und jede Wiederherstellung, auch fehlgeschlagene Versuche. Probeläufe werden nicht eingetragen.", Margin = new Padding(0, 0, 0, 10) };
+        List<HistoryEntry> historyEntries = new List<HistoryEntry>();
+        const int HistoryLimit = 1000;
         readonly Label statusText = new Label { AutoSize = true, Text = "Bereit", Margin = new Padding(0, 4, 10, 0) };
         readonly ProgressBar busyBar = new ProgressBar { Style = ProgressBarStyle.Marquee, Width = 120, Height = 8, Visible = false, Margin = new Padding(0, 8, 0, 0) };
 
@@ -167,7 +180,7 @@ namespace InkReset
             printerRow.Controls.Add(connectBtn);
 
             var nav = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = false, Padding = new Padding(16, 8, 20, 0) };
-            foreach (var n in new[] { navReset, navInfo, navHelp }) { n.Margin = new Padding(0, 0, 4, 0); nav.Controls.Add(n); }
+            foreach (var n in new[] { navReset, navInfo, navHistory, navHelp }) { n.Margin = new Padding(0, 0, 4, 0); nav.Controls.Add(n); }
             var navLine = new Panel { Dock = DockStyle.Top, Height = 1, Tag = "line" };
 
             var statusBar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = false, Padding = new Padding(20, 6, 20, 8) };
@@ -178,9 +191,11 @@ namespace InkReset
 
             BuildResetPage();
             BuildInfoPage();
+            BuildHistoryPage();
             BuildHelpPage();
             pageHost.Controls.Add(pageReset);
             pageHost.Controls.Add(pageInfo);
+            pageHost.Controls.Add(pageHistory);
             pageHost.Controls.Add(pageHelp);
 
             header.TabIndex = 0; printerRow.TabIndex = 1; nav.TabIndex = 2; pageHost.TabIndex = 3; statusBar.TabIndex = 4;
@@ -326,6 +341,106 @@ namespace InkReset
             pageInfo.Controls.Add(top);
         }
 
+        void BuildHistoryPage()
+        {
+            var top = Stack();
+            top.Controls.Add(Heading("Was InkReset am Drucker ausgeführt hat"));
+            historyNote.Text = "Jeder echte Reset und jede Wiederherstellung, mit Ergebnis. Gespeichert in " + History.PathIn(BackupFolder) +
+                               " (SQLite). Was zählt, meldet der Drucker selbst: Die Zahl der temporären Resets steht unter „Übersicht & Reset“.";
+            subLabels.Add(historyNote);
+            top.Controls.Add(historyNote);
+            subLabels.Add(historyEmpty);
+            top.Controls.Add(historyEmpty);
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 10) };
+            foreach (var b in new[] { historyRefreshBtn, historyCopyBtn, historyFolderBtn }) { b.Margin = new Padding(0, 0, 8, 0); row.Controls.Add(b); }
+            top.Controls.Add(row);
+
+            foreach (var h in new[] { "Zeit", "Aktion", "Ergebnis", "Drucker", "Anschluss", "Seriennummer", "Details" })
+                historyList.Columns.Add(h, 120);
+            var card = new Card { Dock = DockStyle.Fill, Padding = new Padding(1, 6, 1, 6) };
+            card.Controls.Add(historyList);
+            cards.Add(card);
+            pageHistory.Controls.Add(card);
+            pageHistory.Controls.Add(top);
+        }
+
+        void LoadHistory()
+        {
+            List<HistoryEntry> entries;
+            try { entries = History.Load(BackupFolder, HistoryLimit); }
+            catch (Exception ex)
+            {
+                historyEmpty.Text = "Der Verlauf ist nicht lesbar: " + ex.Message;
+                historyEmpty.Visible = true;
+                return;
+            }
+            historyEntries = entries;
+            historyList.BeginUpdate();
+            historyList.Items.Clear();
+            foreach (var e in entries)
+            {
+                historyList.Items.Add(new ListViewItem(new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial, e.Details })
+                    { Tag = e, ToolTipText = e.Details });
+            }
+            FitHistoryColumns();
+            historyList.EndUpdate();
+            historyEmpty.Text = "Noch keine Einträge. Hier steht jeder echte Reset und jede Wiederherstellung, auch fehlgeschlagene Versuche. Probeläufe werden nicht eingetragen.";
+            historyEmpty.Visible = entries.Count == 0;
+            historyCopyBtn.Enabled = entries.Count > 0;
+        }
+
+        // Spalten nach Inhalt (begrenzt), Details fuellt den Rest: keine waagerechte Bildlaufleiste
+        void FitHistoryColumns()
+        {
+            int used = 0, cap = Font.Height * 14;
+            for (int i = 0; i < historyList.Columns.Count - 1; i++)
+            {
+                int w = TextRenderer.MeasureText(historyList.Columns[i].Text, Font).Width;
+                foreach (var e in historyEntries)
+                {
+                    string v = new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial }[i];
+                    w = Math.Max(w, TextRenderer.MeasureText(v, Font).Width);
+                }
+                historyList.Columns[i].Width = Math.Min(w + 18, cap);
+                used += historyList.Columns[i].Width;
+            }
+            historyList.Columns[historyList.Columns.Count - 1].Width = Math.Max(Font.Height * 4, historyList.ClientSize.Width - used - 1);
+        }
+
+        void ShowHistoryEntry()
+        {
+            if (historyList.SelectedItems.Count != 1) return;
+            var e = (HistoryEntry)historyList.SelectedItems[0].Tag;
+            MessageBox.Show(this, "Zeit: " + e.Time + "\nAktion: " + e.Action + "\nErgebnis: " + e.Result + "\nDrucker: " + e.Device +
+                "\nAnschluss: " + e.Address + "\nSeriennummer: " + e.Serial + "\nProgramm: " + e.Program + "\n\n" + e.Details,
+                "Verlaufseintrag", MessageBoxButtons.OK, MessageBoxIcon.None);
+        }
+
+        void DrawHistorySubItem(object sender, DrawListViewSubItemEventArgs e)
+        {
+            var t = Theme.Current;
+            Color back = e.Item.Selected ? Theme.Blend(t.Surface, t.Accent, 0.25) : t.Surface;
+            using (var b = new SolidBrush(back)) e.Graphics.FillRectangle(b, e.Bounds);
+            bool warn = e.ColumnIndex == 2 && (e.SubItem.Text == "fehlgeschlagen" || e.SubItem.Text == "unklar");
+            int dx = e.ColumnIndex == 0 ? 10 : 6;
+            var r = new Rectangle(e.Bounds.X + dx, e.Bounds.Y, e.Bounds.Width - dx - 2, e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, warn ? semiboldFont : Font, r, warn ? (t.Dark ? t.Text : t.Warn) : t.Text,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            if (warn && t.Dark)
+                using (var p = new Pen(t.Warn, 2)) e.Graphics.DrawLine(p, e.Bounds.X + 1, e.Bounds.Y + 3, e.Bounds.X + 1, e.Bounds.Bottom - 4);
+        }
+
+        void CopyHistory()
+        {
+            var rows = historyList.SelectedItems.Count > 0
+                ? historyList.SelectedItems.Cast<ListViewItem>().Select(i => (HistoryEntry)i.Tag)
+                : historyEntries;
+            var sb = new StringBuilder("Zeit\tAktion\tErgebnis\tDrucker\tAnschluss\tSeriennummer\tDetails\r\n");
+            foreach (var e in rows)
+                sb.Append(string.Join("\t", new[] { e.Time, e.Action, e.Result, e.Device, e.Address, e.Serial, e.Details })).Append("\r\n");
+            CopyText(sb.ToString(), historyList.SelectedItems.Count > 0 ? "Ausgewählte Einträge kopiert" : "Verlauf kopiert");
+        }
+
         void BuildHelpPage()
         {
             var card = new Card { Dock = DockStyle.Fill, Padding = new Padding(20, 14, 8, 14) };
@@ -339,6 +454,19 @@ namespace InkReset
             navReset.Click += (s, e) => SelectPage(navReset);
             navInfo.Click += (s, e) => SelectPage(navInfo);
             navHelp.Click += (s, e) => SelectPage(navHelp);
+            navHistory.Click += (s, e) => SelectPage(navHistory);
+            historyRefreshBtn.Click += (s, e) => LoadHistory();
+            historyCopyBtn.Click += (s, e) => CopyHistory();
+            historyList.DrawColumnHeader += DrawInfoHeader;
+            historyList.DrawSubItem += DrawHistorySubItem;
+            historyList.Resize += (s, e) => FitHistoryColumns();
+            historyList.DoubleClick += (s, e) => ShowHistoryEntry();
+            historyList.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) ShowHistoryEntry(); if (e.Control && e.KeyCode == Keys.C) CopyHistory(); };
+            historyFolderBtn.Click += (s, e) =>
+            {
+                try { Directory.CreateDirectory(BackupFolder); System.Diagnostics.Process.Start("explorer.exe", "\"" + BackupFolder + "\""); }
+                catch (Exception ex) { SetStatus("Ordner nicht zu öffnen: " + ex.Message); }
+            };
             lockedBanner.Link.LinkClicked += (s, e) => SelectPage(navHelp);
             logToggleBtn.Click += (s, e) => ToggleLog();
             dryRunBox.CheckedChanged += (s, e) => UpdateButtons();
@@ -350,7 +478,7 @@ namespace InkReset
             fullResetBtn.Click += async (s, e) => await FullResetAsync();
             restoreBtn.Click += async (s, e) => await RestoreAsync();
             copyLogBtn.Click += (s, e) => { if (log.TextLength > 0) CopyText(log.Text, "Protokoll kopiert"); };
-            historyBtn.Click += (s, e) => OpenHistory();
+            historyBtn.Click += (s, e) => SelectPage(navHistory);
             infoRefreshBtn.Click += async (s, e) => await LoadInfoAsync();
             infoCopyBtn.Click += (s, e) => { if (lastInfo != null) CopyText(InfoSection.ToText(lastInfo), "Druckerinfos kopiert"); };
             infoSaveBtn.Click += (s, e) => SaveInfo();
@@ -369,7 +497,7 @@ namespace InkReset
             };
             HandleCreated += (s, e) => Theme.Current.ApplyTitleBar(this);
             // Seiten, die noch nicht sichtbar waren, bekommen das Design beim ersten Anlegen (einmal angemeldet)
-            foreach (Control c in new Control[] { log, infoList, help, pageReset })
+            foreach (Control c in new Control[] { log, infoList, historyList, help, pageReset })
             {
                 var cc = c;
                 cc.HandleCreated += (s, e) => Theme.Current.ApplyNative(cc);
@@ -386,6 +514,7 @@ namespace InkReset
                 }
                 if (startArgs.Contains("--page-info")) SelectPage(navInfo);
                 if (startArgs.Contains("--page-help")) SelectPage(navHelp);
+                if (startArgs.Contains("--page-history")) SelectPage(navHistory);
                 // --autoconnect: direkt verbinden und auslesen (nur lesen, fuer Tests)
                 if (startArgs.Contains("--autoconnect"))
                 {
@@ -401,16 +530,19 @@ namespace InkReset
             };
         }
 
-        NavButton CurrentPage { get { return navInfo.Selected ? navInfo : navHelp.Selected ? navHelp : navReset; } }
+        NavButton CurrentPage { get { return navInfo.Selected ? navInfo : navHelp.Selected ? navHelp : navHistory.Selected ? navHistory : navReset; } }
 
         void SelectPage(NavButton which)
         {
             navReset.Selected = which == navReset;
             navInfo.Selected = which == navInfo;
             navHelp.Selected = which == navHelp;
+            navHistory.Selected = which == navHistory;
+            pageHistory.Visible = which == navHistory;
             pageReset.Visible = which == navReset;
             pageInfo.Visible = which == navInfo;
             pageHelp.Visible = which == navHelp;
+            if (which == navHistory) LoadHistory();
         }
 
         // ------------------------------------------------------------ Design
@@ -441,14 +573,15 @@ namespace InkReset
             resultTitle.Font = semiboldFont;
             resultTitle.ForeColor = resultBody.ForeColor = t.Text;
             lockedBanner.SetKind(true);
-            log.BackColor = infoList.BackColor = t.Surface;
-            log.ForeColor = infoList.ForeColor = t.Text;
+            log.BackColor = infoList.BackColor = historyList.BackColor = t.Surface;
+            log.ForeColor = infoList.ForeColor = historyList.ForeColor = t.Text;
+            if (pageHistory.Visible) LoadHistory();   // Warnfarbe der Ergebnisse passt sich an
             log.Font = logFont;
             printerBox.BackColor = t.Dark ? t.SurfaceAlt : SystemColors.Window;
             printerBox.ForeColor = t.Text;
             HelpContent.Fill(help, t, Font);
             if (IsHandleCreated) t.ApplyTitleBar(this);
-            foreach (Control c in new Control[] { log, infoList, help, pageReset })
+            foreach (Control c in new Control[] { log, infoList, historyList, help, pageReset })
                 if (c.IsHandleCreated) t.ApplyNative(c);
             if (printerBox.IsHandleCreated) t.ApplyCombo(printerBox);
             if (printer != null) RenderPads();
@@ -509,18 +642,7 @@ namespace InkReset
         {
             string err = History.TryAdd(BackupFolder, action, result, device, address, serial, details);
             Log(err == null ? "Im Verlauf gespeichert: " + action + " – " + result : "Verlauf nicht speicherbar: " + err);
-        }
-
-        void OpenHistory()
-        {
-            string file = History.PathIn(BackupFolder);
-            if (!File.Exists(file))
-            {
-                ShowResult("Noch kein Verlauf", "InkReset speichert jeden echten Reset und jede Wiederherstellung in " + file + ". Bisher wurde hier noch nichts ausgeführt.");
-                return;
-            }
-            try { System.Diagnostics.Process.Start("notepad.exe", "\"" + file + "\""); }
-            catch (Exception ex) { SetStatus("Verlauf nicht zu öffnen: " + ex.Message); }
+            if (pageHistory.Visible) LoadHistory();
         }
 
         // Startet die USB-Bruecke (im Hintergrund aufgerufen). Eine alte Verbindung wird vorher geschlossen.

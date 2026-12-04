@@ -468,18 +468,27 @@ namespace InkReset.Tests
             return f;
         }
 
-        static void TestVerlaufEineZeileJeAktion()
+        static void TestVerlaufInSqlite()
         {
             string dir = Dir();
+            Assert.Equal(0, History.Load(dir, 10).Count, "ohne Datenbank leer, nichts angelegt");
+            Assert.True(!File.Exists(History.PathIn(dir)), "Lesen legt keine Datei an");
             History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.37", "X8GT011805", "Reset-Zähler vorher 0, danach 1");
-            History.Add(dir, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S\r\n2026-01-01\tGefälscht", null);
-            var lines = File.ReadAllLines(History.PathIn(dir));
-            Assert.Equal(3, lines.Length, "Kopfzeile und zwei Einträge");
-            Assert.True(lines[0].StartsWith("#"), "Kopfzeile");
-            Assert.Equal(7, lines[1].Split('\t').Length, "sieben Felder");
-            Assert.Equal(7, lines[2].Split('\t').Length, "Steuerzeichen aus dem Gerät erzeugen keine Felder oder Zeilen");
-            Assert.True(lines[1].Contains("X8GT011805") && lines[1].Contains("danach 1"), "Inhalt");
-            Assert.True(History.TryAdd("\0ungültig", "a", "b", "c", "d", "e", "f") != null, "Fehler beim Speichern wird gemeldet, nicht geworfen");
+            History.Add(dir, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S'); DROP TABLE verlauf; --", null);
+            var all = History.Load(dir, 10);
+            Assert.Equal(2, all.Count, "zwei Einträge");
+            Assert.Equal("fehlgeschlagen", all[0].Result, "neueste zuerst");
+            Assert.Equal("S'); DROP TABLE verlauf; --", all[0].Serial, "Werte nur gebunden, nie als SQL");
+            Assert.True(all[0].Device.IndexOf('\n') < 0 && all[0].Device.IndexOf('\t') < 0, "keine Steuerzeichen aus dem Gerät");
+            Assert.Equal("Reset-Zähler vorher 0, danach 1", all[1].Details, "Umlaute bleiben erhalten");
+            Assert.Equal("InkReset", all[1].Program, "Programm");
+            Assert.Equal(1, History.Load(dir, 1).Count, "Limit");
+            Assert.True(History.TryAdd(dir, "x", "erfunden", "", "", "", "") != null, "unbekanntes Ergebnis lehnt die Datenbank ab");
+            Assert.Equal(2, History.Load(dir, 10).Count, "abgelehnter Eintrag hinterlässt nichts");
+            Assert.True(History.TryAdd("\0ungültig", "a", "erledigt", "c", "d", "e", "f") != null, "Fehler beim Speichern wird gemeldet, nicht geworfen");
+            using (var db = Sqlite.Open(History.PathIn(dir), false)) db.Exec("PRAGMA user_version = 99");
+            Assert.True(History.TryAdd(dir, "a", "erledigt", "", "", "", "") != null, "neuere Datenbank wird nicht verändert");
+            Directory.Delete(dir, true);
         }
 
         static void TestSpeichernUndLaden()

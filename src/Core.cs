@@ -527,34 +527,6 @@ namespace InkReset
 
     // ---------------------------------------------------------------- Backup-Datei
     // Dauerhafter Verlauf aller echten Aktionen (keine Probelaeufe), eine Zeile je Aktion
-    public static class History
-    {
-        public const string FileName = "verlauf.txt";
-
-        public static string PathIn(string folder) { return Path.Combine(folder, FileName); }
-
-        public static void Add(string folder, string action, string result, string device, string address, string serial, string details)
-        {
-            Directory.CreateDirectory(folder);
-            string file = PathIn(folder);
-            bool fresh = !File.Exists(file);
-            var parts = new[] { DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), action, result, device, address, serial, details }
-                .Select(x => Snmp.Clean(x ?? "").Replace("\t", " "));
-            using (var w = new StreamWriter(file, true, new UTF8Encoding(false)))
-            {
-                if (fresh) w.WriteLine("# InkReset-Verlauf: Zeit, Aktion, Ergebnis, Drucker, Adresse, Seriennummer, Details (durch Tabulatoren getrennt)");
-                w.WriteLine(string.Join("\t", parts));
-            }
-        }
-
-        // Fehler beim Verlauf duerfen eine Aktion nie stoeren
-        public static string TryAdd(string folder, string action, string result, string device, string address, string serial, string details)
-        {
-            try { Add(folder, action, result, device, address, serial, details); return null; }
-            catch (Exception ex) { return ex.Message; }
-        }
-    }
-
     public static class Backup
     {
         const long MaxSize = 64 * 1024;

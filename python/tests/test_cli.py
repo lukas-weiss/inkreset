@@ -6,6 +6,7 @@ import pytest
 from conftest import SERIAL, NetFake, et4800_config
 from epson_usb.backends.mock import MockPrinter
 
+from inkreset_epc import history
 from inkreset_epc import cli
 from inkreset_epc.printer import Printer
 
@@ -149,13 +150,12 @@ def test_einzahl_und_mehrzahl():
     assert cli.resets_text(2) == "2 temporäre Resets"
 
 
-def test_verlauf_nur_fuer_echte_aktionen(env, capsys, history_dir, tmp_path):
+def test_verlauf_nur_fuer_echte_aktionen(env, capsys, history_dir):
     run(capsys, "--host", "fake", "temp-reset")                                  # Probelauf: kein Eintrag
-    assert not os.path.exists(os.path.join(history_dir, "verlauf.txt"))
+    assert not os.path.exists(os.path.join(history_dir, "verlauf.db"))
     run(capsys, "--host", "fake", "temp-reset", "--execute", typed=SERIAL)
     env["fake"].timeout_on.add("rw")
     run(capsys, "--host", "fake", "temp-reset", "--execute", "--yes", "--serial", SERIAL)
-    lines = open(os.path.join(history_dir, "verlauf.txt"), encoding="utf-8").read().splitlines()
-    assert lines[0].startswith("#") and len(lines) == 3
-    assert [l.split("\t")[2] for l in lines[1:]] == ["bestätigt", "unklar"]
-    assert all(len(l.split("\t")) == 7 for l in lines[1:]) and SERIAL in lines[1]
+    rows = history.load(history_dir)
+    assert [r["ergebnis"] for r in rows] == ["unklar", "bestätigt"]
+    assert rows[1]["seriennummer"] == SERIAL and rows[1]["programm"] == "inkreset-epc"

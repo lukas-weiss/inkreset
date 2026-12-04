@@ -12,7 +12,8 @@ von Epson-Druckern über das Netzwerk (SNMP) oder über USB. Getestet mit einem 
 - **USB**: Liegt `inkreset-epc.exe` neben `InkReset.exe`, gibt es in der Druckerauswahl „USB-Kabel“. Die Hilfsdatei
   ist der Python-Wrapper aus `python/` (epson_print_conf + epson-usb) im Modus `bridge`; er überträgt nur die Befehle,
   alle Schutzregeln bleiben in InkReset. Über USB kann der Speicher offen sein, auch wenn WLAN gesperrt ist.
-- **Verlauf**: Jeder echte Reset und jede Wiederherstellung landet in `Dokumente\InkReset\verlauf.txt`.
+- **Verlauf**: Jeder echte Reset und jede Wiederherstellung landet in der SQLite-Datenbank `Dokumente\InkReset\verlauf.db` (Windows-eigenes `winsqlite3.dll`
+  per P/Invoke, keine zusätzliche DLL). Die Seite „Verlauf“ zeigt sie an; der Python-Wrapper schreibt dieselbe Datenbank.
 - **Dauerhafter Reset**: schreibt die Zähler im EEPROM. Vorher wird ein Backup unter `Dokumente\InkReset`
   gespeichert, und jedes Byte wird nach dem Schreiben noch einmal gelesen. Das geht nur, wenn die Firmware
   das EEPROM über das Netzwerk freigibt; beim ET-4800 mit XD13Q2 ist es gesperrt.
@@ -29,7 +30,7 @@ Ergebnis in `dist/`: `InkReset.exe` (GUI), `InkResetProbe.exe` (Konsole, liest n
 Der Build führt die Unit-Tests aus `tests/Tests.cs` aus (eigener kleiner Test-Runner, ohne Framework, ohne Drucker
 und ohne Netzwerk) und bricht ab, wenn einer fehlschlägt.
 
-Schalter für Tests: `InkReset.exe --autoconnect`, `--page-info`, `--page-help`, `--theme dark|light`.
+Schalter für Tests: `InkReset.exe --autoconnect`, `--page-info`, `--page-history`, `--page-help`, `--theme dark|light`.
 `InkResetProbe.exe <ip>|usb`, `<ip>|usb --info` und `--discover`.
 
 Geräte-Daten (Seriennummer, MAC, IP) erscheinen im Protokoll, in der Zwischenablage und in gespeicherten Info-Dateien. Sie verlassen den Rechner nur, wenn man sie selbst weitergibt.
