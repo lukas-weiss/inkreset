@@ -8,4 +8,7 @@
 - Screenshots nur vom App-Fenster: `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm aufnehmen.
   Gestartete Instanzen danach schließen.
 - Oberfläche auf Deutsch, Du-Form, für Laien verständlich. Hell und Dunkel prüfen (`--theme dark|light`).
+- `python/`: Wrapper um epson_print_conf (Python 3.9+). Tests mit `python/test.sh`, nur gegen den Fake-Drucker.
+  `python/inkreset_epc/_vendor/` nie von Hand ändern (Prüfsummen in `UPSTREAM.md`). Auch hier am echten Drucker
+  nur lesen: `status`, `info`, `levels`, Probeläufe ohne `--execute`.
 - Kein Remote einrichten, kein GitHub-Repo anlegen.
