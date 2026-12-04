@@ -47,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = ap.add_subparsers(dest="command", metavar="BEFEHL")
     sub.add_parser("models", help="bekannte Modelle auflisten")
+    sub.add_parser("bridge", help="USB-Leitung für die Windows-App (JSON-Zeilen über stdin/stdout)")
     sub.add_parser("status", help="Zustand, Fehler, Tintenkissen und Seriennummer (nur lesen)")
     sub.add_parser("info", help="alles, was sich ohne Schreiben herausfinden lässt")
     sub.add_parser("levels", help="Zählerstände in Prozent aus dem Speicher (nur lesen)")
@@ -146,6 +147,9 @@ def _dispatch(args, out: Out, inp) -> int:
     if args.command is None:
         build_parser().print_help()
         return 2
+    if args.command == "bridge":
+        from . import bridge
+        return bridge.serve(backend=args.backend, device=args.device)
     if args.command == "models":
         models = _lib.known_models()
         out.set(models=models)

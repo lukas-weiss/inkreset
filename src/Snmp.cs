@@ -66,6 +66,10 @@ namespace InkReset
 
         public IPAddress Address { get { return endpoint == null ? IPAddress.None : endpoint.Address; } }
 
+        // Wohin die Befehle gehen, fuer Anzeige, Bestaetigung und Verlauf (ueber USB: „USB (usbprint)“)
+        public virtual string Target { get { return Address.ToString(); } }
+        public virtual string TargetLabel { get { return "IP-Adresse"; } }
+
         // Fuer Test-Doubles, die GetValue ueberschreiben und kein Netz brauchen
         protected Snmp() { community = "public"; }
 

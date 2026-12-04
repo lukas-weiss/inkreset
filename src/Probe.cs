@@ -7,10 +7,17 @@ namespace InkReset
 {
     static class Probe
     {
+        static UsbBridgeSnmp OpenUsb()
+        {
+            string exe = UsbBridgeSnmp.FindHelper();
+            if (exe == null) throw new System.IO.IOException(UsbBridgeSnmp.HelperName + " fehlt neben InkResetProbe.exe.");
+            return new UsbBridgeSnmp(exe);
+        }
+
         static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            const string usage = "Aufruf: InkResetProbe.exe <ip> [--info] | --discover";
+            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info] | --discover";
             bool info = args.Contains("--info"), discover = args.Contains("--discover");
             var hosts = args.Where(a => !a.StartsWith("--")).ToList();
             var unknown = args.Where(a => a.StartsWith("--") && a != "--info" && a != "--discover").ToList();
@@ -30,12 +37,13 @@ namespace InkReset
                 }
                 if (info)
                 {
-                    var q = new EpsonPrinter(host);
+                    var q = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
                     q.Connect();
                     Console.Write(InfoSection.ToText(q.CollectInfo()));
                     return 0;
                 }
-                var p = new EpsonPrinter(host);
+                // "usb": ueber inkreset-epc.exe (epson_print_conf) neben dem Programm, nur lesen
+                var p = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
                 Console.WriteLine("Beschreibung: " + p.Connect());
                 Console.WriteLine("Firmware: " + p.ReadFirmware());
                 var st = p.ReadStatus();

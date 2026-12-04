@@ -183,8 +183,9 @@ class Printer:
             result = self._epc.fetch_oid_values(oid, label=label)
         except TimeoutError as exc:
             detail = str(exc).strip()
-            raise NoAnswerError("Der Drucker unter %s antwortet nicht%s. Ist er eingeschaltet und erreichbar?"
-                                % (self.target, " (%s)" % detail if detail else "")) from exc
+            where = "unter %s" % self.target if self.transport == "network" else "am USB-Kabel"
+            raise NoAnswerError("Der Drucker %s antwortet nicht%s. Ist er eingeschaltet und erreichbar?"
+                                % (where, " (%s)" % detail if detail else "")) from exc
         if not result:
             return None, None
         return result[0]

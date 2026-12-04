@@ -54,12 +54,12 @@ namespace InkReset
             H2("Warum geht bei meinem Drucker nur der temporäre Reset?");
             P("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. Der Drucker " +
               "antwortet dann mit „NA“ (nicht erlaubt). Das ist auch beim ET-4800 mit neuerer Firmware so.");
-            P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb nur über ein USB-Kabel. " +
-              "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt; " +
-              "bei manchen Modellen bleibt der Speicher auch über USB gesperrt. InkReset unterstützt USB derzeit nicht.");
-            P("Wer es über USB versuchen will: Das freie Python-Programm epson_print_conf (github.com/Ircama/epson_print_conf) " +
-              "kann mit der Option --usb dieselben Befehle über das USB-Kabel senden. Es liest auch den Speicher aus, " +
-              "bevor es etwas ändert. Mach vorher ein Backup und probiere zuerst nur das Lesen.");
+            P("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb über ein USB-Kabel. " +
+              "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt.");
+            P("InkReset kann das auch: Liegt inkreset-epc.exe neben InkReset.exe, erscheint in der Druckerauswahl „USB-Kabel“ " +
+              "(oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der Speicher lesbar ist. " +
+              "Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und Zurücklesen. " +
+              "Die USB-Übertragung stammt aus epson_print_conf und epson-usb und nutzt den normalen Windows-Druckertreiber.");
 
             H2("Wichtig: Der Reset leert die Kissen nicht");
             P("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +

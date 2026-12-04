@@ -174,7 +174,7 @@ namespace InkReset
             if (string.IsNullOrEmpty(expectedSerial)) throw new IOException("Die Seriennummer des Druckers ist unbekannt. Bitte neu verbinden.");
             PrinterStatus now = ReadStatus();
             if (now.SerialRaw != expectedSerial)
-                throw new IOException("Unter " + Snmp.Address + " antwortet jetzt ein anderes Gerät (Seriennummer " + (now.Serial ?? "?") +
+                throw new IOException("Unter " + Snmp.Target + " antwortet jetzt ein anderes Gerät (Seriennummer " + (now.Serial ?? "?") +
                                       " statt " + expectedSerial + "). Abgebrochen, bitte neu verbinden.");
         }
 
@@ -212,7 +212,7 @@ namespace InkReset
         {
             var list = new List<InfoSection>();
             var dev = new InfoSection("Gerät");
-            dev.Add("IP-Adresse", Snmp.Address.ToString());
+            dev.Add(Snmp.TargetLabel, Snmp.Target);
             dev.AddOid(Snmp, "Modell", "1.3.6.1.2.1.25.3.2.1.3.1");
             dev.AddOid(Snmp, "Systembeschreibung", "1.3.6.1.2.1.1.1.0");
             dev.AddOid(Snmp, "Gerätename im Netz", "1.3.6.1.2.1.1.5.0");

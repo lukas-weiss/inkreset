@@ -408,6 +408,41 @@ namespace InkReset.Tests
         }
     }
 
+    // ------------------------------------------------------------------ USB-Bruecke (Ende zu Ende)
+    // C# -> inkreset-epc.exe bridge -> epson_print_conf -> epson-usb (D4) -> Mock-Drucker. Laeuft nur, wenn die
+    // Hilfsdatei mitgebaut wurde (./build-usb.sh); sonst wird der Test uebersprungen.
+    static class BridgeTests
+    {
+        static UsbBridgeSnmp Open()
+        {
+            string exe = UsbBridgeSnmp.FindHelper();
+            if (exe == null) { Console.WriteLine("  (übersprungen: inkreset-epc.exe fehlt)"); return null; }
+            return new UsbBridgeSnmp(exe, null, "--device mock");
+        }
+
+        static void TestUsbBrueckeLesenSchreibenTemporaererReset()
+        {
+            using (var b = Open())
+            {
+                if (b == null) return;
+                Assert.True(b.Device.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Gerätename über di");
+                Assert.True(b.Target.StartsWith("USB"), "Ziel heißt USB");
+                var p = new EpsonPrinter(b);
+                string desc = p.Connect();
+                Assert.True(desc.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Beschreibung über hrDeviceDescr der Brücke");
+                var st = p.ReadStatus();
+                Assert.Equal("MOCKSERIAL", st.Serial, "Statusblock über USB");
+                p.CheckSameDevice(st.SerialRaw);
+                p.Model = PrinterModel.Find("ET-4800");      // der Mock prüft keine Schlüssel
+                p.WriteByte(48, 42);                         // schreibt und liest zurück, alles über die Brücke
+                Assert.Equal((byte)42, p.ReadByte(48), "zurückgelesen");
+                p.TempReset(st.SerialRaw);                   // SHA-1 aus C#, geprüft vom Mock
+                Assert.Throws<IOException>(() => p.TempReset("FALSCH"), "falsche Seriennummer abgelehnt");
+                Assert.True(b.GetValue(Snmp.ParseOid("1.3.6.1.2.1.1.5.0")).IsMissing, "Standard-MIB gibt es über USB nicht");
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ Backup-Dateien
     static class BackupTests
     {

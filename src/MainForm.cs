@@ -63,6 +63,8 @@ namespace InkReset
         readonly FlatButton copyLogBtn = new FlatButton { Text = "Kopieren", Glyph = "" };
         readonly FlatButton historyBtn = new FlatButton { Text = "Verlauf", Glyph = "\uE81C" };
         string lastError;
+        UsbBridgeSnmp bridge;            // offene USB-Verbindung, gehoert zum verbundenen Drucker
+        const string UsbHost = "usb";
 
         // Seite Druckerinfos
         readonly ListView infoList = new ListView { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, OwnerDraw = true, MultiSelect = true };
@@ -92,7 +94,7 @@ namespace InkReset
         class PrinterEntry
         {
             public string Ip, Name, Source;
-            public override string ToString() { return Name + "  ·  " + Ip + "  (" + Source + ")"; }
+            public override string ToString() { return Ip == UsbHost ? Name + "  (über " + Source + ")" : Name + "  ·  " + Ip + "  (" + Source + ")"; }
         }
 
         [STAThread]
@@ -357,6 +359,7 @@ namespace InkReset
             infoList.Resize += (s, e) => FitInfoColumns();
             SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
             FormClosed += (s, e) => SystemEvents.UserPreferenceChanged -= OnSystemThemeChanged;
+            FormClosed += (s, e) => CloseBridge();
             FormClosing += (s, e) =>
             {
                 if (!writing) return;
@@ -376,6 +379,11 @@ namespace InkReset
             {
                 printerBox.Select();
                 await LoadWindowsPrintersAsync();
+                if (UsbBridgeSnmp.FindHelper() != null)
+                {
+                    AddPrinter(UsbHost, "USB-Kabel", "epson_print_conf");
+                    Log("USB über epson_print_conf verfügbar (" + UsbBridgeSnmp.HelperName + ").");
+                }
                 if (startArgs.Contains("--page-info")) SelectPage(navInfo);
                 if (startArgs.Contains("--page-help")) SelectPage(navHelp);
                 // --autoconnect: direkt verbinden und auslesen (nur lesen, fuer Tests)
@@ -515,10 +523,31 @@ namespace InkReset
             catch (Exception ex) { SetStatus("Verlauf nicht zu öffnen: " + ex.Message); }
         }
 
+        // Startet die USB-Bruecke (im Hintergrund aufgerufen). Eine alte Verbindung wird vorher geschlossen.
+        UsbBridgeSnmp OpenBridge()
+        {
+            string exe = UsbBridgeSnmp.FindHelper();
+            if (exe == null) throw new IOException("Für USB fehlt " + UsbBridgeSnmp.HelperName + " neben InkReset.exe.");
+            CloseBridge();
+            Log("Starte USB-Verbindung über epson_print_conf …");
+            var b = new UsbBridgeSnmp(exe);
+            Log("USB: " + b.Device + " über " + b.Backend);
+            bridge = b;
+            return b;
+        }
+
+        void CloseBridge()
+        {
+            var b = bridge;
+            bridge = null;
+            if (b != null) b.Dispose();
+        }
+
         void HideResult() { resultTitle.Visible = resultBody.Visible = false; }
 
         void Disconnect()
         {
+            CloseBridge();
             printer = null;
             status = null;
             connectedHost = null;
@@ -545,6 +574,9 @@ namespace InkReset
         static string Friendly(Exception ex)
         {
             if (ex is TempResetUnclearException) return ex.Message;
+            if (ex.Message.StartsWith("USB") && ex.Message.IndexOf("no Epson printer", StringComparison.OrdinalIgnoreCase) >= 0)
+                return "Über USB wurde kein Epson-Drucker gefunden. Prüfe, ob das Kabel steckt und der Drucker eingeschaltet ist. " +
+                       "Ein hängender Druckauftrag kann den Anschluss blockieren; dann die Druckerwarteschlange leeren. Details im Protokoll.";
             if (ex is System.Net.Sockets.SocketException || ex.Message.IndexOf("Zeitüberschreitung", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 ex.Message.IndexOf("antwortet nicht", StringComparison.OrdinalIgnoreCase) >= 0)
                 return "Der Drucker hat nicht geantwortet. Prüfe, ob er eingeschaltet und im selben WLAN ist, und versuche es noch einmal.";
@@ -614,7 +646,7 @@ namespace InkReset
         // Beschreibung des Zielgeraets fuer Bestaetigungen
         string TargetText()
         {
-            return "Drucker: " + printer.Description + "\nIP-Adresse: " + printer.Snmp.Address +
+            return "Drucker: " + printer.Description + "\n" + printer.Snmp.TargetLabel + ": " + printer.Snmp.Target +
                    "\nSeriennummer: " + (status != null ? status.Serial ?? "?" : "?") + "\nFirmware: " + (lastFirmware ?? "?");
         }
 
@@ -629,6 +661,7 @@ namespace InkReset
             var e = printerBox.SelectedItem as PrinterEntry;
             if (e != null && printerBox.Text == e.ToString()) return e.Ip;
             string text = printerBox.Text.Trim();
+            if (text.Equals("usb", StringComparison.OrdinalIgnoreCase)) return UsbHost;
             if (Regex.IsMatch(text, @"^\d{1,3}(\.\d{1,3}){3}$")) return text;
             return Regex.IsMatch(text, @"^[A-Za-z0-9][A-Za-z0-9.\-]{0,252}$") ? text : null;
         }
@@ -731,7 +764,7 @@ namespace InkReset
             bool ok = await Run("Verbinden", () =>
             {
                 Log("Verbinde mit " + host + " …");
-                p = new EpsonPrinter(host);
+                p = host == UsbHost ? new EpsonPrinter(OpenBridge()) : new EpsonPrinter(host);
                 string desc = p.Connect();
                 Log("Gerät: " + desc);
                 firmware = p.ReadFirmware();
@@ -749,6 +782,7 @@ namespace InkReset
                 ShowCard(stateCard, false);
                 ShowCard(lockedBanner, false);
                 connectBtn.Primary = true;
+                if (host == UsbHost && printer == null) CloseBridge();
                 // Ist Run gescheitert, steht die genaue Meldung schon im Hinweis
                 if (ok) ShowHint(true, "Keine Verbindung", "Der Drucker unter " + host + " meldet keinen Gerätenamen. Prüfe die Adresse und klicke erneut auf „Verbinden“.");
                 UpdateButtons();
@@ -847,7 +881,7 @@ namespace InkReset
                 Log("  Daten: " + BitConverter.ToString(payload).Replace("-", " "));
                 Log("  Es wurde nichts gesendet.");
                 ShowResult("Probelauf beendet – nichts gesendet", "Der temporäre Reset würde den Befehl „rw“ mit der Seriennummer " + shown +
-                    " an " + printer.Snmp.Address + " senden. Zum Ausführen den Haken bei „Probelauf“ entfernen und die Schaltfläche erneut drücken. Details stehen im Protokoll.");
+                    " an " + printer.Snmp.Target + " senden. Zum Ausführen den Haken bei „Probelauf“ entfernen und die Schaltfläche erneut drücken. Details stehen im Protokoll.");
                 return;
             }
             string untested = printer.Model == null ? "Achtung: Dieses Modell ist mit InkReset nicht getestet.\n\n" : "";
@@ -867,7 +901,7 @@ namespace InkReset
                 try { after = target.ReadStatus(); } catch (Exception ex) { Log("Status danach nicht lesbar: " + ex.Message); }
             });
             UpdateButtons();
-            string addr = target.Snmp.Address.ToString(), dev = target.Description;
+            string addr = target.Snmp.Target, dev = target.Description;
             if (!ok)
             {
                 RecordHistory("Temporärer Reset", lastError != null && lastError.Contains("unklar") ? "unklar" : "fehlgeschlagen", dev, addr, shown, lastError);
@@ -924,7 +958,7 @@ namespace InkReset
             }); }
             finally { writing = false; }
             if (ok && dry) ShowResult("Probelauf beendet – nichts geschrieben", "Im Protokoll steht, welche Bytes der dauerhafte Reset ändern würde. Zum Ausführen den Haken bei „Probelauf“ entfernen.");
-            if (!dry) RecordHistory("Dauerhafter Reset", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Address.ToString(), serial,
+            if (!dry) RecordHistory("Dauerhafter Reset", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Target, serial,
                                     ok ? target.Model.ResetValues.Count + " Bytes geschrieben, Backup vorher gespeichert" : lastError);
             if (!dry) await RefreshAfterWrite(target);
             if (ok && !dry) ShowResult("Zähler zurückgesetzt", "Schalte den Drucker jetzt aus und wieder ein und klicke danach auf „Neu verbinden“.");
@@ -983,7 +1017,7 @@ namespace InkReset
                 Log("Backup wiederhergestellt.");
             }); }
             finally { writing = false; }
-            RecordHistory("Backup wiederhergestellt", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Address.ToString(), serial,
+            RecordHistory("Backup wiederhergestellt", ok ? "erledigt" : "fehlgeschlagen", target.Description, target.Snmp.Target, serial,
                           ok ? changes.Count + " Bytes aus " + Path.GetFileName(file) : lastError);
             await RefreshAfterWrite(target);
             if (ok) ShowResult("Backup wiederhergestellt", "Schalte den Drucker aus und wieder ein und klicke danach auf „Neu verbinden“.");
@@ -1056,7 +1090,9 @@ namespace InkReset
             infoRefreshBtn.Text = "Rufe ab …";
             bool ok = await Run("Druckerinfos abrufen", () =>
             {
-                var p = new EpsonPrinter(host);
+                // USB: die bestehende Verbindung nutzen, sonst eine neue oeffnen (nur lesen)
+                var p = host == UsbHost && printer != null && printer.Snmp == bridge && bridge != null ? printer
+                      : host == UsbHost ? new EpsonPrinter(OpenBridge()) : new EpsonPrinter(host);
                 p.Connect();
                 info = p.CollectInfo();
             });
