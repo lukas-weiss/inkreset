@@ -25,14 +25,14 @@ namespace InkReset
 
         public string VersionText { get { return (Version / 100) + "." + (Version % 100); } }
 
-        static readonly object gate = new object();
+        static readonly object Gate = new object();
         static bool searched;
         static PythonRuntime found;
 
         // Sucht einmal und merkt sich das Ergebnis; null, wenn kein passendes Python da ist
         public static PythonRuntime Find()
         {
-            lock (gate)
+            lock (Gate)
             {
                 if (!searched) { found = Search(); searched = true; }
                 return found;

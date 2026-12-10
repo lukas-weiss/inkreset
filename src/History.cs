@@ -22,8 +22,11 @@ namespace InkReset
 
         public static string ExeFolder
         {
-            get { return Path.GetDirectoryName(System.Reflection.Assembly.GetEntryAssembly() != null
-                    ? System.Reflection.Assembly.GetEntryAssembly().Location : System.Reflection.Assembly.GetExecutingAssembly().Location); }
+            get
+            {
+                return Path.GetDirectoryName(System.Reflection.Assembly.GetEntryAssembly() != null
+                    ? System.Reflection.Assembly.GetEntryAssembly().Location : System.Reflection.Assembly.GetExecutingAssembly().Location);
+            }
         }
 
         public static string Documents
@@ -262,7 +265,7 @@ namespace InkReset
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
         const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800;
-        static readonly bool loaded = LoadLibraryExW(Dll, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32) != IntPtr.Zero;
+        static readonly bool Loaded = LoadLibraryExW(Dll, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32) != IntPtr.Zero;
 
         Sqlite(IntPtr handle) { db = handle; }
 
@@ -272,7 +275,7 @@ namespace InkReset
             int flags = (readOnly ? OPEN_READONLY : OPEN_READWRITE | OPEN_CREATE) | OPEN_FULLMUTEX;
             byte[] name = System.Text.Encoding.UTF8.GetBytes(file + "\0");
             int rc;
-            if (!loaded) throw new IOException("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).");
+            if (!Loaded) throw new IOException("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).");
             try { rc = sqlite3_open_v2(name, out h, flags, IntPtr.Zero); }
             catch (DllNotFoundException) { throw new IOException("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10)."); }
             var s = new Sqlite(h);

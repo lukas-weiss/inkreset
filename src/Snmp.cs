@@ -23,7 +23,10 @@ namespace InkReset
             if (Data == null || IsMissing) return "(nicht vorhanden)";
             switch (Tag)
             {
-                case 0x02: case 0x41: case 0x42: case 0x46:   // Integer, Counter32, Gauge32, Counter64
+                case 0x02:
+                case 0x41:
+                case 0x42:
+                case 0x46:   // Integer, Counter32, Gauge32, Counter64
                     return ToLong().ToString("N0");
                 case 0x43:                                      // TimeTicks (1/100 s)
                     var t = TimeSpan.FromSeconds(ToLong() / 100.0);

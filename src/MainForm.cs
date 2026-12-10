@@ -126,6 +126,13 @@ namespace InkReset
             // Nur fuer Tests: --theme dark|light erzwingt ein Design
             int i = Array.IndexOf(args, "--theme");
             if (i >= 0 && i + 1 < args.Length) Theme.Current = Theme.Fixed(args[i + 1] == "dark");
+            // Haftungsausschluss bei jedem Start; --accept-risk ueberspringt ihn (nur fuer Tests und Screenshots)
+            if (!args.Contains("--accept-risk"))
+            {
+                Icon icon = null;
+                try { icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+                if (!Disclaimer.Ask(icon)) return;
+            }
             Application.Run(new MainForm(args));
         }
 
@@ -395,7 +402,7 @@ namespace InkReset
             historyList.Items.Clear();
             foreach (var e in historyEntries)
                 historyList.Items.Add(new ListViewItem(new[] { e.Time, e.Backfilled ? e.Action + " · nachgetragen" : e.Action, e.Result, e.Details })
-                    { Tag = e, ToolTipText = e.Backfilled ? "Nachgetragen am " + e.Recorded + ". " + e.Details : e.Details });
+                { Tag = e, ToolTipText = e.Backfilled ? "Nachgetragen am " + e.Recorded + ". " + e.Details : e.Details });
             FitHistoryColumns();
             historyList.EndUpdate();
             historyEmpty.Text = error != null ? "Der Verlauf ist nicht lesbar: " + error
@@ -457,12 +464,18 @@ namespace InkReset
             var e = (HistoryEntry)historyList.SelectedItems[0].Tag;
             var t = Theme.Current;
             var size = new Size(Math.Min(Font.Height * 46, Math.Max(Font.Height * 30, Width - 40)), Math.Min(Font.Height * 36, Math.Max(Font.Height * 22, Height - 40)));
-            using (var f = new Form { Text = "Verlaufseintrag – " + e.Action + ", " + e.Time, StartPosition = FormStartPosition.CenterParent,
-                                      Size = size, MinimumSize = new Size(Font.Height * 26, Font.Height * 18), MinimizeBox = false, ShowIcon = false,
-                                      ShowInTaskbar = false, BackColor = t.Back, ForeColor = t.Text, Font = Font })
+            using (var f = new Form
             {
-                var box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
-                                        Text = HistoryText(e), BackColor = t.Surface, ForeColor = t.Text, Font = logFont };
+                Text = "Verlaufseintrag – " + e.Action + ", " + e.Time, StartPosition = FormStartPosition.CenterParent,
+                Size = size, MinimumSize = new Size(Font.Height * 26, Font.Height * 18), MinimizeBox = false, ShowIcon = false,
+                ShowInTaskbar = false, BackColor = t.Back, ForeColor = t.Text, Font = Font
+            })
+            {
+                var box = new TextBox
+                {
+                    Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
+                    Text = HistoryText(e), BackColor = t.Surface, ForeColor = t.Text, Font = logFont
+                };
                 var holder = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 12, 6, 12), BackColor = t.Surface };
                 holder.Controls.Add(box);
                 var copy = new FlatButton { Text = "Kopieren", Glyph = "\uE8C8", Margin = new Padding(0, 0, 8, 0) };
@@ -1229,29 +1242,32 @@ namespace InkReset
             PrinterStatus ignored;
             bool withCounters = eepromOk;
             var replies = new List<string>();
-            try { ok = await Run("Zurücksetzen", () =>
+            try
             {
-                var model = target.Model;
-                if (!dry) { beforeText = Snapshot(target, withCounters, out ignored); target.CheckSameDevice(serialRaw); }
-                var current = new Dictionary<int, byte>();
-                foreach (int a in model.BackupAddresses()) current[a] = target.ReadByte(a);
-                if (dry)
+                ok = await Run("Zurücksetzen", () =>
                 {
-                    Log("PROBELAUF dauerhafter Reset, " + model.ResetValues.Count + " Bytes:");
-                    foreach (var kv in model.ResetValues)
-                        Log(string.Format("  Adresse {0,4}: jetzt {1,3}, würde {2,3} schreiben{3}", kv.Key, current[kv.Key], kv.Value, current[kv.Key] == kv.Value ? " (unverändert)" : ""));
-                    Log("  Es wurde nichts geschrieben.");
-                    return;
-                }
-                string file = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor dauerhaftem Reset");
-                backupName = Path.GetFileName(file);
-                Log("Backup gespeichert: " + file);
-                bool unclear = false;
-                try { WriteAll(target, serialRaw, model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file, replies); }
-                catch (WriteUnclearException) { unclear = true; throw; }
-                finally { afterText = unclear ? "Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand." : Snapshot(target, withCounters, out ignored); }
-                Log("Fertig.");
-            }); }
+                    var model = target.Model;
+                    if (!dry) { beforeText = Snapshot(target, withCounters, out ignored); target.CheckSameDevice(serialRaw); }
+                    var current = new Dictionary<int, byte>();
+                    foreach (int a in model.BackupAddresses()) current[a] = target.ReadByte(a);
+                    if (dry)
+                    {
+                        Log("PROBELAUF dauerhafter Reset, " + model.ResetValues.Count + " Bytes:");
+                        foreach (var kv in model.ResetValues)
+                            Log(string.Format("  Adresse {0,4}: jetzt {1,3}, würde {2,3} schreiben{3}", kv.Key, current[kv.Key], kv.Value, current[kv.Key] == kv.Value ? " (unverändert)" : ""));
+                        Log("  Es wurde nichts geschrieben.");
+                        return;
+                    }
+                    string file = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor dauerhaftem Reset");
+                    backupName = Path.GetFileName(file);
+                    Log("Backup gespeichert: " + file);
+                    bool unclear = false;
+                    try { WriteAll(target, serialRaw, model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file, replies); }
+                    catch (WriteUnclearException) { unclear = true; throw; }
+                    finally { afterText = unclear ? "Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand." : Snapshot(target, withCounters, out ignored); }
+                    Log("Fertig.");
+                });
+            }
             finally { writing = false; }
             if (ok && dry) ShowResult("Probelauf beendet – nichts geschrieben", "Im Protokoll steht, welche Bytes der dauerhafte Reset ändern würde. Zum Ausführen den Haken bei „Probelauf“ entfernen.");
             if (!dry) await RecordHistory("Dauerhafter Reset", ok ? "erledigt" : lastException is WriteUnclearException ? "unklar" : "fehlgeschlagen",
@@ -1306,23 +1322,26 @@ namespace InkReset
             PrinterStatus ignored;
             bool withCounters = eepromOk;
             var replies = new List<string>();
-            try { ok = await Run("Wiederherstellen", () =>
+            try
             {
-                beforeText = Snapshot(target, withCounters, out ignored);
-                target.CheckSameDevice(serialRaw);
-                // Hat sich seit der Bestaetigung etwas geaendert (z.B. durch Drucken), lieber abbrechen
-                foreach (var a in current.Keys.ToList())
-                    if (target.ReadByte(a) != current[a])
-                        throw new IOException("Der Speicher hat sich seit der Prüfung geändert (Adresse " + a + "). Es wurde nichts geschrieben. Bitte erneut versuchen.");
-                string snap = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor Wiederherstellung von " + Path.GetFileName(file));
-                snapName = Path.GetFileName(snap);
-                Log("Jetziger Stand gesichert: " + snap);
-                bool unclear = false;
-                try { WriteAll(target, serialRaw, changes, snap, replies); }
-                catch (WriteUnclearException) { unclear = true; throw; }
-                finally { afterText = unclear ? "Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand." : Snapshot(target, withCounters, out ignored); }
-                Log("Backup wiederhergestellt.");
-            }); }
+                ok = await Run("Wiederherstellen", () =>
+                {
+                    beforeText = Snapshot(target, withCounters, out ignored);
+                    target.CheckSameDevice(serialRaw);
+                    // Hat sich seit der Bestaetigung etwas geaendert (z.B. durch Drucken), lieber abbrechen
+                    foreach (var a in current.Keys.ToList())
+                        if (target.ReadByte(a) != current[a])
+                            throw new IOException("Der Speicher hat sich seit der Prüfung geändert (Adresse " + a + "). Es wurde nichts geschrieben. Bitte erneut versuchen.");
+                    string snap = Backup.Save(DataFolder.ForWriting(), target, serial, current, "vor Wiederherstellung von " + Path.GetFileName(file));
+                    snapName = Path.GetFileName(snap);
+                    Log("Jetziger Stand gesichert: " + snap);
+                    bool unclear = false;
+                    try { WriteAll(target, serialRaw, changes, snap, replies); }
+                    catch (WriteUnclearException) { unclear = true; throw; }
+                    finally { afterText = unclear ? "Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand." : Snapshot(target, withCounters, out ignored); }
+                    Log("Backup wiederhergestellt.");
+                });
+            }
             finally { writing = false; }
             await RecordHistory("Backup wiederhergestellt", ok ? "erledigt" : lastException is WriteUnclearException ? "unklar" : "fehlgeschlagen",
                           target.Description, target.Snmp.Target, serial,

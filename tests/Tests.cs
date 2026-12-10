@@ -34,19 +34,19 @@ namespace InkReset.Tests
     // Temporaere Ordner der Tests, am Ende wieder geloescht
     static class TempDirs
     {
-        static readonly List<string> dirs = new List<string>();
+        static readonly List<string> Dirs = new List<string>();
 
         public static string New()
         {
             string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(d);
-            dirs.Add(d);
+            Dirs.Add(d);
             return d;
         }
 
         public static void DeleteAll()
         {
-            foreach (var d in dirs)
+            foreach (var d in Dirs)
                 try { Directory.Delete(d, true); } catch (Exception) { }
         }
     }
