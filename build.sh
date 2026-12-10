@@ -11,8 +11,9 @@ if command -v wslpath >/dev/null; then
   to_unix() { wslpath "$1"; }
   to_win() { wslpath -w "$1"; }
 elif command -v cygpath >/dev/null; then
-  # Git Bash: Variablen direkt; Argumente wie /target:exe nicht in Pfade umwandeln lassen
-  win_env() { printenv "$1"; }
+  # Git Bash: Variablen direkt, MSYS schreibt manche gross (SYSTEMROOT); Argumente wie /target:exe nicht in Pfade
+  # umwandeln lassen
+  win_env() { printenv "$1" || printenv "${1^^}" || true; }
   to_unix() { cygpath -u "$1"; }
   to_win() { cygpath -w "$1"; }
   export MSYS2_ARG_CONV_EXCL='*'
@@ -20,9 +21,13 @@ else
   echo "Weder WSL noch Git Bash: build.sh braucht Windows (csc.exe)."; exit 1
 fi
 
-CSC="$(to_unix "$(win_env SystemRoot)")/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+sysroot=$(win_env SystemRoot)
+[ -n "$sysroot" ] || { echo "SystemRoot nicht gefunden"; exit 1; }
+CSC="$(to_unix "$sysroot")/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 [ -x "$CSC" ] || { echo "csc.exe nicht gefunden: $CSC"; exit 1; }
-WINTEMP=$(to_unix "$(win_env TEMP)")
+wintemp=$(win_env TEMP)
+[ -n "$wintemp" ] || { echo "TEMP nicht gefunden"; exit 1; }
+WINTEMP=$(to_unix "$wintemp")
 [ -n "$WINTEMP" ] && [ -d "$WINTEMP" ] || { echo "Windows-Temp nicht gefunden"; exit 1; }
 # Eigener Ordner pro Lauf, damit parallele Builds sich nicht stören; wird am Ende entfernt
 BUILD="$WINTEMP/inkreset-build-$$"

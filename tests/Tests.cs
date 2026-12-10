@@ -643,4 +643,98 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
     }
+
+    // ------------------------------------------------------------------ Haftungsausschluss und Hilfe (aus InkReset.exe)
+    // Disclaimer.cs und HelpContent.cs brauchen WinForms und werden nicht mit den Tests gebaut. build.sh baut
+    // InkReset.exe aber vorher in denselben Ordner, deshalb lesen diese Tests die fertige exe ueber Reflection.
+    static class GuiContentTests
+    {
+        static Assembly gui;
+
+        static Assembly Gui()
+        {
+            if (gui == null)
+            {
+                string exe = Path.Combine(Path.GetDirectoryName(typeof(Program).Assembly.Location), "InkReset.exe");
+                Assert.True(File.Exists(exe), "InkReset.exe liegt nicht neben InkResetTests.exe (build.sh baut sie vorher): " + exe);
+                gui = Assembly.LoadFrom(exe);
+            }
+            return gui;
+        }
+
+        static object Field(string type, string name)
+        {
+            var t = Gui().GetType("InkReset." + type, true);
+            var f = t.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.True(f != null, type + "." + name + " fehlt");
+            return f.GetValue(null);
+        }
+
+        static void TestHaftungsausschlussVollstaendig()
+        {
+            var points = (string[][])Field("Disclaimer", "Points");
+            Assert.True(points.Length >= 5, "mindestens fünf Punkte, waren " + points.Length);
+            foreach (var p in points)
+            {
+                Assert.Equal(2, p.Length, "Punkt hat Stichwort und Text");
+                Assert.True(!string.IsNullOrWhiteSpace(p[0]) && p[0].EndsWith("."), "Stichwort endet mit Punkt: " + p[0]);
+                Assert.True(!string.IsNullOrWhiteSpace(p[1]) && p[1].Trim() == p[1], "Text ohne Leerraum am Rand: " + p[0]);
+            }
+            Assert.Equal(points.Length, points.Select(p => p[0]).Distinct().Count(), "Stichwörter eindeutig");
+
+            // Was README und Hilfe versprechen, muss im Dialog stehen
+            string all = string.Join(" ", points.Select(p => p[0] + " " + p[1]));
+            foreach (var word in new[] { "Brick", "Garantie", "Tinte kann auslaufen", "Gewährleistung", "Haftung", "eigene Gefahr" })
+                Assert.True(all.Contains(word), "Haftungsausschluss erwähnt „" + word + "“");
+            Assert.True(((string)Field("Disclaimer", "Consent")).Contains("eigene Gefahr"), "Bestätigung nennt die eigene Gefahr");
+            Assert.True(((string)Field("Disclaimer", "Intro")).Contains("nicht von Epson"), "Einleitung: nicht von Epson");
+            Assert.True(!string.IsNullOrWhiteSpace((string)Field("Disclaimer", "Title")), "Titel gesetzt");
+        }
+
+        // Die Hilfe zeigt dieselben Punkte; prueft auch, dass Esc Umlaute und „…“ im RTF richtig kodiert
+        static void TestHilfeZeigtHaftungsausschlussOben()
+        {
+            string text = null;
+            Exception error = null;
+            var thread = new System.Threading.Thread(() =>
+            {
+                try { text = HelpText(); }
+                catch (Exception e) { error = e is TargetInvocationException ? e.InnerException : e; }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);   // RichTextBox braucht STA
+            thread.Start();
+            thread.Join();
+            if (error != null) throw new Exception("Hilfe bauen: " + error.GetType().Name + ": " + error.Message);
+
+            string title = (string)Field("Disclaimer", "Title");
+            Assert.True(text.Contains((string)Field("Disclaimer", "Intro")), "Hilfe enthält die Einleitung");
+            foreach (var p in (string[][])Field("Disclaimer", "Points"))
+            {
+                Assert.True(text.Contains(p[0]), "Hilfe enthält Stichwort „" + p[0] + "“");
+                Assert.True(text.Contains(p[1]), "Hilfe enthält Text zu „" + p[0] + "“ unverfälscht");
+            }
+            int section = text.IndexOf(title, StringComparison.Ordinal), origin = text.IndexOf("Herkunft", StringComparison.Ordinal);
+            Assert.True(section >= 0 && origin > section, "Abschnitt „" + title + "“ steht über „Herkunft“, die darauf mit „oben“ verweist");
+            Assert.True(text.IndexOf(title, origin, StringComparison.Ordinal) > origin, "Herkunft verweist auf den Abschnitt");
+        }
+
+        static string HelpText()
+        {
+            var forms = Assembly.Load("System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
+            var drawing = Assembly.Load("System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a");
+            var box = (IDisposable)Activator.CreateInstance(forms.GetType("System.Windows.Forms.RichTextBox", true));
+            var font = (IDisposable)Activator.CreateInstance(drawing.GetType("System.Drawing.Font", true), "Segoe UI", 10f);
+            try
+            {
+                var theme = Gui().GetType("InkReset.Theme", true).GetMethod("Fixed").Invoke(null, new object[] { false });
+                Gui().GetType("InkReset.HelpContent", true).GetMethod("Fill").Invoke(null, new[] { box, theme, font });
+                return (string)box.GetType().GetProperty("Text").GetValue(box);
+            }
+            finally
+            {
+                box.Dispose();
+                font.Dispose();
+            }
+        }
+    }
 }
