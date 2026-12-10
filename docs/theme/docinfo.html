@@ -1,0 +1,94 @@
+<meta name="color-scheme" content="light dark">
+<style>
+/* InkReset documentation theme: the look of the app (Windows 11, Segoe UI, accent blue, yellow warnings).
+   Overrides the Asciidoctor default stylesheet; follows the system's light/dark setting. No web fonts, no CDN. */
+:root {
+  --back: #f3f3f3; --surface: #ffffff; --surface-alt: #f9f9f9; --text: #1a1a1a; --subtext: #5f5f5f;
+  --border: #e0e0e0; --accent: #005fb8; --accent-text: #ffffff; --accent-soft: #ebf3fc;
+  --warn: #9d5d00; --warn-back: #fff4ce; --warn-border: #f0d88a;
+  --info-back: #ebf3fc; --info-border: #c7dcf2; --code-back: #f5f5f5;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-head: "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #202020; --surface: #2b2b2b; --surface-alt: #323232; --text: #f3f3f3; --subtext: #adadad;
+    --border: #3d3d3d; --accent: #60cdff; --accent-text: #000000; --accent-soft: #272e38;
+    --warn: #fce100; --warn-back: #433519; --warn-border: #6b5522;
+    --info-back: #272e38; --info-border: #3b4b5e; --code-back: #1c1c1c;
+  }
+}
+html, body { background: var(--back); color: var(--text); }
+body { font-family: var(--font); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+#header, #content, #footnotes, #footer { max-width: 60rem; }
+h1, h2, h3, h4, h5, h6, #toctitle, .sidebarblock > .content > .title { font-family: var(--font-head); color: var(--text); font-weight: 600; letter-spacing: -0.01em; }
+#header > h1:first-child { font-size: 2.4rem; margin-top: 2.2rem; }
+h2 { font-size: 1.7rem; } h3 { font-size: 1.3rem; } h4 { font-size: 1.1rem; }
+.sect1 { padding-bottom: 0.4rem; }
+.sect1 + .sect1 { border-top: 1px solid var(--border); }
+p, li, dd, td, th, .paragraph, .ulist, .olist, .dlist { color: var(--text); font-family: var(--font); }
+#preamble > .sectionbody > .paragraph:first-of-type p, .lead p { color: var(--subtext); font-size: 1.1rem; }
+a, a:visited { color: var(--accent); text-decoration: none; }
+a:hover, a:focus { text-decoration: underline; color: var(--accent); }
+strong { font-weight: 600; }
+.title, .tableblock > caption, .imageblock > .title, .listingblock > .title { color: var(--subtext); font-style: normal; font-weight: 600; }
+#header .details, #header .details span { color: var(--subtext); }
+#header .details { border-bottom: 1px solid var(--border); }
+
+/* Table of contents: left sidebar like the app's navigation */
+#toc, #toc.toc2, body.toc2 #toc.toc2 { background: var(--surface); border-color: var(--border); font-family: var(--font); }
+#toc.toc2 { border-right: 1px solid var(--border); }
+#toc ul { font-family: var(--font); }
+#toc a { color: var(--text); }
+#toc a:hover { color: var(--accent); text-decoration: none; }
+#toctitle { color: var(--subtext); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* Cards: tables, listings and diagrams sit on rounded surfaces */
+table.tableblock { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+table.tableblock th, table.tableblock td { border-color: var(--border) !important; color: var(--text); }
+table.tableblock thead th { background: var(--surface-alt); font-weight: 600; }
+table.tableblock thead tr th, table.tableblock tfoot tr th, table.tableblock tbody tr td { padding: 0.55em 0.8em; }
+table.stripes-even tr:nth-of-type(even), table.stripes-odd tr:nth-of-type(odd), table tr.even, table tr.alt { background: var(--surface-alt); }
+p.tableblock, td.tableblock > .content > :last-child { color: var(--text); }
+.imageblock .content { background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; text-align: center; }
+.imageblock .content img { max-width: 100%; height: auto; }
+.imageblock.screenshot .content { background: transparent; border: none; padding: 0; }
+.imageblock.screenshot img { border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18); }
+:not(pre) > code { background: var(--code-back); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 0.05em 0.35em; font-family: var(--mono); font-size: 0.9em; }
+pre, .listingblock pre, .literalblock pre, .listingblock pre.highlight { background: var(--code-back) !important; color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-family: var(--mono); }
+kbd { font-family: var(--font); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0.05em 0.45em; }
+.menuseq, .menuref, b.button { font-family: var(--font); color: var(--text); }
+b.button::before, b.button::after { content: none; }
+b.button { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 0.05em 0.5em; font-weight: 600; white-space: nowrap; }
+
+/* Notices like the app's banners: no icon fonts, label as a coloured bar */
+.admonitionblock > table { background: var(--info-back); border: 1px solid var(--info-border); border-radius: 8px; border-collapse: separate; }
+.admonitionblock > table td.icon { width: 7.5rem; padding: 0.8rem 0 0.8rem 1rem; vertical-align: top; }
+.admonitionblock > table td.icon .title { font-family: var(--font-head); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); text-shadow: none; }
+.admonitionblock > table td.content { border-left: none; color: var(--text); padding: 0.8rem 1rem; }
+.admonitionblock.warning > table, .admonitionblock.caution > table, .admonitionblock.important > table { background: var(--warn-back); border-color: var(--warn-border); }
+.admonitionblock.warning td.icon .title, .admonitionblock.caution td.icon .title, .admonitionblock.important td.icon .title { color: var(--warn); }
+
+/* Description lists (ADRs) and quotes */
+.dlist dt, .hdlist1 { color: var(--text); font-weight: 600; }
+.quoteblock blockquote, .quoteblock p { color: var(--subtext); }
+.quoteblock { border-left: 3px solid var(--accent); }
+.sidebarblock { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+
+
+#footer { background: transparent; border-top: 1px solid var(--border); }
+#footer-text { color: var(--subtext); }
+.conum[data-value] { background: var(--accent); color: var(--accent-text) !important; }
+/* Asciidoctor's default rules are more specific; these win for colours that must follow the theme */
+#header > h1:first-child, #content h1, #content h2, #content h3, #content h4, #content h5, #content h6 { color: var(--text) !important; }
+.paragraph.lead > p, #preamble > .sectionbody > [class="paragraph"]:first-of-type p { color: var(--subtext) !important; }
+:not(pre):not([class^=L]) > code { background: var(--code-back) !important; color: var(--text) !important; }
+#toc ul a, #toc a:visited { color: var(--text) !important; }
+#toctitle { color: var(--subtext) !important; }
+.ulist.cards > ul { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.ulist.cards > ul > li { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem; margin: 0; }
+.ulist.cards > ul > li p { margin: 0; color: var(--subtext); }
+.ulist.cards > ul > li p a { font-family: var(--font-head); font-weight: 600; font-size: 1.15rem; display: block; margin-bottom: 0.3rem; }
+.imageblock.logo .content { background: none; border: none; padding: 0; text-align: left; }
+</style>

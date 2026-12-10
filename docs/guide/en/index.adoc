@@ -1,0 +1,159 @@
+= InkReset – User Guide
+:lang: en
+:toc: left
+:toclevels: 2
+:sectnums:
+:imagesdir: ../images
+:experimental:
+:revdate: 2026-12-10
+
+InkReset reads the waste ink pad counters of your Epson printer and resets them. This guide shows how, step by step.
+InkReset has been tested with an EcoTank ET-4800.
+
+The app itself is in German. Labels are quoted the way they appear on screen, with an English translation.
+Deutsche Fassung: link:../de/index.html[Anleitung].
+
+[WARNING]
+====
+*Use at your own risk.* InkReset is a private, unofficial tool and is not made by Epson. A reset modifies the memory of
+your printer. In the worst case the printer no longer starts afterwards ("brick"). There is no guarantee that InkReset
+works with your printer or does not damage it.
+====
+
+== Before you start
+
+=== A reset does not empty the pads
+
+The waste ink pads are sponges inside the printer. They soak up the ink left over from cleaning the print heads. The
+counter estimates how full they are. Once it reaches the limit, the printer locks up so that no ink leaks out.
+
+A reset only sets the counter back. The sponges stay as full as before. So replace them (kits are sold in shops) or
+lead the waste ink through a tube into a bottle outside the printer. Otherwise ink can leak and stain the printer, the
+table or the floor.
+
+=== What you need
+
+* A Windows PC with Windows 10 or 11. No further software is needed.
+* The printer on the same Wi-Fi or network as the PC.
+* For the USB cable, additionally Python 3.9 or later, for example from the Microsoft Store. This is only needed if
+  your printer blocks the reset over Wi-Fi (see <<usb>>).
+
+== Starting InkReset
+
+. Put `InkReset.exe` into a folder of its own, for example `C:\Users\<you>\InkReset`, and double-click it. There is no
+  installer.
+. If Windows warns that the app is unknown, click „Weitere Informationen“ (more info) and then „Trotzdem ausführen“
+  (run anyway). InkReset is not signed, which is why this warning appears.
+. The notice „Nutzung auf eigene Gefahr“ (use at your own risk) appears. Read it, tick „Ich habe das gelesen und nutze
+  InkReset auf eigene Gefahr.“ (I have read this and use InkReset at my own risk) and click btn:[Weiter] (continue).
+  btn:[Beenden] (quit) closes InkReset again. The notice appears on every start.
+
+[.screenshot]
+.The notice on start
+image::disclaimer.png[Window "Nutzung auf eigene Gefahr" with five points, a checkbox and the buttons Beenden and Weiter,width=640]
+
+== Connecting the printer
+
+. At the top, under *Drucker:* (printer), you find the Epson printers set up in Windows. Select yours.
+. If it is missing, click btn:[Im Netz suchen] (search network). InkReset then asks every device on your network. You
+  can also type in the IP address yourself; it is shown in the printer's menu under the Wi-Fi settings.
+. Click btn:[Verbinden] (connect). InkReset now reads the printer's state. Nothing is changed.
+
+The page *Übersicht & Reset* (overview and reset) then shows how full the ink pads are according to the counter, the
+ink levels and whether the printer is currently locked.
+
+== A dry run first
+
+The checkbox „Probelauf – nichts an den Drucker senden“ (dry run – send nothing to the printer) is always ticked when
+you start InkReset or connect a different printer. As long as it is ticked, no button sends anything to the printer.
+InkReset only writes to the log what it would send. Open the log with btn:[Einblenden] (show).
+
+Try every action like this first. Only when you untick the box does a yellow line appear: „Probelauf aus: Der nächste
+Klick sendet wirklich an den Drucker.“ (dry run off: the next click really sends to the printer).
+
+== The two kinds of reset
+
+=== Temporary reset
+
+This is a function that Epson built into the printer itself. It works even if the printer locks its memory over
+Wi-Fi.
+
+* It lifts the lock until you next switch the printer off. After that it locks again, and you can repeat the reset.
+* The printer counts how often you used it and allows it only a limited number of times. InkReset shows the number as
+  „bisher N temporäre Resets“ (N temporary resets so far).
+
+How to do it:
+
+. Connect, try the dry run with btn:[Temporärer Reset (Probelauf)].
+. Untick „Probelauf“, click btn:[Temporären Reset ausführen …] (run temporary reset) and confirm.
+. If InkReset reports „Reset bestätigt – Drucker eingeschaltet lassen“ (reset confirmed – leave the printer on), you
+  can print again. *Do not switch the printer off* as long as you need it.
+
+After one attempt the button stays locked until you click btn:[Neu verbinden] (reconnect). This prevents a second reset
+by accident.
+
+=== Permanent reset
+
+It writes the counters in the printer's memory to zero. This only works if the firmware allows it over the network. If
+the memory is locked, InkReset shows „Nur temporärer Reset möglich“ (only temporary reset possible) and hides the
+buttons for the permanent reset and for restoring.
+
+. Connect, try the dry run with btn:[Dauerhaft zurücksetzen (Probelauf)]. The log shows which values would change.
+. Untick the box, click btn:[Dauerhaft zurücksetzen …] (reset permanently) and confirm.
+. InkReset saves a backup first, checks before every value that the same printer still answers, and reads every written
+  value back as a check. Do not close InkReset meanwhile.
+. On „Zähler zurückgesetzt“ (counter reset): switch the printer off and on again and then click btn:[Neu verbinden].
+
+=== Restoring a backup
+
+btn:[Backup wiederherstellen …] (restore backup) writes the values from an earlier backup back. InkReset only accepts
+backups from the same model with the same serial number and shows you every change beforehand.
+
+== If something goes wrong
+
+[cols="1,2",options="header"]
+|===
+| Message | What you can do
+| „Kein Drucker gefunden“ (no printer found) | Switch the printer on, check that PC and printer are on the same Wi-Fi, click btn:[Im Netz suchen] or type in the IP address.
+| „Keine Verbindung“ (no connection) | Is the printer on and in the network? Then click btn:[Verbinden] again.
+| „Nur temporärer Reset möglich“ (only temporary reset possible) | The firmware locks the memory over Wi-Fi. Use the temporary reset or try the USB cable (<<usb>>).
+| „Modell nicht getestet“ (model not tested) | InkReset does not know the memory layout of your model. A permanent reset is not possible; the temporary reset asks with an extra note.
+| Result „unklar“ (unclear) | The printer did not answer. *Do not repeat right away* and do not switch the printer off. Click btn:[Neu verbinden] and check whether the counter has changed.
+| „Backup passt nicht“ (backup does not match) | The backup is from a different printer or model. Nothing was written.
+|===
+
+[[usb]]
+== Over the USB cable
+
+Newer Epson firmware rejects the memory commands over Wi-Fi. Over the USB cable some firmware still accepts them.
+Whether yours does is not certain.
+
+. Install Python 3.9 or later, for example from the Microsoft Store.
+. Connect the printer via USB. The normal Windows printer driver is enough.
+. Restart InkReset. The printer selection now offers „Drucker am USB-Kabel“ (printer on the USB cable), or type `usb`.
+. Connect and first check whether the memory is readable. All safety rules apply just as over Wi-Fi.
+
+InkReset installs nothing for this: the small helper program for USB is already inside `InkReset.exe`.
+
+== Printer info and history
+
+Printer info („Druckerinfos“):: After btn:[Infos abrufen] (fetch info) the page shows everything the printer reports
+  about itself: model, firmware, serial number, page counters, warnings and more. It only reads. With btn:[Kopieren]
+  (copy) or btn:[Speichern …] (save) you can pass the details on, for example to support.
+History („Verlauf“):: Every real reset and every restore is listed here with its result, including failures. Dry runs
+  are not. A double-click shows all details, including the state before and after.
+Data:: History and backups are kept in the folder `InkReset-Daten` next to `InkReset.exe` (or in `Documents\InkReset`).
+  btn:[Ordner öffnen] (open folder) on the *Verlauf* page takes you there. The folder is only created on the first real
+  reset. It contains your printer's serial number; only pass it on if you are fine with that.
+
+== Frequently asked questions
+
+Does InkReset connect to the internet?::
+  No. InkReset only talks to your printer, on your own network or over the USB cable.
+Do I have to install anything?::
+  No. Only for USB do you need Python.
+Can I run the temporary reset as often as I like?::
+  No. The printer limits the number. That is why InkReset never sends it a second time automatically.
+Why does InkReset ask on every start?::
+  Because a reset can damage the printer, and InkReset stores nothing on your PC until the first real reset, not even
+  this confirmation.

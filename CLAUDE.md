@@ -16,7 +16,8 @@
   Gestartete Instanzen danach schließen. Die exe vorher in den Windows-Temp-Ordner kopieren (frisch gebaut über
   `\\wsl.localhost\…` hängt der Start oft) und jeden Aufruf mit `timeout` begrenzen. `--accept-risk` überspringt den
   Haftungsausschluss beim Start.
-- Dokumentation auf Englisch: README-Dateien, `docs/` (arc42), `UPSTREAM.md`. Deutsch bleiben Oberfläche, Hilfe in der
+- Dokumentation auf Englisch: README-Dateien, `docs/` (arc42), `UPSTREAM.md`. Ausnahme: die Anleitung gibt es auf Deutsch
+  und Englisch (`docs/guide/de`, `docs/guide/en`); beide gemeinsam ändern. Deutsch bleiben Oberfläche, Hilfe in der
   App, Ausgaben des Python-Werkzeugs, Code-Kommentare, Commit-Nachrichten, `CLAUDE.md` und `.claude/agents/`.
 - Oberfläche auf Deutsch, Du-Form, für Laien verständlich. Hell und Dunkel prüfen (`--theme dark|light`).
 - `python/`: Wrapper um epson_print_conf (Python 3.9+). Tests mit `python/test.sh`, nur gegen den Fake-Drucker.

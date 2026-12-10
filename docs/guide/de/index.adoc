@@ -1,0 +1,167 @@
+= InkReset – Anleitung
+:lang: de
+:toc: left
+:toclevels: 2
+:toc-title: Inhalt
+:sectnums:
+:imagesdir: ../images
+:experimental:
+:caution-caption: Achtung
+:warning-caption: Warnung
+:important-caption: Wichtig
+:note-caption: Hinweis
+:tip-caption: Tipp
+:figure-caption: Abbildung
+:revdate: 10.12.2026
+
+InkReset liest die Tintenkissen-Zähler deines Epson-Druckers aus und setzt sie zurück. Diese Anleitung zeigt Schritt
+für Schritt, wie das geht. Getestet ist InkReset mit einem EcoTank ET-4800.
+
+English version: link:../en/index.html[User guide].
+
+[WARNING]
+====
+*Nutzung auf eigene Gefahr.* InkReset ist ein privates, inoffizielles Werkzeug und stammt nicht von Epson. Ein Reset
+greift in den Speicher deines Druckers ein. Im schlimmsten Fall startet der Drucker danach nicht mehr („Brick“). Es gibt
+keine Garantie, dass InkReset bei deinem Drucker funktioniert oder ihn nicht beschädigt.
+====
+
+== Bevor du anfängst
+
+=== Der Reset leert die Kissen nicht
+
+Die Tintenkissen sind Schwämme im Drucker. Sie saugen die Tinte auf, die beim Reinigen der Druckköpfe übrig bleibt. Der
+Zähler schätzt, wie voll sie sind. Ist er am Grenzwert, sperrt der Drucker, damit keine Tinte ausläuft.
+
+Ein Reset setzt nur den Zähler zurück. Die Schwämme bleiben so voll wie vorher. Tausche sie deshalb aus (Ersatz-Kits
+gibt es im Handel) oder leite das Abwasser über einen Schlauch in eine Flasche außerhalb des Druckers. Sonst kann Tinte
+auslaufen und Drucker, Tisch oder Boden verschmutzen.
+
+=== Was du brauchst
+
+* Einen Windows-PC mit Windows 10 oder 11. Weitere Software ist nicht nötig.
+* Den Drucker im selben WLAN oder Netzwerk wie den PC.
+* Für das USB-Kabel zusätzlich Python ab Version 3.9, zum Beispiel aus dem Microsoft Store. Das ist nur nötig, wenn
+  dein Drucker den Reset über das WLAN sperrt (siehe <<usb>>).
+
+== InkReset starten
+
+. Lege `InkReset.exe` in einen eigenen Ordner, zum Beispiel `C:\Users\<du>\InkReset`, und starte sie per Doppelklick.
+  Es gibt keinen Installer.
+. Warnt Windows, dass die App unbekannt ist, klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
+  InkReset ist nicht signiert, deshalb diese Warnung.
+. Es erscheint der Hinweis „Nutzung auf eigene Gefahr“. Lies ihn, setze den Haken bei „Ich habe das gelesen und nutze
+  InkReset auf eigene Gefahr.“ und klicke auf btn:[Weiter]. Mit btn:[Beenden] schließt du InkReset wieder. Der Hinweis
+  kommt bei jedem Start.
+
+[.screenshot]
+.Der Hinweis beim Start
+image::disclaimer.png[Fenster „Nutzung auf eigene Gefahr“ mit fünf Punkten, Haken und den Schaltflächen Beenden und Weiter,width=640]
+
+== Drucker verbinden
+
+. Oben unter *Drucker:* stehen die Epson-Drucker, die in Windows eingerichtet sind. Wähle deinen aus.
+. Fehlt er, klicke auf btn:[Im Netz suchen]. InkReset fragt dann alle Geräte in deinem Netz. Du kannst die IP-Adresse
+  auch selbst eintippen; sie steht im Druckermenü unter den WLAN-Einstellungen.
+. Klicke auf btn:[Verbinden]. InkReset liest jetzt den Zustand des Druckers. Dabei wird nichts verändert.
+
+Die Seite *Übersicht & Reset* zeigt danach, wie voll die Tintenkissen laut Zähler sind, den Tintenstand und ob der
+Drucker gerade gesperrt ist.
+
+== Erst ein Probelauf
+
+Der Haken bei „Probelauf – nichts an den Drucker senden“ ist immer gesetzt, wenn du InkReset startest oder einen anderen
+Drucker verbindest. Solange er gesetzt ist, schickt keine Schaltfläche etwas an den Drucker. InkReset schreibt nur ins
+Protokoll, was es senden würde. Das Protokoll klappst du mit btn:[Einblenden] auf.
+
+Probiere jede Aktion zuerst so aus. Erst wenn du den Haken entfernst, steht dort in Gelb „Probelauf aus: Der nächste
+Klick sendet wirklich an den Drucker.“
+
+== Die zwei Arten von Reset
+
+=== Temporärer Reset
+
+Das ist eine Funktion, die Epson selbst in den Drucker eingebaut hat. Sie funktioniert auch dann, wenn der Drucker
+seinen Speicher über das WLAN sperrt.
+
+* Sie hebt die Sperre auf, bis du den Drucker das nächste Mal ausschaltest. Danach sperrt er wieder, und du kannst den
+  Reset wiederholen.
+* Der Drucker zählt mit, wie oft du sie benutzt hast, und erlaubt sie nur begrenzt oft. InkReset zeigt die Zahl als
+  „bisher N temporäre Resets“.
+
+So gehst du vor:
+
+. Verbinden, Probelauf ausprobieren mit btn:[Temporärer Reset (Probelauf)].
+. Haken bei „Probelauf“ entfernen, auf btn:[Temporären Reset ausführen …] klicken und bestätigen.
+. Meldet InkReset „Reset bestätigt – Drucker eingeschaltet lassen“, kannst du wieder drucken. *Schalte den Drucker
+  nicht aus*, solange du ihn brauchst.
+
+Nach einem Versuch bleibt die Schaltfläche gesperrt, bis du auf btn:[Neu verbinden] klickst. So kann kein zweiter Reset
+aus Versehen passieren.
+
+=== Dauerhafter Reset
+
+Er schreibt die Zähler im Speicher des Druckers auf null. Das geht nur, wenn die Firmware das über das Netzwerk
+erlaubt. Ist der Speicher gesperrt, zeigt InkReset „Nur temporärer Reset möglich“ und blendet die Schaltflächen für
+den dauerhaften Reset und das Wiederherstellen aus.
+
+. Verbinden, Probelauf ausprobieren mit btn:[Dauerhaft zurücksetzen (Probelauf)]. Das Protokoll zeigt, welche Werte
+  sich ändern würden.
+. Haken entfernen, auf btn:[Dauerhaft zurücksetzen …] klicken und bestätigen.
+. InkReset speichert vorher ein Backup, prüft vor jedem Wert, ob noch derselbe Drucker antwortet, und liest jeden
+  geschriebenen Wert zur Kontrolle zurück. Schließe InkReset währenddessen nicht.
+. Bei „Zähler zurückgesetzt“: Schalte den Drucker aus und wieder ein und klicke danach auf btn:[Neu verbinden].
+
+=== Backup wiederherstellen
+
+Mit btn:[Backup wiederherstellen …] schreibst du die Werte aus einem früheren Backup zurück. InkReset akzeptiert nur
+Backups vom selben Modell mit derselben Seriennummer und zeigt dir vorher jede Änderung.
+
+== Wenn etwas nicht klappt
+
+[cols="1,2",options="header"]
+|===
+| Meldung | Was du tun kannst
+| „Kein Drucker gefunden“ | Drucker einschalten, prüfen, ob PC und Drucker im selben WLAN sind, btn:[Im Netz suchen] oder die IP-Adresse eintippen.
+| „Keine Verbindung“ | Drucker eingeschaltet und im Netz? Dann btn:[Verbinden] noch einmal.
+| „Nur temporärer Reset möglich“ | Die Firmware sperrt den Speicher über das WLAN. Nutze den temporären Reset oder versuche es über das USB-Kabel (<<usb>>).
+| „Modell nicht getestet“ | InkReset kennt den Speicher deines Modells nicht. Ein dauerhafter Reset ist dann nicht möglich; der temporäre Reset fragt mit einem zusätzlichen Hinweis nach.
+| Ergebnis „unklar“ | Der Drucker hat nicht geantwortet. *Nicht sofort wiederholen* und den Drucker nicht ausschalten. Klicke auf btn:[Neu verbinden] und sieh nach, ob sich der Zähler geändert hat.
+| „Backup passt nicht“ | Das Backup stammt von einem anderen Drucker oder Modell. Es wurde nichts geschrieben.
+|===
+
+[[usb]]
+== Über das USB-Kabel
+
+Neuere Epson-Firmware lehnt die Befehle für den Speicher über das WLAN ab. Über das USB-Kabel nimmt manche Firmware sie
+noch an. Ob das bei deiner gilt, ist nicht sicher.
+
+. Installiere Python ab Version 3.9, zum Beispiel aus dem Microsoft Store.
+. Schließe den Drucker per USB an. Der normale Windows-Druckertreiber reicht.
+. Starte InkReset neu. In der Druckerauswahl erscheint „Drucker am USB-Kabel“ (oder tippe `usb` ein).
+. Verbinden und zuerst schauen, ob der Speicher lesbar ist. Alle Schutzregeln gelten genauso wie über das WLAN.
+
+InkReset installiert dabei nichts: Das kleine Zusatzprogramm für USB steckt schon in `InkReset.exe`.
+
+== Druckerinfos und Verlauf
+
+Druckerinfos:: Die Seite zeigt nach btn:[Infos abrufen] alles, was der Drucker über sich meldet: Modell, Firmware,
+  Seriennummer, Seitenzähler, Warnungen und mehr. Dabei wird nur gelesen. Mit btn:[Kopieren] oder btn:[Speichern …]
+  kannst du die Angaben weitergeben, etwa an den Support.
+Verlauf:: Jeder echte Reset und jede Wiederherstellung steht hier mit Ergebnis, auch wenn etwas fehlgeschlagen ist.
+  Probeläufe nicht. Ein Doppelklick zeigt alle Details, auch den Zustand vorher und nachher.
+Daten:: Verlauf und Backups liegen im Ordner `InkReset-Daten` neben `InkReset.exe` (oder unter `Dokumente\InkReset`).
+  Mit btn:[Ordner öffnen] auf der Seite *Verlauf* kommst du direkt hin. Der Ordner entsteht erst beim ersten echten
+  Reset. Er enthält die Seriennummer deines Druckers; gib ihn nur weiter, wenn das für dich in Ordnung ist.
+
+== Häufige Fragen
+
+Verbindet sich InkReset mit dem Internet?::
+  Nein. InkReset spricht nur mit deinem Drucker, im eigenen Netz oder über das USB-Kabel.
+Muss ich etwas installieren?::
+  Nein. Nur für USB brauchst du Python.
+Kann ich den temporären Reset beliebig oft machen?::
+  Nein. Der Drucker begrenzt die Zahl. InkReset sendet ihn deshalb nie automatisch ein zweites Mal.
+Warum fragt InkReset bei jedem Start nach?::
+  Weil ein Reset den Drucker beschädigen kann und InkReset bis zum ersten echten Reset nichts auf deinem PC speichert,
+  auch nicht diese Bestätigung.

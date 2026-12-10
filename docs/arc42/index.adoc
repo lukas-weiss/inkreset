@@ -4,9 +4,8 @@
 :toclevels: 2
 :sectnums:
 :sectnumlevels: 2
-:icons: font
 :imagesdir: images
-:imagesoutdir: {docdir}/../../build/docs/images
+:imagesoutdir: {docdir}/../../build/docs/architecture/images
 :plantuml-format: svg
 :source-highlighter: rouge
 :experimental:

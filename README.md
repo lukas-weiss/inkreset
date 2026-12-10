@@ -97,12 +97,22 @@ it. With `LangVersion 5` the compiler also reports any syntax that `csc.exe` doe
   `dotnet format` here: we check C# 5 against .NET Framework 4.8 and use no new language or runtime features.
 - Move to the next LTS (.NET 12, expected November 2027) before support ends in 2028 at the latest.
 
-## Architecture documentation
+## Documentation site
 
-`docs/arc42/` contains the architecture following [arc42](https://arc42.org) in AsciiDoc, with diagrams following the
-[C4 model](https://c4model.com) (C4-PlantUML). Build: `tools/docs.sh` (needs Docker), output `build/docs/index.html`.
-The script uses the official image `asciidoctor/docker-asciidoctor`; diagrams are rendered locally and nothing is sent
-to third-party servers. A GitHub Action can later use the same image for GitHub Pages.
+`tools/docs.sh` (needs Docker) builds a static site to `build/docs/`, ready for GitHub Pages later:
+
+| Page | Source | Output |
+|---|---|---|
+| Start page | `docs/index.adoc` | `index.html` |
+| User guide, German | `docs/guide/de/index.adoc` | `guide/de/` |
+| User guide, English | `docs/guide/en/index.adoc` | `guide/en/` |
+| Architecture ([arc42](https://arc42.org), [C4](https://c4model.com) diagrams with C4-PlantUML) | `docs/arc42/` | `architecture/` |
+
+The look follows the app (Segoe UI, accent blue, yellow warnings, light/dark from the system) via
+`docs/theme/docinfo.html`. The script uses the official image `asciidoctor/docker-asciidoctor`; there are no web fonts
+or icon fonts from a CDN and diagrams are rendered locally, so the pages load nothing from third-party servers.
+
+The user guide exists in German (the language of the app) and English; keep both in step.
 
 ## Origin of the data
 

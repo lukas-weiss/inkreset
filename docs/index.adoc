@@ -1,0 +1,25 @@
+= InkReset
+:lang: en
+:nofooter:
+
+[.logo]
+image::theme/logo.png[InkReset,80,80]
+
+[.lead]
+Reads and resets the waste ink pad counters of Epson printers, over Wi-Fi or USB, with dry run, backup and history.
+Tested with an EcoTank ET-4800.
+
+
+[WARNING]
+====
+*Use at your own risk.* A reset modifies the printer's memory and can make it unusable. There is no guarantee.
+*Nutzung auf eigene Gefahr.* Ein Reset kann den Drucker unbrauchbar machen. Es gibt keine Garantie.
+====
+
+[.cards]
+* link:guide/de/index.html[Anleitung (Deutsch)] Schritt für Schritt: verbinden, Probelauf, temporärer und dauerhafter
+Reset, Hilfe bei Problemen.
+* link:guide/en/index.html[User guide (English)] Step by step: connect, dry run, temporary and permanent reset,
+troubleshooting.
+* link:architecture/index.html[Architecture (arc42)] Goals, building blocks, runtime, decisions and risks, with C4
+diagrams.
