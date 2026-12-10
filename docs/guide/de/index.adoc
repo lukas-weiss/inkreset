@@ -46,6 +46,21 @@ auslaufen und Drucker, Tisch oder Boden verschmutzen.
 * Für das USB-Kabel zusätzlich Python ab Version 3.9, zum Beispiel aus dem Microsoft Store. Das ist nur nötig, wenn
   dein Drucker den Reset über das WLAN sperrt (siehe <<usb>>).
 
+[[drucker]]
+=== Welche Drucker gehen?
+
+[cols="1,1,1,1",options="header"]
+|===
+| Drucker | Zustand und Druckerinfos lesen | Temporärer Reset | Dauerhafter Reset
+| Epson EcoTank *ET-4800* | ja | ja, getestet (Firmware XD13Q2) | ja, wenn die Firmware den Speicher freigibt (über WLAN meist gesperrt, siehe <<usb>>)
+| andere Epson-Drucker | ja | möglich, aber ungetestet; InkReset warnt vorher mit „Modell nicht getestet“ | nein
+| Drucker anderer Hersteller | nein | nein | nein
+|===
+
+Für den dauerhaften Reset muss InkReset wissen, wo im Speicher deines Modells die Zähler liegen. Diese Angaben gibt es
+bisher nur für den ET-4800. Der temporäre Reset ist dagegen eine Funktion, die Epson in viele Drucker eingebaut hat; er
+braucht nur die Seriennummer. Ob dein Modell ihn kennt, zeigt sich erst beim Versuch.
+
 == InkReset starten
 
 . Lege `InkReset.exe` in einen eigenen Ordner, zum Beispiel `C:\Users\<du>\InkReset`, und starte sie per Doppelklick.

@@ -39,6 +39,21 @@ desk or floor.
 * For the USB cable, Python 3.9 or later as well, for example from the Microsoft Store. You only need this if your
   printer blocks the reset over Wi-Fi (see <<usb>>).
 
+[[printers]]
+=== Which printers work?
+
+[cols="1,1,1,1",options="header"]
+|===
+| Printer | Read state and printer info | Temporary reset | Permanent reset
+| Epson EcoTank *ET-4800* | yes | yes, tested (firmware XD13Q2) | yes, if the firmware allows access to the memory (usually locked over Wi-Fi, see <<usb>>)
+| other Epson printers | yes | possible but untested; InkReset warns first with "Model not tested" | no
+| printers from other makers | no | no | no
+|===
+
+For the permanent reset InkReset has to know where the counters are in your model's memory. So far this information
+only exists for the ET-4800. The temporary reset, on the other hand, is a function Epson built into many printers; it
+only needs the serial number. Whether your model supports it only shows when you try.
+
 == Starting InkReset
 
 . Put `InkReset.exe` into a folder of its own, for example `C:\Users\<you>\InkReset`, and double-click it. There is no
