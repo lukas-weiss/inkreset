@@ -45,3 +45,17 @@ cd - >/dev/null
 cp "$BUILD/InkReset.exe" "$BUILD/InkResetProbe.exe" dist/
 cp "$BUILD/InkReset.ico" "$BUILD/icon-256.png" dist/
 echo "Fertig: $(pwd)/dist"
+
+# Zum Starten in einen lokalen Windows-Ordner kopieren: Aus \\wsl.localhost fragt Windows bei jedem Start nach
+# (Netzwerkpfad). Ziel aenderbar mit INKRESET_APP_DIR (Windows- oder WSL-Pfad), INKRESET_APP_DIR=- schaltet es ab.
+# InkReset-Daten (Verlauf, Backups) im Zielordner bleibt unberuehrt.
+app_dir=${INKRESET_APP_DIR:-$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")/InkReset}
+if [ "$app_dir" != "-" ]; then
+  [[ $app_dir == /* ]] || app_dir=$(wslpath "$app_dir")
+  mkdir -p "$app_dir"
+  if cp dist/InkReset.exe dist/InkResetProbe.exe "$app_dir/" 2>/dev/null; then
+    echo "Zum Starten: $(wslpath -w "$app_dir")\InkReset.exe"
+  else
+    echo "Hinweis: Kopieren nach $(wslpath -w "$app_dir") fehlgeschlagen (läuft InkReset gerade?). dist/ ist aktuell."
+  fi
+fi

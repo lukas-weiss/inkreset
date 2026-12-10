@@ -36,6 +36,9 @@ von Epson-Druckern über das Netzwerk (SNMP) oder über USB. Getestet mit einem 
 
 Unter WSL: `./build.sh`. Das Skript nutzt das in Windows eingebaute `csc.exe`, ein SDK ist nicht nötig.
 Ergebnis in `dist/`: `InkReset.exe` (GUI), `InkResetProbe.exe` (Konsole, liest nur) und das Icon.
+Danach kopiert `build.sh` beide exe nach `%USERPROFILE%\InkReset\`; von dort starten. Aus `\\wsl.localhost\…` fragt
+Windows bei jedem Start nach, weil es den Pfad wie ein Netzlaufwerk behandelt. Anderes Ziel: `INKRESET_APP_DIR=<pfad>`,
+abschalten mit `INKRESET_APP_DIR=-`. Der Ordner `InkReset-Daten` dort bleibt unberührt.
 Der Ende-zu-Ende-Test für USB läuft über das installierte Python und den Mock-Drucker von epson-usb
 (ohne Python wird er übersprungen).
 Der Build führt die Unit-Tests aus `tests/Tests.cs` aus (eigener kleiner Test-Runner, ohne Framework, ohne Drucker
