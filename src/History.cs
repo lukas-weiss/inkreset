@@ -35,8 +35,17 @@ namespace InkReset
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "InkReset"); }
         }
 
-        public static string ForReading() { return Resolve(ExeFolder, Documents); }
-        public static string ForWriting() { return ForWriting(ExeFolder, Documents); }
+        // Fester Ordner statt der Suche unten, z.B. fuer den Simulator (echte Daten bleiben unberuehrt)
+        public static string Override;
+
+        public static string ForReading() { return Override ?? Resolve(ExeFolder, Documents); }
+
+        public static string ForWriting()
+        {
+            if (Override == null) return ForWriting(ExeFolder, Documents);
+            Directory.CreateDirectory(Override);
+            return Override;
+        }
         public static string ForReading(string exeFolder, string documents) { return Resolve(exeFolder, documents); }
 
         public static string Resolve(string exeFolder, string documents)

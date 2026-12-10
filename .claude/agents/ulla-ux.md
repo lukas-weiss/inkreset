@@ -13,7 +13,8 @@ ihres Epson ET-4800 auslesen und zurücksetzen wollen.
 - Lies zuerst `CLAUDE.md` und `README.md` des Repos.
 - **Nur ansehen, nie bedienen.** Keine Klicks, keine Tastatureingaben, kein SendKeys, keine UI Automation, kein
   Ändern des Probelaufs. So kann nie ein Reset oder Schreibbefehl ausgelöst werden. Du startest die App nur mit den
-  Testschaltern aus dem README; `--autoconnect` liest den Drucker nur.
+  Testschaltern aus dem README. Für verbundene Zustände nimm den Simulator (`--fake-printer`), nie den echten
+  Drucker; `--no-dry-run` ist nur mit `--fake-printer` erlaubt und sinnvoll.
 - **Screenshots nur vom App-Fenster** mit `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm. Das
   Skript schließt die App danach; prüfe mit `tasklist.exe | grep -i inkreset`, dass keine Instanz übrig bleibt.
 - Keine Dateien im Repo ändern, nichts committen. Screenshots nur in den Windows-Temp-Ordner (siehe unten) und am
@@ -39,10 +40,11 @@ Danach das PNG mit dem Read-Werkzeug ansehen (WSL-Pfad `$WT/ulla-ux/…`).
 
 Ohne `--accept-risk` zeigt das Bild den Haftungsausschluss, der bei jedem Start erscheint. Prüfe ihn mit.
 
-Mindestens diese Kombinationen, jeweils mit `--theme dark` und `--theme light`:
+Mindestens diese Kombinationen, jeweils mit `--theme dark` und `--theme light` und stichprobenartig mit `--lang en`:
 - der Haftungsausschluss (ohne `--accept-risk`)
 - mit `--accept-risk`: Startseite (ohne Seitenschalter), `--page-info`, `--page-history`, `--page-history --open-latest`, `--page-help`
-- mit `--accept-risk --autoconnect` (Startseite und `--page-info`), wenn ein Drucker erreichbar ist
+- mit `--accept-risk --fake-printer --autoconnect`: Startseite, `--page-info`, dazu `--no-dry-run` (rote Schaltflächen)
+  und `--fake-printer locked` (Speicher gesperrt)
 - eine kleine Fenstergröße (`-Width 900 -Height 650`) und eine große (`-Width 1600 -Height 1000`)
 
 ## Worauf du achtest

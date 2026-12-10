@@ -13,6 +13,7 @@ namespace InkReset.Tests
     {
         static int Main()
         {
+            Console.OutputEncoding = new UTF8Encoding(false);   // Umlaute auch in Git Bash und WSL lesbar
             int ok = 0, failed = 0;
             foreach (var m in typeof(Program).Assembly.GetTypes().Where(t => t.Namespace == "InkReset.Tests")
                          .SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
@@ -689,6 +690,107 @@ namespace InkReset.Tests
             finally { Lang.English = false; }
             Assert.Equal("fehlgeschlagen", History.Show(History.Failed), "auf Deutsch unverändert");
             Assert.Equal("Haupt-Tintenkissen", PrinterModel.Known[0].Counters[0].Name, "Zählername wieder deutsch");
+        }
+    }
+
+    // ------------------------------------------------------------------ Simulator (--fake-printer)
+    static class SimulatorTests
+    {
+        static EpsonPrinter Connected(SimulatedPrinter sim)
+        {
+            var p = new EpsonPrinter(sim);
+            Assert.Equal(SimulatedPrinter.Description, p.Connect(), "Gerätename");
+            Assert.True(p.Model != null && p.Model.Name == "ET-4800", "als ET-4800 erkannt");
+            return p;
+        }
+
+        static void TestSimulatorVerhaeltSichWieEt4800()
+        {
+            var sim = new SimulatedPrinter { DelayMs = 0 };
+            var p = Connected(sim);
+            Assert.Equal(SimulatedPrinter.Firmware, p.ReadFirmware(), "Firmware");
+            var st = p.ReadStatus();
+            Assert.True(st.Valid, "Statusblock gültig");
+            Assert.Equal(SimulatedPrinter.SerialNumber, st.SerialRaw, "Seriennummer");
+            Assert.Equal(0x10, st.ErrorCode, "Fehler: Tintenkissen voll");
+            Assert.Equal(2, st.Boxes[0].State, "Kissen 1 voll");
+            Assert.Equal(4, st.Inks.Count, "vier Tinten");
+            Assert.True(p.ReadPercent(p.Model.Counters[0]) >= 100, "Hauptzähler über 100 %");
+            Assert.True(p.CollectInfo().Count == 3, "Druckerinfos mit drei Abschnitten");
+        }
+
+        static void TestSimulatorTemporaererReset()
+        {
+            var sim = new SimulatedPrinter { DelayMs = 0 };
+            var p = Connected(sim);
+            Assert.Throws<IOException>(() => p.TempReset("FALSCH"), "falsche Seriennummer wird abgelehnt");
+            p.TempReset(SimulatedPrinter.SerialNumber);
+            var st = p.ReadStatus();
+            Assert.Equal(0, st.Boxes[0].State, "Kissen danach nicht voll");
+            Assert.Equal(1, st.Boxes[0].ResetCount, "Reset-Zähler erhöht");
+            Assert.Equal(-1, st.ErrorCode, "kein Fehler mehr");
+        }
+
+        static void TestSimulatorDauerhafterResetUndSperre()
+        {
+            var sim = new SimulatedPrinter { DelayMs = 0 };
+            var p = Connected(sim);
+            foreach (var c in p.Model.Counters) foreach (int a in c.Addresses) p.WriteByte(a, 0);
+            Assert.Equal(0.0, p.ReadPercent(p.Model.Counters[0]), "Zähler auf null");
+            Assert.Equal(0, p.ReadStatus().Boxes[0].State, "Kissen danach nicht voll");
+
+            var locked = Connected(new SimulatedPrinter { DelayMs = 0, Locked = true });
+            Assert.Throws<IOException>(() => locked.ReadByte(48), "gesperrter Speicher wie über WLAN");
+            Assert.Throws<WriteNotAppliedException>(() => locked.WriteByte(48, 0), "Schreiben abgelehnt");
+            locked.TempReset(SimulatedPrinter.SerialNumber);   // geht trotz Sperre
+        }
+
+        static void TestDatenordnerFestFuerSimulator()
+        {
+            string dir = Path.Combine(TempDirs.New(), "sim");
+            DataFolder.Override = dir;
+            try
+            {
+                Assert.Equal(dir, DataFolder.ForReading(), "lesen im festen Ordner");
+                Assert.Equal(dir, DataFolder.ForWriting(), "schreiben im festen Ordner");
+                Assert.True(Directory.Exists(dir), "beim Schreiben angelegt");
+            }
+            finally { DataFolder.Override = null; }
+        }
+    }
+
+    // ------------------------------------------------------------------ Meldungen
+    static class MessagesTests
+    {
+        static void TestFehlermeldungenFuerLaien()
+        {
+            string net = Messages.Friendly(new IOException("Keine Antwort vom Drucker (192.168.178.37). Ist er eingeschaltet und im selben Netz?"));
+            Assert.True(net.Contains("WLAN"), "Netzwerk: Hinweis auf WLAN");
+            Assert.True(Messages.Friendly(new IOException("Keine Antwort vom Drucker über USB.")).Contains("USB-Kabel"), "USB vor Netzwerk erkannt");
+            Assert.True(Messages.Friendly(new IOException("USB: no Epson printer found")).Contains("Druckerwarteschlange"), "USB: kein Drucker");
+            Assert.Equal("etwas anderes", Messages.Friendly(new IOException("etwas anderes")), "sonst die Meldung selbst");
+            var unclear = new TempResetUnclearException("unklar, nicht wiederholen");
+            Assert.Equal("unklar, nicht wiederholen", Messages.Friendly(unclear), "unklarer Reset bleibt wörtlich");
+            Lang.English = true;
+            try
+            {
+                Assert.True(Messages.Friendly(new IOException("No reply from the printer (1.2.3.4).")).Contains("Wi-Fi"), "englische Meldung erkannt");
+                Assert.True(Messages.Friendly(new IOException("No reply from the printer over USB.")).Contains("USB cable"), "englisch: USB");
+            }
+            finally { Lang.English = false; }
+        }
+
+        static void TestZielBeschreibungUndSperrgrund()
+        {
+            var p = new EpsonPrinter(new SimulatedPrinter { DelayMs = 0 });
+            p.Connect();
+            string t = Messages.TargetText(p, p.ReadStatus(), "XD13Q2");
+            Assert.True(t.Contains(SimulatedPrinter.Description) && t.Contains(SimulatedPrinter.SerialNumber) && t.Contains("XD13Q2"), "Ziel mit Name, Seriennummer, Firmware");
+            Assert.True(Messages.TargetText(p, null, null).Contains("Seriennummer: ?"), "fehlende Angaben als ?");
+            Assert.True(Messages.TempResetLocked(false, false).Contains("Verbinde zuerst"), "nicht verbunden");
+            Assert.True(Messages.TempResetLocked(true, true).Contains("schon einmal"), "schon versucht");
+            Assert.True(Messages.TempResetLocked(true, false).Contains("Seriennummer"), "ohne Seriennummer");
+            Assert.True(Messages.ActionText(true) != Messages.ActionText(false), "Text hängt vom Speicherzugriff ab");
         }
     }
 

@@ -15,7 +15,8 @@
 - Screenshots nur vom App-Fenster: `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm aufnehmen.
   Gestartete Instanzen danach schließen. Die exe vorher in den Windows-Temp-Ordner kopieren (frisch gebaut über
   `\\wsl.localhost\…` hängt der Start oft) und jeden Aufruf mit `timeout` begrenzen. `--accept-risk` überspringt den
-  Haftungsausschluss beim Start.
+  Haftungsausschluss beim Start. Für Screenshots verbundener Zustände den Simulator nehmen statt des echten Druckers:
+  `--fake-printer [locked] --autoconnect [--no-dry-run]` (Daten dann in `%TEMP%\InkReset-Simulator`).
 - Dokumentation auf Englisch: README-Dateien, `docs/` (arc42), `UPSTREAM.md`. Ausnahme: die Anleitung gibt es auf Deutsch
   und Englisch (`docs/guide/de`, `docs/guide/en`); beide gemeinsam ändern. Deutsch bleiben Oberfläche, Hilfe in der
   App, Ausgaben des Python-Werkzeugs, Code-Kommentare, Commit-Nachrichten, `CLAUDE.md` und `.claude/agents/`.

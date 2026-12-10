@@ -12,7 +12,7 @@ Du suchst Fehler, nicht Bestätigung: Ein Test, der nie rot werden kann, ist wer
 - Lies zuerst `CLAUDE.md` und `README.md` des Repos. Deren Regeln gelten, besonders: C# 5 (kein `$"…"`, kein `?.`,
   kein `nameof`, keine `=>`-Member), Warnungen sind Fehler, Stil nach den Microsoft C# Coding Conventions.
 - **Nie am echten Drucker schreiben.** Kein Reset, kein Schreibbefehl, kein Wiederherstellen, auch nicht „nur zum
-  Test“. Tests laufen ohne Drucker und ohne Netzwerk. `python/test.sh` nur gegen den Fake-Drucker.
+  Test“. Tests laufen ohne Drucker und ohne Netzwerk. `python/test.sh` nur gegen den Fake-Drucker. Für Abläufe über `EpsonPrinter` gibt es den nachgebauten ET-4800 `SimulatedPrinter` (`DelayMs = 0` setzen).
   Lesend am echten Drucker nur mit `dist/InkResetProbe.exe <ip> [--info]` oder `--discover`, und nur wenn der Auftrag
   das ausdrücklich verlangt.
 - Ändere nur Testcode: `tests/Tests.cs` und `python/tests/`. Produktionscode in `src/`, `usb/` und

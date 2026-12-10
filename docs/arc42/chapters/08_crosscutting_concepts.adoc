@@ -51,8 +51,9 @@ sent). The GUI shows a notice with the next step for every outcome; the history 
 | Unit tests | `tests/Tests.cs`, own runner without framework, without printer and network; run in every `build.sh`.
 | USB end to end | Against the mock printer of epson-usb in the installed Python; skipped without Python.
 | Python tool | `python/test.sh` (pytest) against the fake printer.
+| Simulator | `SimulatedPrinter` (ET-4800 in memory, optionally locked) with `EpsonPrinter` end to end; also the GUI with `--fake-printer`, data in a temp folder.
 | On the real printer | Read-only: `InkResetProbe.exe <ip> [--info]`, `--discover`. Only the user writes.
-| User interface | Screenshots of the app window only (`tools/screenshot.ps1`) with test switches, light and dark; the `ulla-ux` agent does not operate the app.
+| User interface | Screenshots of the app window only (`tools/screenshot.ps1`) with test switches, light and dark, German and English; connected states with `--fake-printer`. The `ulla-ux` agent does not operate the app.
 |===
 
 === Code style

@@ -94,6 +94,7 @@ namespace InkReset
         Exception lastException;
         UsbSnmp usbLink;                  // offene USB-Verbindung, gehoert zum verbundenen Drucker
         const string UsbHost = "usb";
+        SimulatedPrinter simulator;       // nur mit --fake-printer
 
         // Seite Druckerinfos
         readonly ListView infoList = new ListView { View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, OwnerDraw = true, MultiSelect = true };
@@ -122,7 +123,7 @@ namespace InkReset
         class PrinterEntry
         {
             public string Ip, Name, Source;
-            public override string ToString() { return Ip == UsbHost ? Name + "  (" + Source + ")" : Name + "  ·  " + Ip + "  (" + Source + ")"; }
+            public override string ToString() { return Ip == UsbHost || Ip == SimulatedPrinter.Host ? Name + "  (" + Source + ")" : Name + "  ·  " + Ip + "  (" + Source + ")"; }
         }
 
         [STAThread]
@@ -171,6 +172,13 @@ namespace InkReset
             startArgs = args;
             themeForced = args.Contains("--theme");
             Text = "InkReset";
+            // --fake-printer [locked]: nachgebauter Drucker statt echter Geraete, Daten in einem eigenen Temp-Ordner
+            if (args.Contains("--fake-printer"))
+            {
+                simulator = new SimulatedPrinter { Locked = args.Contains("locked") };
+                DataFolder.Override = Path.Combine(Path.GetTempPath(), "InkReset-Simulator");
+                Text = "InkReset – Simulator";
+            }
             Font = new Font("Segoe UI", 10.5f);
             titleFont = new Font("Segoe UI Semibold", 20f);
             headingFont = new Font("Segoe UI Semibold", 12f);
@@ -312,7 +320,7 @@ namespace InkReset
 
             var a = Stack();
             a.Controls.Add(Heading("Reset"));
-            actionText.Text = ActionTextFor(false);
+            actionText.Text = Messages.ActionText(false);
             subLabels.Add(actionText);
             a.Controls.Add(actionText);
             actionHint.Text = Lang.T("⚠  Ein Reset leert die Tintenkissen nicht. Tausche sie oder leite das Abwasser in eine externe Flasche, sonst kann Tinte auslaufen.", "⚠  A reset does not empty the ink pads. Replace them or route the waste ink into an external bottle, otherwise ink can leak.");
@@ -689,7 +697,13 @@ namespace InkReset
             Shown += async (s, e) =>
             {
                 printerBox.Select();
-                await LoadWindowsPrintersAsync();
+                if (simulator != null)
+                {
+                    AddPrinter(SimulatedPrinter.Host, SimulatedPrinter.Description, "Simulator");
+                    printerBox.SelectedIndex = 0;
+                    Log(Lang.T("Simulator aktiv: kein echter Drucker, Daten in ", "Simulator active: no real printer, data in ") + DataFolder.Override);
+                }
+                else await LoadWindowsPrintersAsync();
                 string page = carryPage, carried = carryPrinter;
                 carryPage = carryPrinter = null;
                 if (!string.IsNullOrEmpty(carried)) printerBox.Text = carried;
@@ -714,6 +728,8 @@ namespace InkReset
                 {
                     await ConnectAsync();
                     if (startArgs.Contains("--page-info")) await LoadInfoAsync();
+                    // --no-dry-run: nur mit dem Simulator, fuer Screenshots der scharfen Schaltflaechen
+                    if (simulator != null && startArgs.Contains("--no-dry-run")) dryRunBox.Checked = false;
                 }
                 else if (printerBox.Items.Count == 0)
                 {
@@ -906,32 +922,9 @@ namespace InkReset
             ShowCard(lockedBanner, false);
             HideResult();
             dryRunBox.Checked = true;      // neues Gerät: wieder mit Probelauf beginnen
-            actionText.Text = ActionTextFor(false);
+            actionText.Text = Messages.ActionText(false);
             ShowHint(false, Lang.T("Noch nicht verbunden", "Not connected yet"), Lang.T("Klicke auf „Verbinden“, um den Zustand dieses Druckers zu lesen.", "Click “Connect” to read the state of this printer."));
             SetStatus(Lang.T("Bereit", "Ready"));
-        }
-
-        static string ActionTextFor(bool eeprom)
-        {
-            return eeprom
-                ? Lang.T("Der temporäre Reset ist Epsons eigene Funktion. Der dauerhafte Reset schreibt direkt in den Speicher des Druckers und geht nur, wenn der Drucker das zulässt.", "The temporary reset is Epson's own function. The permanent reset writes directly to the printer's memory and only works if the printer allows it.")
-                : Lang.T("Setzt den Zähler mit Epsons eingebauter Funktion zurück. Tausche vorher die Kissen oder lege einen Abfluss.", "Resets the counter with Epson's built-in function. Replace the pads or fit a drain first.");
-        }
-
-        // Laienverstaendliche Fehlermeldung; die Rohmeldung steht im Protokoll
-        static string Friendly(Exception ex)
-        {
-            if (ex is TempResetUnclearException) return ex.Message;
-            if (ex.Message.StartsWith("USB") && ex.Message.IndexOf("no Epson printer", StringComparison.OrdinalIgnoreCase) >= 0)
-                return Lang.T("Über USB wurde kein Epson-Drucker gefunden. Prüfe, ob das Kabel steckt und der Drucker eingeschaltet ist. ", "No Epson printer was found over USB. Check that the cable is plugged in and the printer is switched on. ") +
-                       Lang.T("Ein hängender Druckauftrag kann den Anschluss blockieren; dann die Druckerwarteschlange leeren. Details im Protokoll.", "A stuck print job can block the port; then clear the print queue. Details in the log.");
-            if (ex.Message.StartsWith("USB") || ex.Message.IndexOf("über USB", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                ex.Message.IndexOf("over USB", StringComparison.OrdinalIgnoreCase) >= 0)
-                return Lang.T("Der Drucker hat über das USB-Kabel nicht geantwortet. Prüfe, ob das Kabel steckt und der Drucker eingeschaltet ist, und versuche es noch einmal. Details im Protokoll.", "The printer did not answer over the USB cable. Check that the cable is plugged in and the printer is switched on, then try again. Details in the log.");
-            if (ex is System.Net.Sockets.SocketException || ex.Message.StartsWith("Keine Antwort vom Drucker", StringComparison.Ordinal) ||
-                ex.Message.StartsWith("No reply from the printer", StringComparison.Ordinal))
-                return Lang.T("Der Drucker hat nicht geantwortet. Prüfe, ob er eingeschaltet und im selben WLAN ist, und versuche es noch einmal.", "The printer did not answer. Check that it is switched on and in the same Wi-Fi, then try again.");
-            return ex.Message;
         }
 
         void HideHint() { ShowCard(hintBanner, false); }
@@ -946,7 +939,7 @@ namespace InkReset
             UseWaitCursor = on;
             busyBar.Visible = on || searching;
             statusText.Text = on ? what + " …" : searching ? Lang.T("Suche Drucker im Netz …", "Searching for printers on the network …")
-                : printer != null && printer.Description != null ? Lang.T("Verbunden mit ", "Connected to ") + printer.Description + (connectedHost == UsbHost ? Lang.T(" (USB-Kabel)", " (USB cable)") : " (" + connectedHost + ")") : Lang.T("Bereit", "Ready");
+                : printer != null && printer.Description != null ? Lang.T("Verbunden mit ", "Connected to ") + printer.Description + (connectedHost == UsbHost ? Lang.T(" (USB-Kabel)", " (USB cable)") : connectedHost == SimulatedPrinter.Host ? " (Simulator)" : " (" + connectedHost + ")") : Lang.T("Bereit", "Ready");
             UpdateButtons();
         }
 
@@ -969,10 +962,7 @@ namespace InkReset
             tempResetBtn.Danger = !DryRun;
             fullResetBtn.Primary = fullResetBtn.Danger = !DryRun;
             dryRunWarn.Visible = !DryRun;
-            buttonsHint.Text = busy || tempResetBtn.Enabled ? ""
-                : printer == null ? Lang.T("Verbinde zuerst deinen Drucker (oben auf „Verbinden“ klicken), dann wird die Schaltfläche frei.", "Connect your printer first (click “Connect” above), then the button becomes available.")
-                : tempResetSent ? Lang.T("Der temporäre Reset wurde schon einmal versucht. Klicke auf „Neu verbinden“, um den Zustand zu lesen; danach ist die Schaltfläche wieder frei.", "The temporary reset has already been tried once. Click “Reconnect” to read the state; then the button is available again.")
-                : Lang.T("Der Drucker hat keine Seriennummer gemeldet. Ohne sie geht der temporäre Reset nicht. Klicke auf „Neu verbinden“.", "The printer did not report a serial number. The temporary reset does not work without it. Click “Reconnect”.");
+            buttonsHint.Text = busy || tempResetBtn.Enabled ? "" : Messages.TempResetLocked(printer != null, tempResetSent);
             buttonsHint.Visible = buttonsHint.Text.Length > 0;
         }
 
@@ -992,24 +982,17 @@ namespace InkReset
                 Log(Lang.T("FEHLER bei ", "ERROR in ") + what + ": " + ex.Message);
                 if (CurrentPage == navInfo)
                 {
-                    infoEmpty.Text = what + Lang.T(" fehlgeschlagen: ", " failed: ") + Friendly(ex);
+                    infoEmpty.Text = what + Lang.T(" fehlgeschlagen: ", " failed: ") + Messages.Friendly(ex);
                     infoEmpty.Visible = true;
                 }
                 else
                 {
                     SelectPage(navReset);
-                    ShowHint(true, what + Lang.T(" fehlgeschlagen", " failed"), Friendly(ex));
+                    ShowHint(true, what + Lang.T(" fehlgeschlagen", " failed"), Messages.Friendly(ex));
                 }
                 return false;
             }
             finally { if (!IsDisposed) SetBusy(false, what); }
-        }
-
-        // Beschreibung des Zielgeraets fuer Bestaetigungen
-        string TargetText()
-        {
-            return Lang.T("Drucker: ", "Printer: ") + printer.Description + "\n" + printer.Snmp.TargetLabel + ": " + printer.Snmp.Target +
-                   Lang.T("\nSeriennummer: ", "\nSerial number: ") + (status != null ? status.Serial ?? "?" : "?") + "\nFirmware: " + (lastFirmware ?? "?");
         }
 
         bool Confirm(string text)
@@ -1024,6 +1007,7 @@ namespace InkReset
             if (e != null && printerBox.Text == e.ToString()) return e.Ip;
             string text = printerBox.Text.Trim();
             if (text.Equals("usb", StringComparison.OrdinalIgnoreCase)) return UsbHost;
+            if (simulator != null && text.Equals(SimulatedPrinter.Host, StringComparison.OrdinalIgnoreCase)) return SimulatedPrinter.Host;
             if (Regex.IsMatch(text, @"^\d{1,3}(\.\d{1,3}){3}$")) return text;
             return Regex.IsMatch(text, @"^[A-Za-z0-9][A-Za-z0-9.\-]{0,252}$") ? text : null;
         }
@@ -1126,7 +1110,7 @@ namespace InkReset
             bool ok = await Run(Lang.T("Verbinden", "Connect"), () =>
             {
                 Log(Lang.T("Verbinde mit ", "Connecting to ") + host + " …");
-                p = host == UsbHost ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
+                p = host == UsbHost ? new EpsonPrinter(OpenUsb()) : host == SimulatedPrinter.Host && simulator != null ? new EpsonPrinter(simulator) : new EpsonPrinter(host);
                 string desc = p.Connect();
                 Log(Lang.T("Gerät: ", "Device: ") + desc);
                 firmware = p.ReadFirmware();
@@ -1212,7 +1196,7 @@ namespace InkReset
                 AddPadRow(l.Item1, l.Item2.ToString("0.0") + " %", l.Item2 >= 100 ? t.Bad : l.Item2 >= 90 ? t.Warn : t.Good, Lang.T("laut Speicher", "according to memory"));
             padsTable.ResumeLayout();
             ShowCard(lockedBanner, printer.Model != null && !eepromOk);
-            actionText.Text = ActionTextFor(printer.Model != null && eepromOk);
+            actionText.Text = Messages.ActionText(printer.Model != null && eepromOk);
         }
 
         void AddPadRow(string name, string value, Color color, string extra)
@@ -1248,7 +1232,7 @@ namespace InkReset
                 return;
             }
             string untested = printer.Model == null ? Lang.T("Achtung: Dieses Modell ist mit InkReset nicht getestet.\n\n", "Caution: this model has not been tested with InkReset.\n\n") : "";
-            if (!Confirm(untested + Lang.T("Epsons eingebauten temporären Reset jetzt ausführen?\n\n", "Run Epson's built-in temporary reset now?\n\n") + TargetText() + "\n\n" +
+            if (!Confirm(untested + Lang.T("Epsons eingebauten temporären Reset jetzt ausführen?\n\n", "Run Epson's built-in temporary reset now?\n\n") + Messages.TargetText(printer, status, lastFirmware) + "\n\n" +
                          Lang.T("Der Drucker druckt danach wieder, bis er ausgeschaltet wird. Epson begrenzt eventuell, wie oft das geht.\n\n", "The printer then prints again until it is switched off. Epson may limit how often this works.\n\n") +
                          Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."))) return;
             int before = status.Boxes.Sum(b => Math.Max(0, b.ResetCount));
@@ -1306,7 +1290,7 @@ namespace InkReset
             bool dry = DryRun;
             string serial = status.Serial, serialRaw = status.SerialRaw;
             var target = printer;   // Ziel festhalten: ein Neu-Verbinden aendert es nicht mehr
-            if (!dry && !Confirm(Lang.T("Den dauerhaften Reset jetzt ausführen? Die Zähler im Speicher des Druckers werden auf null gesetzt.\n\n", "Run the permanent reset now? The counters in the printer's memory are set to zero.\n\n") + TargetText() + "\n\n" +
+            if (!dry && !Confirm(Lang.T("Den dauerhaften Reset jetzt ausführen? Die Zähler im Speicher des Druckers werden auf null gesetzt.\n\n", "Run the permanent reset now? The counters in the printer's memory are set to zero.\n\n") + Messages.TargetText(printer, status, lastFirmware) + "\n\n" +
                                  Lang.T("Vorher wird automatisch ein Backup in ", "A backup is saved automatically to ") + DataFolder.ForReading() + Lang.T(" gespeichert.\n\n", " first.\n\n") +
                                  Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."))) return;
             if (target != printer) return;
@@ -1387,7 +1371,7 @@ namespace InkReset
             if (dry) { Log(Lang.T("  Es wurde nichts geschrieben.", "  Nothing was written.")); ShowResult(Lang.T("Probelauf beendet – nichts geschrieben", "Dry run finished – nothing written"), changes.Count + Lang.T(" Bytes würden sich ändern, Details im Protokoll.", " bytes would change, details in the log.")); return; }
             // Die Aenderungen stehen im Dialog selbst, nicht nur im eingeklappten Protokoll
             string list = string.Join("\n", changes.Select(c => string.Format(Lang.T("  Adresse {0}: {1} → {2}", "  Address {0}: {1} → {2}"), c.Item1, c.Item3, c.Item2)));
-            if (!Confirm(Lang.T("Backup ", "Write backup ") + Path.GetFileName(file) + Lang.T(" zurückschreiben?\n\n", " back?\n\n") + TargetText() + Lang.T("\n\nÄnderungen:\n", "\n\nChanges:\n") + list +
+            if (!Confirm(Lang.T("Backup ", "Write backup ") + Path.GetFileName(file) + Lang.T(" zurückschreiben?\n\n", " back?\n\n") + Messages.TargetText(printer, status, lastFirmware) + Lang.T("\n\nÄnderungen:\n", "\n\nChanges:\n") + list +
                          Lang.T("\n\nDer jetzige Stand wird vorher gesichert.", "\n\nThe current state is saved first."))) return;
             if (target != printer) return;
             writing = true;
@@ -1506,7 +1490,8 @@ namespace InkReset
             {
                 // USB: die bestehende Verbindung nutzen, sonst eine neue oeffnen (nur lesen)
                 var p = host == UsbHost && printer != null && printer.Snmp == usbLink && usbLink != null ? printer
-                      : host == UsbHost ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
+                      : host == UsbHost ? new EpsonPrinter(OpenUsb())
+                      : host == SimulatedPrinter.Host && simulator != null ? new EpsonPrinter(simulator) : new EpsonPrinter(host);
                 p.Connect();
                 info = p.CollectInfo();
             });

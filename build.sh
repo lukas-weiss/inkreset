@@ -60,7 +60,7 @@ mapfile -t gui_sources < <(cd "$OLDPWD" && find src -maxdepth 1 -name '*.cs' ! -
 csc "${common[@]}" "${usb_res[@]}" /target:winexe /out:InkReset.exe /win32icon:InkReset.ico /win32manifest:app.manifest \
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll "${gui_sources[@]}"
 # 4. Unit-Tests (Kern ohne GUI) bauen und ausfuehren; ein Fehler bricht den Build ab
-csc "${common[@]}" /target:exe /out:InkResetTests.exe "${usb_res[@]}" Core.cs Snmp.cs UsbPython.cs History.cs Lang.cs Tests.cs
+csc "${common[@]}" /target:exe /out:InkResetTests.exe "${usb_res[@]}" Core.cs Snmp.cs UsbPython.cs History.cs Lang.cs Messages.cs SimulatedPrinter.cs Tests.cs
 if ! ./InkResetTests.exe | tr -d '\r'; then echo "Unit-Tests fehlgeschlagen"; exit 1; fi
 cd - >/dev/null
 

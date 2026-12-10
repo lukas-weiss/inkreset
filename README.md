@@ -52,7 +52,14 @@ The build runs the unit tests in `tests/Tests.cs` (a small test runner of our ow
 network) and aborts if one fails.
 
 Switches for tests: `--accept-risk` (skips the disclaimer on start), `InkReset.exe --autoconnect`, `--page-info`,
-`--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`.
+`--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`, `--lang de|en`.
+
+`--fake-printer` replaces real printers with a simulated ET-4800 in memory (`src/SimulatedPrinter.cs`): pads full,
+counters readable, temporary and permanent reset work as on the real device, nothing goes over the network. With
+`--fake-printer locked` the memory is locked as with newer firmware over Wi-Fi. History and backups then go to
+`%TEMP%\InkReset-Simulator`, never to the real data folder. Only together with it, `--no-dry-run` unticks the dry run
+after `--autoconnect`, for screenshots of the red buttons. Example:
+`InkReset.exe --accept-risk --fake-printer --autoconnect --no-dry-run --theme dark`.
 `InkResetProbe.exe <ip>|usb`, `<ip>|usb --info` and `--discover`.
 
 Device data (serial number, MAC, IP) appears in the log, in the clipboard and in saved info files. It only leaves the
