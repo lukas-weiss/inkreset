@@ -80,6 +80,9 @@ computer if you pass it on yourself.
 `.github/workflows/ci.yml` runs everything except the screenshots on every push to `main` and on pull requests. The CI
 runs once a GitHub repository exists; until then it is only prepared.
 
+Test coverage is not measured: the common coverage tools do not fit a plain `csc.exe` build on .NET Framework. Reasons
+and options are in [docs/test-coverage.md](docs/test-coverage.md).
+
 ## Code style, linting and formatting
 
 Style follows Microsoft's "C# Coding Conventions" and ".NET Naming Guidelines" as far as C# 5 allows. Deviations:
