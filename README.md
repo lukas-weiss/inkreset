@@ -50,6 +50,20 @@ Schalter für Tests: `--accept-risk` (überspringt den Haftungsausschluss beim S
 Geräte-Daten (Seriennummer, MAC, IP) erscheinen im Protokoll, in der Zwischenablage und in gespeicherten Info-Dateien. Sie verlassen den Rechner nur, wenn man sie selbst weitergibt.
 `tools/screenshot.ps1` rendert nur das InkReset-Fenster (per `PrintWindow`) in eine PNG-Datei.
 
+## Toolchain und CI
+
+| Was | Werkzeug | Wo |
+|---|---|---|
+| Bauen und Unit-Tests | `./build.sh` mit dem in Windows eingebauten `csc.exe` (C# 5) | WSL; in der CI Git Bash auf Windows |
+| Code-Stil | `tools/lint.sh` (`dotnet format`, .NET SDK 10, Regeln in `.editorconfig`) | WSL, CI |
+| Python-Werkzeug | `python/test.sh` (pytest gegen den Fake-Drucker) | WSL, CI |
+| Shell-Skripte | shellcheck | CI (lokal z. B. `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable build.sh tools/*.sh python/test.sh`) |
+| Architekturdoku | `tools/docs.sh` (Asciidoctor + C4-PlantUML im Docker-Image) | WSL mit Docker, CI |
+| Oberfläche | `tools/screenshot.ps1` (nur das App-Fenster) | Windows, von Hand oder Agent `ulla-ux` |
+
+`.github/workflows/ci.yml` führt alles außer den Screenshots bei jedem Push auf `main` und bei Pull Requests aus.
+Die CI läuft, sobald es ein GitHub-Repo gibt; bis dahin ist sie nur vorbereitet.
+
 ## Code-Stil, Linting und Formatierung
 
 Stil nach den Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“, soweit C# 5 sie zulässt. Abweichungen:

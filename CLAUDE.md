@@ -6,7 +6,8 @@
   camelCase für Parameter, Lokale und private Felder, Allman-Klammern, 4 Leerzeichen), soweit C# 5 sie zulässt.
   Abweichung: private Felder ohne `_`, wie der bestehende Code. Regeln in `.editorconfig`, Prüfung mit
   `tools/lint.sh` (beheben mit `--fix`); braucht das .NET SDK 10 in WSL, siehe README „Code-Stil“.
-- Bauen und testen: `./build.sh` (unter WSL). Er baut Icon, Probe, Tests und GUI und führt die Unit-Tests aus.
+- Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash). Er baut Icon, Probe, Tests und GUI und führt die
+  Unit-Tests aus. CI in `.github/workflows/ci.yml` (Build, Lint, Python, shellcheck, Doku); Übersicht im README.
 - `usb/epson_usb/` ist die Library epson-usb, unverändert; nie von Hand ändern (Prüfsummen in `UPSTREAM.md`).
   `usb/host.py` ist unser Teil. Beides wird in die exe eingebettet und im installierten Python aus dem Speicher geladen.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer

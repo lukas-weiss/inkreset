@@ -36,9 +36,11 @@ Rel(host, fw, "USB")
 [cols="1,3",options="header"]
 |===
 | Schritt | Werkzeug
-| Bauen und testen | `./build.sh` in WSL: kopiert die Quellen in den Windows-Temp-Ordner (`csc.exe` versteht keine `\\wsl$`-Pfade), baut Icon, Probe, Tests und GUI, führt die Unit-Tests aus.
+| Bauen und testen | `./build.sh` in WSL (oder Git Bash unter Windows, so in der CI): kopiert die Quellen in den Windows-Temp-Ordner (`csc.exe` versteht keine `\\wsl$`-Pfade), baut Icon, Probe, Tests und GUI, führt die Unit-Tests aus.
 | Ausliefern | `build.sh` kopiert beide exe nach `%USERPROFILE%\InkReset` (`INKRESET_APP_DIR`); aus `\\wsl.localhost` fragt Windows bei jedem Start nach.
 | Linting | `tools/lint.sh` mit .NET SDK 10 in WSL (<<adr-006>>).
 | Python-Teil | `python/test.sh` gegen den Fake-Drucker.
 | Doku | `tools/docs.sh`: Asciidoctor mit asciidoctor-diagram im Docker-Image, Ausgabe `build/docs/`.
+| Shell-Skripte | shellcheck (in der CI).
+| CI | `.github/workflows/ci.yml` bei Push auf `main` und Pull Requests: Bauen und Unit-Tests auf `windows-latest` mit dem eingebauten `csc.exe`, Linting, Python-Tests, shellcheck und Doku auf `ubuntu-latest`. Die exe und die Doku-HTML werden als Artefakte abgelegt.
 |===

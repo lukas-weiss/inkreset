@@ -1,0 +1,88 @@
+# CI für InkReset: bauen und testen (Windows), Code-Stil, Python-Werkzeug und Architekturdoku.
+# Nie gegen einen echten Drucker: Unit-Tests ohne Netzwerk, Python-Tests gegen den Fake-Drucker.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Bauen und Unit-Tests (Windows, csc.exe)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash   # Git Bash; build.sh erkennt das über cygpath
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5   # für den USB-Ende-zu-Ende-Test gegen den Mock-Drucker von epson-usb
+        with:
+          python-version: "3.12"
+      - name: build.sh
+        run: ./build.sh
+        env:
+          INKRESET_APP_DIR: "-"   # nicht nach %USERPROFILE%\InkReset kopieren
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inkreset-exe
+          path: |
+            dist/InkReset.exe
+            dist/InkResetProbe.exe
+          if-no-files-found: error
+
+  lint:
+    name: Code-Stil (dotnet format)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: tools/lint.sh
+        run: tools/lint.sh
+
+  python:
+    name: Python-Werkzeug (pytest, Fake-Drucker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: python/test.sh
+        run: python/test.sh
+
+  shell:
+    name: Shell-Skripte (shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck build.sh tools/*.sh python/test.sh
+
+  docs:
+    name: Architekturdoku (arc42, Asciidoctor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools/docs.sh
+        run: tools/docs.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arc42-html
+          path: build/docs
+          if-no-files-found: error

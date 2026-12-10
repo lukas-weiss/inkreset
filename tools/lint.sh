@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if ! command -v dotnet >/dev/null; then
-  echo "dotnet nicht gefunden. Installieren: sudo apt install dotnet-sdk-10.0 (siehe README, „Code-Stil“)"
+  echo "dotnet nicht gefunden. Installieren: sudo apt install dotnet-sdk-10.0 (siehe README, Abschnitt Code-Stil)"
   exit 1
 fi
 
