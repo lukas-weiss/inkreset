@@ -1,0 +1,83 @@
+[[bausteine]]
+== Bausteinsicht
+
+=== Container (C4, Ebene 2)
+
+[plantuml,c4-container,svg]
+....
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Container von InkReset
+
+Person(nutzer, "Anwender")
+System_Ext(drucker, "Epson-Drucker")
+
+System_Boundary(sys, "InkReset") {
+  Container(gui, "InkReset.exe", "C# 5, WinForms, .NET Framework 4.x", "GUI: Drucker wählen, lesen, Reset, Wiederherstellen, Verlauf, Hilfe")
+  Container(probe, "InkResetProbe.exe", "C# 5, Konsole", "Test- und Diagnosewerkzeug; liest nur, schreibt nie")
+  Container(host, "USB-Host", "Python ab 3.9, epson-usb + host.py", "Läuft nur bei USB; aus der exe über stdin geladen, leitet OIDs weiter")
+  ContainerDb(db, "verlauf.db", "SQLite (winsqlite3)", "Verlauf echter Aktionen")
+  Container(backups, "Backups", "Textdateien", "EEPROM-Werte vor dem Schreiben")
+}
+Container_Ext(cli, "inkreset-epc", "Python-CLI (python/)", "Wrapper um epson_print_conf mit denselben Schutzregeln; kann denselben Verlauf schreiben")
+
+Rel(nutzer, gui, "bedient")
+Rel(gui, drucker, "liest/schreibt", "SNMP v1, UDP 161")
+Rel(gui, host, "startet, OIDs", "stdin/stdout")
+Rel(host, drucker, "liest/schreibt", "USB")
+Rel(probe, drucker, "liest", "SNMP / USB über Host")
+Rel(gui, db, "schreibt und liest", "P/Invoke")
+Rel(gui, backups, "schreibt vor Reset, liest beim Wiederherstellen")
+Rel(cli, db, "optional, --history-dir")
+@enduml
+....
+
+[cols="1,3",options="header"]
+|===
+| Container | Verantwortung
+| InkReset.exe | Die App für Anwender. Alle Schutzregeln und alle Texte.
+| InkResetProbe.exe | `<ip>\|usb`, `--info`, `--discover`: lesend testen, ohne GUI. Nutzt denselben Kern.
+| USB-Host | Nur die Leitung zum Drucker über USB; keine eigene Logik (<<adr-003>>).
+| verlauf.db, Backups | Im Ordner `InkReset-Daten` neben der exe, sonst `Dokumente\InkReset`; angelegt erst beim ersten echten Reset oder Backup.
+| inkreset-epc | Eigenständiges Kommandozeilenwerkzeug für Fortgeschrittene, nicht Teil der exe.
+|===
+
+=== Komponenten von InkReset.exe (C4, Ebene 3)
+
+[plantuml,c4-komponenten,svg]
+....
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Komponenten von InkReset.exe
+
+System_Ext(drucker, "Epson-Drucker")
+ContainerDb(db, "verlauf.db", "SQLite")
+Container(host, "USB-Host", "Python")
+
+Container_Boundary(gui, "InkReset.exe") {
+  Component(disclaimer, "Disclaimer", "Disclaimer.cs", "Haftungsausschluss vor dem Start")
+  Component(main, "MainForm", "MainForm.cs", "Seiten, Abläufe (Verbinden, Reset, Wiederherstellen), Probelauf, Bestätigung, Protokoll")
+  Component(ui, "Controls, Theme, HelpContent", "Controls.cs, Theme.cs, HelpContent.cs", "Eigene Steuerelemente, Systemdesign, Hilfetext")
+  Component(core, "Core", "Core.cs", "EpsonPrinter, PrinterModel, PrinterStatus, Backup: Befehle, Zähler, Geräteprüfung, Zurücklesen")
+  Component(snmp, "Snmp", "Snmp.cs", "SNMP v1 GET (BER selbst kodiert), Suche im lokalen Netz")
+  Component(usb, "UsbPython", "UsbPython.cs", "PythonRuntime, UsbSnmp: gleiche Schnittstelle wie Snmp, über Python")
+  Component(history, "History", "History.cs", "DataFolder, Verlauf, SQLite per P/Invoke")
+}
+
+Rel(disclaimer, main, "erst nach Bestätigung")
+Rel(main, ui, "nutzt")
+Rel(main, core, "ruft auf")
+Rel(main, history, "schreibt Einträge")
+Rel(core, snmp, "OIDs")
+Rel(usb, snmp, "erbt von")
+Rel(snmp, drucker, "UDP 161")
+Rel(usb, host, "stdin/stdout")
+Rel(history, db, "winsqlite3")
+@enduml
+....
+
+`Core`, `Snmp`, `UsbPython` und `History` kennen keine GUI; sie werden in `InkResetProbe.exe` und in den Unit-Tests
+(`tests/Tests.cs`) wiederverwendet. Die Modellwerte (Adressen der Zähler, Reset-Werte, Schlüssel) stehen in
+`PrinterModel.Known`; neue Modelle kommen dort hinzu.

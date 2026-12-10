@@ -1,0 +1,51 @@
+= InkReset – Architekturdokumentation
+:lang: de
+:toc: left
+:toclevels: 2
+:toc-title: Inhalt
+:sectnums:
+:sectnumlevels: 2
+:icons: font
+:imagesdir: images
+:imagesoutdir: {docdir}/../../build/docs/images
+:plantuml-format: svg
+:source-highlighter: rouge
+:experimental:
+:figure-caption: Abbildung
+:table-caption: Tabelle
+:revdate: 10.12.2026
+
+[WARNING]
+====
+InkReset greift in den Speicher von Epson-Druckern ein. Die Nutzung erfolgt auf eigene Gefahr, es gibt keine
+Garantie, dass es funktioniert oder den Drucker nicht unbrauchbar macht. Details: <<risiken>> und der
+Haftungsausschluss im README.
+====
+
+Gliederung nach https://arc42.org[arc42] (Template von Dr. Peter Hruschka, Dr. Gernot Starke und Mitwirkenden,
+CC BY-SA 4.0), Diagramme nach dem https://c4model.com[C4-Modell] mit
+https://github.com/plantuml-stdlib/C4-PlantUML[C4-PlantUML] (aus der Standardbibliothek von PlantUML).
+
+include::kapitel/01_einfuehrung_und_ziele.adoc[]
+
+include::kapitel/02_randbedingungen.adoc[]
+
+include::kapitel/03_kontextabgrenzung.adoc[]
+
+include::kapitel/04_loesungsstrategie.adoc[]
+
+include::kapitel/05_bausteinsicht.adoc[]
+
+include::kapitel/06_laufzeitsicht.adoc[]
+
+include::kapitel/07_verteilungssicht.adoc[]
+
+include::kapitel/08_querschnittliche_konzepte.adoc[]
+
+include::kapitel/09_architekturentscheidungen.adoc[]
+
+include::kapitel/10_qualitaetsanforderungen.adoc[]
+
+include::kapitel/11_risiken_und_technische_schulden.adoc[]
+
+include::kapitel/12_glossar.adoc[]

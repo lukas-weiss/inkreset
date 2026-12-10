@@ -1,0 +1,20 @@
+[[risiken]]
+== Risiken und technische Schulden
+
+[cols="2,1,4",options="header"]
+|===
+| Risiko | Schwere | Umgang
+| Drucker wird unbrauchbar („Brick“) durch Schreiben ins EEPROM | hoch | Schutzregeln (<<konzepte-schutz>>), Backup und Wiederherstellen, Haftungsausschluss; nur getestete Modellwerte.
+| Nur ein Modell und eine Firmware getestet | hoch | Unbekannte Modelle bekommen keine Reset-Werte; Hinweis „ungetestet“ im Bestätigungsdialog.
+| Tinte läuft aus, weil die Kissen voll bleiben | mittel | Hilfe und Haftungsausschluss weisen darauf hin.
+| Firmware-Updates von Epson sperren weitere Befehle | mittel | Temporärer Reset als Rückfall; USB als zweiter Weg.
+| Ausgang eines Befehls unklar (keine Antwort) | mittel | Eigener Zustand „unklar“, keine Wiederholung, Verlauf.
+| Rechtliches: Lizenzen und Haftung | mittel | Herkunft (EUPL-1.2, MIT) dokumentiert; eine eigene Lizenzdatei fehlt noch.
+|===
+
+=== Technische Schulden
+
+* `MainForm.cs` ist mit rund 1.500 Zeilen groß; Abläufe (Reset, Wiederherstellen) und Seiten ließen sich trennen.
+* Die Oberfläche hat keine automatischen Tests; Screenshots decken nur Startzustände ab. Ein simulierter Drucker
+  (`--fake-printer`) würde Abläufe testbar machen.
+* Keine Code-Signatur: Windows SmartScreen warnt beim Weitergeben der exe.

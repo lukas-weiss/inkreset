@@ -1,0 +1,23 @@
+[[randbedingungen]]
+== Randbedingungen
+
+=== Technisch
+
+[cols="1,3",options="header"]
+|===
+| Randbedingung | Erläuterung
+| Windows 10 oder neuer | Zielplattform; ab Windows 10 gibt es `winsqlite3.dll` im System.
+| .NET Framework 4.x, C# 5 | Gebaut mit dem in Windows eingebauten `csc.exe`. Kein `$"…"`, kein `?.`, kein `nameof`, keine `=>`-Member. Warnungen sind Fehler.
+| Keine fremden Abhängigkeiten in der exe | Nur Framework-Assemblies und Windows-DLLs. epson-usb und `host.py` sind eingebettete Ressourcen, keine DLLs.
+| SNMP v1, Community `public` | So spricht die Firmware; nur GET, die Epson-Befehle stecken in der OID.
+| USB nur mit Python ab 3.9 | Optional. Ohne Python geht alles über WLAN.
+| Entwicklung unter WSL | `build.sh` ruft `csc.exe` über Windows-Interop auf; Linting mit .NET SDK 10 in WSL.
+|===
+
+=== Organisatorisch und rechtlich
+
+* Privates Projekt eines Autors, kein Remote (Stand 12/2026).
+* Protokoll, Schlüssel und EEPROM-Adressen aus https://github.com/Ircama/epson_print_conf[epson_print_conf]
+  (EUPL-1.2); die Library https://pypi.org/project/epson-usb/[epson-usb] (MIT) liegt unverändert in `usb/epson_usb/`.
+* Nur ein Modell (ET-4800) ist getestet; weitere Modelle brauchen eigene Werte und eigene Tests.
+* Haftungsausschluss bei jedem Start (<<adr-007>>).

@@ -9,3 +9,6 @@ __pycache__/
 # Linting (tools/lint.sh)
 tools/lint/bin/
 tools/lint/obj/
+
+# Doku (tools/docs.sh)
+build/

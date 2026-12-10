@@ -20,3 +20,6 @@
   `python/inkreset_epc/_vendor/` nie von Hand ändern (Prüfsummen in `UPSTREAM.md`). Auch hier am echten Drucker
   nur lesen: `status`, `info`, `levels`, Probeläufe ohne `--execute`.
 - Kein Remote einrichten, kein GitHub-Repo anlegen.
+- Architektur: `docs/arc42/` (AsciiDoc, C4-PlantUML aus der PlantUML-Standardbibliothek, kein `!include` aus dem
+  Netz). Bei Änderungen an Aufbau, Abläufen oder Entscheidungen das passende Kapitel bzw. einen ADR in Kapitel 9
+  nachziehen; bauen und prüfen mit `tools/docs.sh` (Docker).

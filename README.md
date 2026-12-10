@@ -52,8 +52,9 @@ Geräte-Daten (Seriennummer, MAC, IP) erscheinen im Protokoll, in der Zwischenab
 
 ## Code-Stil, Linting und Formatierung
 
-Stil nach den Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“, soweit C# 5 sie zulässt. Einzige
-Abweichung: private Felder ohne `_` (camelCase wie im bestehenden Code). Die Regeln stehen in `.editorconfig`.
+Stil nach den Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“, soweit C# 5 sie zulässt. Abweichungen:
+private Felder ohne `_` (camelCase wie im bestehenden Code), `private static readonly` ohne `s_` in PascalCase, und
+kurze Objekt-Initialisierer dürfen mehrere Eigenschaften in einer Zeile haben. Die Regeln stehen in `.editorconfig`.
 
 Prüfen: `tools/lint.sh`, beheben: `tools/lint.sh --fix`. Das Skript ruft `dotnet format` für
 `tools/lint/InkReset.Lint.csproj` auf. Dieses Projekt dient nur der Prüfung; gebaut wird weiter mit `csc.exe`.
@@ -76,6 +77,13 @@ vollständig analysieren, ohne ihn auszuführen. Mit `LangVersion 5` meldet der 
 - .NET 11 (November 2026) ist eine STS-Version und für Ubuntu 24.04 noch nicht im Archiv. Für `dotnet format` bringt
   sie hier nichts: Wir prüfen C# 5 gegen .NET Framework 4.8, neue Sprach- und Laufzeitfunktionen nutzen wir nicht.
 - Wechsel auf die nächste LTS (.NET 12, voraussichtlich November 2027) spätestens vor dem Support-Ende 2028.
+
+## Architekturdokumentation
+
+`docs/arc42/` enthält die Architektur nach [arc42](https://arc42.org) in AsciiDoc, mit Diagrammen nach dem
+[C4-Modell](https://c4model.com) (C4-PlantUML). Bauen: `tools/docs.sh` (braucht Docker), Ergebnis
+`build/docs/index.html`. Das Skript nutzt das offizielle Image `asciidoctor/docker-asciidoctor`; die Diagramme werden
+lokal gerendert, nichts geht an fremde Server. Dasselbe Image kann später eine GitHub Action für GitHub Pages nutzen.
 
 ## Herkunft der Daten
 

@@ -1,0 +1,57 @@
+[[konzepte]]
+== Querschnittliche Konzepte
+
+[[konzepte-schutz]]
+=== Schutzregeln für den Drucker
+
+Gelten für GUI, USB und das Python-Werkzeug gleichermaßen:
+
+. *Probelauf zuerst.* Der Haken ist beim Start gesetzt und wird bei einem anderen Gerät wieder gesetzt. Im Probelauf
+  wird nur gelesen; das Protokoll zeigt, was gesendet würde.
+. *Bestätigung* mit Ziel, Seriennummer und (beim Wiederherstellen) jeder Änderung im Dialog selbst.
+. *Backup* vor dem dauerhaften Reset; Wiederherstellen nur bei gleichem Modell und gleicher Seriennummer.
+. *Geräteprüfung vor jedem Byte*: Antwortet unter der Adresse ein anderes Gerät, wird abgebrochen.
+. *Zurücklesen* jedes geschriebenen Bytes; verwirft die Firmware den Wert, ist das ein Fehler.
+. *Temporärer Reset genau einmal*, ohne automatische Wiederholung.
+. *„Unklar“ als eigener Ausgang*, wenn die Antwort fehlt: nicht wiederholen, erst neu verbinden und nachsehen.
+. *Kein Abbruch mittendrin*: Das Fenster lässt sich während des Schreibens nicht schließen.
+
+=== Fehlerbehandlung
+
+Eigene Ausnahmen trennen die Ausgänge: `WriteNotAppliedException` (abgelehnt oder verworfen, sicher nicht
+geschrieben), `WriteUnclearException` und `TempResetUnclearException` (Ausgang unbekannt), `NotSentException` (USB:
+sicher nicht gesendet). Die GUI zeigt zu jedem Ausgang einen Hinweis mit dem nächsten Schritt; der Verlauf speichert
+den Ausgang als „erledigt“, „fehlgeschlagen“ oder „unklar“.
+
+=== Datenhaltung
+
+* Ordner `InkReset-Daten` neben der exe (portabel); ist er nicht beschreibbar oder gibt es `Dokumente\InkReset`
+  schon, dann dort. Lesen und Schreiben nutzen immer denselben Ordner.
+* Verlauf: SQLite, ein Eintrag je Transaktion (ganz oder gar nicht), mit Rohantwort sowie Zustand vorher und nachher.
+  Nachträge von Hand sind als „nachgetragen“ markiert.
+* Gerätedaten (Seriennummer, MAC, IP) verlassen den Rechner nur, wenn der Anwender sie selbst weitergibt.
+
+=== Oberfläche
+
+* Deutsch, Du-Form, ohne Fachbegriffe; Hilfe-Seite in der App.
+* Systemdesign: hell, dunkel, Akzentfarbe und hoher Kontrast aus Windows, Wechsel zur Laufzeit; eigene
+  Steuerelemente im Stil von Windows 11 (`Controls.cs`).
+* Tastatur und Screenreader: Fokusrahmen, Tab-Reihenfolge, `AccessibleName` für die Reiter.
+* Haftungsausschluss bei jedem Start (<<adr-007>>).
+
+=== Test
+
+[cols="1,3",options="header"]
+|===
+| Ebene | Umsetzung
+| Unit-Tests | `tests/Tests.cs`, eigener Runner ohne Framework, ohne Drucker und Netzwerk; laufen in jedem `build.sh`.
+| USB Ende zu Ende | Gegen den Mock-Drucker von epson-usb im installierten Python; ohne Python übersprungen.
+| Python-Werkzeug | `python/test.sh` (pytest) gegen den Fake-Drucker.
+| Am echten Drucker | Nur lesend: `InkResetProbe.exe <ip> [--info]`, `--discover`. Schreiben nur durch den Anwender.
+| Oberfläche | Screenshots nur vom App-Fenster (`tools/screenshot.ps1`) mit Testschaltern, hell und dunkel; Agent `ulla-ux` bedient die App nicht.
+|===
+
+=== Code-Stil
+
+Microsoft C# Coding Conventions, soweit C# 5 sie zulässt; Regeln in `.editorconfig`, Prüfung mit `tools/lint.sh`
+(<<adr-006>>).

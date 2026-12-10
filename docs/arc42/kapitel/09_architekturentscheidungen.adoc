@@ -1,0 +1,65 @@
+[[entscheidungen]]
+== Architekturentscheidungen
+
+Jede Entscheidung kurz im Format Kontext, Entscheidung, Konsequenzen.
+
+[[adr-001]]
+=== ADR-001: Bauen mit dem eingebauten `csc.exe` (C# 5)
+
+Kontext:: Die App soll ohne Installation laufen und ohne SDK baubar sein.
+Entscheidung:: .NET Framework 4.x, das in Windows steckt; gebaut mit `csc.exe` aus `Framework64\v4.0.30319`.
+Konsequenzen:: Keine Laufzeit-Installation beim Anwender. Nur Sprachstand C# 5, keine NuGet-Pakete, kein
+  Test-Framework (eigener Runner). Warnungen sind Fehler.
+
+[[adr-002]]
+=== ADR-002: SNMP v1 selbst kodiert
+
+Kontext:: Gebraucht wird nur SNMP v1 GET; eine Bibliothek wäre eine fremde DLL.
+Entscheidung:: BER-Kodierung und GET in `Snmp.cs` selbst geschrieben, ebenso die Suche im lokalen Netz.
+Konsequenzen:: Kleine, vollständig getestete Implementierung; kein SET, kein v2c/v3 (braucht die Firmware nicht).
+
+[[adr-003]]
+=== ADR-003: USB über epson-usb im installierten Python, aus dem Speicher geladen
+
+Kontext:: Neuere Firmware sperrt EEPROM-Befehle über WLAN, über USB gehen sie teils noch. Ein USB-Stack für das
+  D4-Protokoll in C# wäre groß; epson-usb gibt es fertig (MIT).
+Entscheidung:: epson-usb (unverändert) und `host.py` als Ressourcen in der exe. InkReset startet `python -I` und
+  schickt beides über stdin; nichts wird entpackt oder installiert. `host.py` leitet nur OIDs weiter, alle Schutzregeln
+  bleiben in InkReset (`UsbSnmp` erbt von `Snmp`).
+Konsequenzen:: USB nur, wenn Python ab 3.9 installiert ist. Die Library bleibt unverändert (Prüfsummen in
+  `UPSTREAM.md`), Updates sind ein Austausch der Dateien.
+
+[[adr-004]]
+=== ADR-004: Verlauf in SQLite über `winsqlite3.dll`
+
+Kontext:: Der Verlauf soll auch bei Absturz oder Stromausfall konsistent bleiben; vorher war er eine Textdatei.
+Entscheidung:: Windows-eigenes `winsqlite3.dll` (ab Windows 10, nur aus System32 geladen) per P/Invoke; ein
+  Eintrag je Transaktion. Das Python-Werkzeug nutzt dasselbe Schema.
+Konsequenzen:: Keine fremde DLL; Windows 7/8 nicht unterstützt. Schema-Erweiterung beim nächsten Schreiben.
+
+[[adr-005]]
+=== ADR-005: Daten neben der exe, angelegt erst bei Bedarf
+
+Kontext:: Portabel nutzbar, aber nicht in fremde Ordner schreiben.
+Entscheidung:: `InkReset-Daten` neben der exe, sonst `Dokumente\InkReset`; erst beim ersten echten Reset oder Backup
+  angelegt. Lesen und Schreiben entscheiden einmal gemeinsam.
+Konsequenzen:: Bis dahin schreibt InkReset nichts auf die Platte; deshalb wird auch die Bestätigung des
+  Haftungsausschlusses nicht gespeichert (<<adr-007>>).
+
+[[adr-006]]
+=== ADR-006: Linting mit .NET SDK 10 in WSL, nur zur Prüfung
+
+Kontext:: `csc.exe` kann weder formatieren noch Stilregeln prüfen.
+Entscheidung:: `dotnet format` über ein Hilfsprojekt (`net48`, `LangVersion 5`, Referenz-Assemblies aus NuGet) mit
+  dem .NET SDK 10 (LTS bis 11/2028) aus dem Ubuntu-Archiv in WSL. Gebaut wird weiter mit `csc.exe`.
+Konsequenzen:: Stil und C#-5-Syntax werden geprüft; das SDK bleibt Entwicklerwerkzeug. Begründung im Detail im README,
+  Abschnitt „Code-Stil“.
+
+[[adr-007]]
+=== ADR-007: Haftungsausschluss bei jedem Start
+
+Kontext:: Ein Reset kann den Drucker unbrauchbar machen; es gibt keine Garantie.
+Entscheidung:: Vor dem Hauptfenster ein Dialog mit den Risiken; „Weiter“ erst nach dem Haken „auf eigene Gefahr“.
+  Ohne Bestätigung endet die App. `--accept-risk` überspringt ihn nur für Tests und Screenshots.
+Konsequenzen:: Der Hinweis erscheint jedes Mal, weil nichts gespeichert wird (<<adr-005>>). Rechtlich ersetzt er keine
+  Lizenz mit Gewährleistungsausschluss.

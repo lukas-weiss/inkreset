@@ -1,0 +1,36 @@
+[[ziele]]
+== Einführung und Ziele
+
+Epson-Drucker zählen mit, wie viel Tinte beim Reinigen der Druckköpfe in die Tintenkissen läuft. Erreicht der Zähler
+einen Grenzwert, sperrt der Drucker. InkReset liest diesen Zähler aus und setzt ihn zurück, über WLAN (SNMP) oder über
+das USB-Kabel. Zielgruppe sind Laien mit einem eigenen Drucker; getestet ist ein EcoTank ET-4800 (Firmware XD13Q2).
+
+=== Aufgabenstellung
+
+* Drucker finden: in Windows eingerichtete Epson-Drucker übernehmen, im lokalen Netz suchen, IP von Hand.
+* Zustand lesen: Tintenkissen, Tinte, Seitenzähler, Warnungen, alle Druckerinfos (nur lesend).
+* *Temporärer Reset*: Epsons eingebauter Befehl `rw`, hebt die Sperre bis zum nächsten Ausschalten auf.
+* *Dauerhafter Reset*: Zähler im EEPROM auf null schreiben, mit Backup vorher.
+* *Wiederherstellen* aus einem Backup.
+* Verlauf aller echten Aktionen mit Zustand vorher und nachher.
+
+=== Qualitätsziele
+
+[cols="1,2,5",options="header"]
+|===
+| Prio | Ziel | Bedeutung
+| 1 | Schutz des Druckers | Nichts wird unbeabsichtigt gesendet. Jede schreibende Aktion ist erst Probelauf, wird bestätigt, gesichert, je Byte gegen die Seriennummer geprüft und zurückgelesen.
+| 2 | Verständlichkeit | Deutsch, Du-Form, ohne Fachbegriffe; jeder Zustand sagt, was als Nächstes zu tun ist.
+| 3 | Ohne Installation | Eine exe, nur was in Windows steckt; keine fremden DLLs, kein Installer, nichts wird entpackt.
+| 4 | Nachvollziehbarkeit | Jede echte Aktion landet mit Rohantwort im Verlauf, auch fehlgeschlagene oder unklare.
+|===
+
+=== Stakeholder
+
+[cols="1,3",options="header"]
+|===
+| Rolle | Erwartung
+| Anwender (Laie) | Drucker wieder benutzen, ohne ihn zu beschädigen; klare Hinweise, was passiert.
+| Autor und Entwickler | Wartbarer Code mit Bordmitteln von Windows; nachvollziehbare Entscheidungen.
+| KI-Agenten (Claude Code) | Feste Regeln (`CLAUDE.md`): am echten Drucker nur lesen, Tests gegen Fake-Drucker.
+|===
