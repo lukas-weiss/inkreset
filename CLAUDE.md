@@ -19,7 +19,10 @@
 - Dokumentation auf Englisch: README-Dateien, `docs/` (arc42), `UPSTREAM.md`. Ausnahme: die Anleitung gibt es auf Deutsch
   und Englisch (`docs/guide/de`, `docs/guide/en`); beide gemeinsam ändern. Deutsch bleiben Oberfläche, Hilfe in der
   App, Ausgaben des Python-Werkzeugs, Code-Kommentare, Commit-Nachrichten, `CLAUDE.md` und `.claude/agents/`.
-- Oberfläche auf Deutsch, Du-Form, für Laien verständlich. Hell und Dunkel prüfen (`--theme dark|light`).
+- Oberfläche auf Deutsch (Du-Form) und Englisch, für Laien verständlich. Jeder sichtbare Text als Paar
+  `Lang.T("Deutsch", "English")`; nie nur eine Sprache. Aktion und Ergebnis im Verlauf bleiben deutsch gespeichert
+  (`History.TempReset` usw.), angezeigt über `History.Show`. Hell und Dunkel sowie beide Sprachen prüfen
+  (`--theme dark|light`, `--lang de|en`).
 - `python/`: Wrapper um epson_print_conf (Python 3.9+). Tests mit `python/test.sh`, nur gegen den Fake-Drucker.
   `python/inkreset_epc/_vendor/` nie von Hand ändern (Prüfsummen in `UPSTREAM.md`). Auch hier am echten Drucker
   nur lesen: `status`, `info`, `levels`, Probeläufe ohne `--execute`.

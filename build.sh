@@ -54,13 +54,13 @@ while IFS= read -r f; do
 done < <(cd "$OLDPWD" && find usb/epson_usb -name '*.py' | sort)
 common=(/optimize+ /platform:anycpu /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll)
 # 2. Konsolen-Werkzeug (nur lesen)
-csc "${common[@]}" /target:exe /out:InkResetProbe.exe "${usb_res[@]}" Core.cs Snmp.cs UsbPython.cs History.cs Probe.cs
+csc "${common[@]}" /target:exe /out:InkResetProbe.exe "${usb_res[@]}" Core.cs Snmp.cs UsbPython.cs History.cs Lang.cs Probe.cs
 # 3. GUI: alle Quellen aus src/ ausser dem Konsolenprogramm
 mapfile -t gui_sources < <(cd "$OLDPWD" && find src -maxdepth 1 -name '*.cs' ! -name Probe.cs -printf '%f\n' | sort)
 csc "${common[@]}" "${usb_res[@]}" /target:winexe /out:InkReset.exe /win32icon:InkReset.ico /win32manifest:app.manifest \
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll "${gui_sources[@]}"
 # 4. Unit-Tests (Kern ohne GUI) bauen und ausfuehren; ein Fehler bricht den Build ab
-csc "${common[@]}" /target:exe /out:InkResetTests.exe "${usb_res[@]}" Core.cs Snmp.cs UsbPython.cs History.cs Tests.cs
+csc "${common[@]}" /target:exe /out:InkResetTests.exe "${usb_res[@]}" Core.cs Snmp.cs UsbPython.cs History.cs Lang.cs Tests.cs
 if ! ./InkResetTests.exe | tr -d '\r'; then echo "Unit-Tests fehlgeschlagen"; exit 1; fi
 cd - >/dev/null
 

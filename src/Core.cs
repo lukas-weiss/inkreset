@@ -15,13 +15,15 @@ namespace InkReset
 {
     public class WasteCounter
     {
-        public string Name;
+        readonly string[] name;   // Deutsch, Englisch
         public int[] Addresses;   // niederwertigstes Byte zuerst
         public double Divider;    // Rohwert / Divider = Prozent
-        public WasteCounter(string name, int[] addresses, double divider)
+        public WasteCounter(string nameDe, string nameEn, int[] addresses, double divider)
         {
-            Name = name; Addresses = addresses; Divider = divider;
+            name = new[] { nameDe, nameEn }; Addresses = addresses; Divider = divider;
         }
+
+        public string Name { get { return Lang.T(name); } }
     }
 
     public class PrinterModel
@@ -42,9 +44,9 @@ namespace InkReset
                 WriteKey = "Maribaya",
                 Counters = new[]
                 {
-                    new WasteCounter("Haupt-Tintenkissen", new[] { 48, 49, 47 }, 63.46),
-                    new WasteCounter("Randlos-Tintenkissen", new[] { 50, 51, 47 }, 34.16),
-                    new WasteCounter("Drittes Tintenkissen", new[] { 252, 253, 254 }, 13.0),
+                    new WasteCounter("Haupt-Tintenkissen", "Main ink pad", new[] { 48, 49, 47 }, 63.46),
+                    new WasteCounter("Randlos-Tintenkissen", "Borderless ink pad", new[] { 50, 51, 47 }, 34.16),
+                    new WasteCounter("Drittes Tintenkissen", "Third ink pad", new[] { 252, 253, 254 }, 13.0),
                 },
                 ResetValues = new List<KeyValuePair<int, byte>>
                 {
@@ -126,9 +128,9 @@ namespace InkReset
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             Match m = Regex.Match(txt, "EE:([0-9A-Fa-f]{4})([0-9A-Fa-f]{2})");
             if (!m.Success)
-                throw new IOException("Adresse " + addr + " nicht lesbar (Antwort: " + Printable(txt) + "). Falscher Schlüssel oder gesperrte Firmware?");
+                throw new IOException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" nicht lesbar (Antwort: ", " not readable (reply: ") + Printable(txt) + Lang.T("). Falscher Schlüssel oder gesperrte Firmware?", "). Wrong key or locked firmware?"));
             if (Convert.ToInt32(m.Groups[1].Value, 16) != addr)
-                throw new IOException("Drucker meldet andere Adresse als angefragt (" + Convert.ToInt32(m.Groups[1].Value, 16) + " statt " + addr + ").");
+                throw new IOException(Lang.T("Drucker meldet andere Adresse als angefragt (", "Printer reports a different address than requested (") + Convert.ToInt32(m.Groups[1].Value, 16) + Lang.T(" statt ", " instead of ") + addr + ").");
             return Convert.ToByte(m.Groups[2].Value, 16);
         }
 
@@ -138,7 +140,7 @@ namespace InkReset
 
         static string Reply(byte[] r)
         {
-            if (r == null) return "(keine Daten)";
+            if (r == null) return Lang.T("(keine Daten)", "(no data)");
             string hex = BitConverter.ToString(r.Take(300).ToArray()).Replace("-", " ") + (r.Length > 300 ? " …" : "");
             return Printable(Encoding.ASCII.GetString(r)) + "\nHex: " + hex;
         }
@@ -149,10 +151,10 @@ namespace InkReset
             LastReply = Reply(r);
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!txt.Contains(":OK;"))
-                throw new WriteNotAppliedException("Schreiben an Adresse " + addr + " abgelehnt (Antwort: " + Printable(txt) + ").");
+                throw new WriteNotAppliedException(Lang.T("Schreiben an Adresse ", "Write to address ") + addr + Lang.T(" abgelehnt (Antwort: ", " rejected (reply: ") + Printable(txt) + ").");
             byte back = ReadByte(addr);
             if (back != value)
-                throw new WriteNotAppliedException("Adresse " + addr + " zeigt nach dem Schreiben " + back + " statt " + value + ". Die Firmware hat den Wert verworfen.");
+                throw new WriteNotAppliedException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" zeigt nach dem Schreiben ", " shows ") + back + Lang.T(" statt ", " instead of ") + value + Lang.T(". Die Firmware hat den Wert verworfen.", " after writing. The firmware discarded the value."));
         }
 
         public double ReadPercent(WasteCounter c)
@@ -182,11 +184,11 @@ namespace InkReset
         // Prueft vor dem Schreiben, ob unter der IP noch dasselbe Geraet antwortet (Seriennummer).
         public void CheckSameDevice(string expectedSerial)
         {
-            if (string.IsNullOrEmpty(expectedSerial)) throw new IOException("Die Seriennummer des Druckers ist unbekannt. Bitte neu verbinden.");
+            if (string.IsNullOrEmpty(expectedSerial)) throw new IOException(Lang.T("Die Seriennummer des Druckers ist unbekannt. Bitte neu verbinden.", "The printer's serial number is unknown. Please reconnect."));
             PrinterStatus now = ReadStatus();
             if (now.SerialRaw != expectedSerial)
-                throw new IOException("Unter " + Snmp.Target + " antwortet jetzt ein anderes Gerät (Seriennummer " + (now.Serial ?? "?") +
-                                      " statt " + expectedSerial + "). Abgebrochen, bitte neu verbinden.");
+                throw new IOException(Lang.T("Unter ", "At ") + Snmp.Target + Lang.T(" antwortet jetzt ein anderes Gerät (Seriennummer ", " a different device now answers (serial number ") + (now.Serial ?? "?") +
+                                      Lang.T(" statt ", " instead of ") + expectedSerial + Lang.T("). Abgebrochen, bitte neu verbinden.", "). Cancelled, please reconnect."));
         }
 
         // Epsons eingebauter "temporaerer Reset" (rw). Braucht nur die Seriennummer, kein
@@ -210,19 +212,19 @@ namespace InkReset
             try { r = Snmp.Get(CtrlOid("rw", TempResetPayload(serial)), 0); }
             catch (NotSentException ex)
             {
-                LastReply = "(nicht gesendet)";
-                throw new IOException("Der temporäre Reset wurde nicht gesendet: " + ex.Message + " Du kannst es nach „Neu verbinden“ erneut versuchen.");
+                LastReply = Lang.T("(nicht gesendet)", "(not sent)");
+                throw new IOException(Lang.T("Der temporäre Reset wurde nicht gesendet: ", "The temporary reset was not sent: ") + ex.Message + Lang.T(" Du kannst es nach „Neu verbinden“ erneut versuchen.", " You can try again after “Reconnect”."));
             }
             catch (IOException)
             {
-                LastReply = "(keine Antwort)";
-                throw new TempResetUnclearException("Der Drucker hat auf den temporären Reset nicht geantwortet. Ob er angekommen ist, ist unklar. " +
-                    "Bitte nicht sofort wiederholen und den Drucker nicht ausschalten: Klicke auf „Neu verbinden“ und sieh nach, ob das Kissen jetzt „nicht voll“ meldet und sich der Reset-Zähler erhöht hat.");
+                LastReply = Lang.T("(keine Antwort)", "(no reply)");
+                throw new TempResetUnclearException(Lang.T("Der Drucker hat auf den temporären Reset nicht geantwortet. Ob er angekommen ist, ist unklar. ", "The printer did not answer the temporary reset. It is unclear whether it arrived. ") +
+                    Lang.T("Bitte nicht sofort wiederholen und den Drucker nicht ausschalten: Klicke auf „Neu verbinden“ und sieh nach, ob das Kissen jetzt „nicht voll“ meldet und sich der Reset-Zähler erhöht hat.", "Do not repeat it right away and do not switch the printer off: click “Reconnect” and check whether the pad now reports “not full” and the reset counter has gone up."));
             }
             LastReply = Reply(r);
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
             if (!(txt.Contains("rw:") && txt.Contains(":OK;")))
-                throw new IOException("Der Drucker hat den temporären Reset nicht bestätigt (Antwort: " + Printable(txt) + ").");
+                throw new IOException(Lang.T("Der Drucker hat den temporären Reset nicht bestätigt (Antwort: ", "The printer did not confirm the temporary reset (reply: ") + Printable(txt) + ").");
         }
 
         // ---- Alles, was der Drucker ueber sich verraet (nur lesend)
@@ -230,57 +232,57 @@ namespace InkReset
         public List<InfoSection> CollectInfo()
         {
             var list = new List<InfoSection>();
-            var dev = new InfoSection("Gerät");
+            var dev = new InfoSection(Lang.T("Gerät", "Device"));
             dev.Add(Snmp.TargetLabel, Snmp.Target);
-            dev.AddOid(Snmp, "Modell", "1.3.6.1.2.1.25.3.2.1.3.1");
-            dev.AddOid(Snmp, "Systembeschreibung", "1.3.6.1.2.1.1.1.0");
-            dev.AddOid(Snmp, "Gerätename im Netz", "1.3.6.1.2.1.1.5.0");
-            dev.AddOid(Snmp, "Epson-Druckername", "1.3.6.1.4.1.1248.1.2.2.1.1.1.2.1");
-            dev.AddOid(Snmp, "MAC-Adresse", "1.3.6.1.2.1.2.2.1.6.1");
-            dev.AddOid(Snmp, "Laufzeit seit Einschalten", "1.3.6.1.2.1.1.3.0");
-            dev.AddOid(Snmp, "Gedruckte Seiten gesamt", "1.3.6.1.2.1.43.10.2.1.4.1.1");
+            dev.AddOid(Snmp, Lang.T("Modell", "Model"), "1.3.6.1.2.1.25.3.2.1.3.1");
+            dev.AddOid(Snmp, Lang.T("Systembeschreibung", "System description"), "1.3.6.1.2.1.1.1.0");
+            dev.AddOid(Snmp, Lang.T("Gerätename im Netz", "Network name"), "1.3.6.1.2.1.1.5.0");
+            dev.AddOid(Snmp, Lang.T("Epson-Druckername", "Epson printer name"), "1.3.6.1.4.1.1248.1.2.2.1.1.1.2.1");
+            dev.AddOid(Snmp, Lang.T("MAC-Adresse", "MAC address"), "1.3.6.1.2.1.2.2.1.6.1");
+            dev.AddOid(Snmp, Lang.T("Laufzeit seit Einschalten", "Uptime since power on"), "1.3.6.1.2.1.1.3.0");
+            dev.AddOid(Snmp, Lang.T("Gedruckte Seiten gesamt", "Total printed pages"), "1.3.6.1.2.1.43.10.2.1.4.1.1");
             dev.Add("Firmware", Try(() => ReadFirmware()));
-            dev.AddOid(Snmp, "IEEE-1284-Geräte-ID", "1.3.6.1.4.1.11.2.3.9.1.1.7.0");
+            dev.AddOid(Snmp, Lang.T("IEEE-1284-Geräte-ID", "IEEE 1284 device ID"), "1.3.6.1.4.1.11.2.3.9.1.1.7.0");
             list.Add(dev);
 
-            var st = new InfoSection("Status (Statusblock des Druckers)");
+            var st = new InfoSection(Lang.T("Status (Statusblock des Druckers)", "Status (printer status block)"));
             PrinterStatus status = null;
-            try { status = ReadStatus(); } catch (Exception e) { st.Add("Statusblock", "Fehler: " + e.Message); }
+            try { status = ReadStatus(); } catch (Exception e) { st.Add(Lang.T("Statusblock", "Status block"), Lang.T("Fehler: ", "Error: ") + e.Message); }
             if (status != null && status.Valid)
             {
-                st.Add("Zustand", status.StatusText);
-                st.Add("Fehler", status.ErrorText);
-                st.Add("Seriennummer", status.Serial ?? "(nicht gemeldet)");
-                foreach (var ink in status.Inks) st.Add("Tinte " + ink.Key, ink.Value + " %");
-                st.Add("Warnungen", status.Warnings.Count == 0 ? "keine" : string.Join(", ", status.Warnings));
+                st.Add(Lang.T("Zustand", "State"), status.StatusText);
+                st.Add(Lang.T("Fehler", "Error"), status.ErrorText);
+                st.Add(Lang.T("Seriennummer", "Serial number"), status.Serial ?? Lang.T("(nicht gemeldet)", "(not reported)"));
+                foreach (var ink in status.Inks) st.Add(Lang.T("Tinte ", "Ink ") + ink.Key, ink.Value + " %");
+                st.Add(Lang.T("Warnungen", "Warnings"), status.Warnings.Count == 0 ? Lang.T("keine", "none") : string.Join(", ", status.Warnings));
                 foreach (var b in status.Boxes)
-                    st.Add("Tintenkissen " + b.Index, b.StateText + (b.ResetCount >= 0 ? ", bisher " + MaintenanceBox.ResetsText(b.ResetCount) : ""));
+                    st.Add(Lang.T("Tintenkissen ", "Ink pad ") + b.Index, b.StateText + (b.ResetCount >= 0 ? Lang.T(", bisher ", ", so far ") + MaintenanceBox.ResetsText(b.ResetCount) : ""));
                 if (status.PaperCounts != null)
                 {
-                    st.Add("Blätter gesamt", status.PaperCounts[0].ToString("N0"));
-                    st.Add("Seiten gesamt", status.PaperCounts[1].ToString("N0"));
-                    st.Add("Seiten farbig / schwarzweiß", status.PaperCounts[2].ToString("N0") + " / " + status.PaperCounts[3].ToString("N0"));
-                    st.Add("Leerseiten", status.PaperCounts[4].ToString("N0"));
+                    st.Add(Lang.T("Blätter gesamt", "Total sheets"), status.PaperCounts[0].ToString("N0"));
+                    st.Add(Lang.T("Seiten gesamt", "Total pages"), status.PaperCounts[1].ToString("N0"));
+                    st.Add(Lang.T("Seiten farbig / schwarzweiß", "Pages colour / black and white"), status.PaperCounts[2].ToString("N0") + " / " + status.PaperCounts[3].ToString("N0"));
+                    st.Add(Lang.T("Leerseiten", "Blank pages"), status.PaperCounts[4].ToString("N0"));
                 }
-                if (status.CleaningTime != int.MinValue) st.Add("Reinigungszeit (Rohwert)", status.CleaningTime.ToString());
+                if (status.CleaningTime != int.MinValue) st.Add(Lang.T("Reinigungszeit (Rohwert)", "Cleaning time (raw value)"), status.CleaningTime.ToString());
                 if (status.InkReplacements != null)
-                    st.Add("Tintenwechsel S/C/M/Y (unbestätigt)", string.Join(" / ", status.InkReplacements));
+                    st.Add(Lang.T("Tintenwechsel S/C/M/Y (unbestätigt)", "Ink changes K/C/M/Y (unconfirmed)"), string.Join(" / ", status.InkReplacements));
                 if (status.MaintenanceBoxReplacements >= 0)
-                    st.Add("Wartungsbox-Wechsel (unbestätigt)", status.MaintenanceBoxReplacements.ToString());
+                    st.Add(Lang.T("Wartungsbox-Wechsel (unbestätigt)", "Maintenance box changes (unconfirmed)"), status.MaintenanceBoxReplacements.ToString());
             }
-            else if (status != null) st.Add("Statusblock", "keine gültige Antwort");
+            else if (status != null) st.Add(Lang.T("Statusblock", "Status block"), Lang.T("keine gültige Antwort", "no valid reply"));
             list.Add(st);
 
-            var acc = new InfoSection("Zugriff für InkReset");
-            acc.Add("Modell bekannt", Model != null ? "ja (" + Model.Name + ")" : "nein");
+            var acc = new InfoSection(Lang.T("Zugriff für InkReset", "Access for InkReset"));
+            acc.Add(Lang.T("Modell bekannt", "Model known"), Model != null ? Lang.T("ja (", "yes (") + Model.Name + ")" : Lang.T("nein", "no"));
             if (Model != null)
             {
                 try
                 {
                     foreach (var c in Model.Counters) acc.Add(c.Name + " (EEPROM)", ReadPercent(c).ToString("0.00") + " %");
-                    acc.Add("EEPROM über Netzwerk", "lesbar");
+                    acc.Add(Lang.T("EEPROM über Netzwerk", "EEPROM over the network"), Lang.T("lesbar", "readable"));
                 }
-                catch (Exception e) { acc.Add("EEPROM über Netzwerk", "gesperrt (" + e.Message + ")"); }
+                catch (Exception e) { acc.Add(Lang.T("EEPROM über Netzwerk", "EEPROM over the network"), Lang.T("gesperrt (", "locked (") + e.Message + ")"); }
             }
             list.Add(acc);
             return list;
@@ -288,8 +290,8 @@ namespace InkReset
 
         static string Try(Func<string> f)
         {
-            try { return f() ?? "(keine Antwort)"; }
-            catch (Exception e) { return "Fehler: " + e.Message; }
+            try { return f() ?? Lang.T("(keine Antwort)", "(no reply)"); }
+            catch (Exception e) { return Lang.T("Fehler: ", "Error: ") + e.Message; }
         }
 
         // Geraeteantwort fuer Meldungen: nur druckbar und gekuerzt, eine riesige Antwort darf das Protokoll nicht fluten
@@ -299,7 +301,7 @@ namespace InkReset
             var sb = new StringBuilder();
             foreach (char ch in s)
             {
-                if (sb.Length >= max) { sb.Append(" … (" + s.Length + " Zeichen)"); break; }
+                if (sb.Length >= max) { sb.Append(" … (" + s.Length + Lang.T(" Zeichen)", " characters)")); break; }
                 sb.Append(ch >= 32 && ch < 127 ? ch.ToString() : "\\x" + ((int)ch).ToString("X2"));
             }
             return sb.Length == 0 ? "(leer)" : sb.ToString();
@@ -330,9 +332,9 @@ namespace InkReset
             try
             {
                 SnmpValue sv = snmp.GetValue(oid);
-                v = sv == null ? "(keine Antwort)" : sv.ToString();
+                v = sv == null ? Lang.T("(keine Antwort)", "(no reply)") : sv.ToString();
             }
-            catch (Exception e) { v = "Fehler: " + e.Message; }
+            catch (Exception e) { v = Lang.T("Fehler: ", "Error: ") + e.Message; }
             Add(key, v);
         }
 
@@ -352,7 +354,7 @@ namespace InkReset
     // ---------------------------------------------------------------- Statusblock "@BDC ST2"
     public class MaintenanceBox
     {
-        public static string ResetsText(int n) { return n == 1 ? "1 temporärer Reset" : n + " temporäre Resets"; }
+        public static string ResetsText(int n) { return n == 1 ? Lang.T("1 temporärer Reset", "1 temporary reset") : n + Lang.T(" temporäre Resets", " temporary resets"); }
 
         public int Index;
         public int State;        // 0 nicht voll, 1 fast voll, 2 voll
@@ -363,10 +365,10 @@ namespace InkReset
             {
                 switch (State)
                 {
-                    case 0: return "nicht voll";
-                    case 1: return "fast voll";
-                    case 2: return "voll";
-                    default: return "unbekannt (" + State + ")";
+                    case 0: return Lang.T("nicht voll", "not full");
+                    case 1: return Lang.T("fast voll", "nearly full");
+                    case 2: return Lang.T("voll", "full");
+                    default: return Lang.T("unbekannt (", "unknown (") + State + ")";
                 }
             }
         }
@@ -384,13 +386,13 @@ namespace InkReset
         public string Summary(IList<Tuple<string, double>> levels)
         {
             var lines = new List<string>();
-            if (Valid) lines.Add("Zustand: " + StatusText + "; Fehler: " + ErrorText);
+            if (Valid) lines.Add(Lang.T("Zustand: ", "State: ") + StatusText + Lang.T("; Fehler: ", "; error: ") + ErrorText);
             foreach (var b in Boxes)
-                lines.Add("Tintenkissen " + b.Index + ": " + b.StateText + (b.ResetCount >= 0 ? ", bisher " + MaintenanceBox.ResetsText(b.ResetCount) : ""));
-            if (Inks.Count > 0) lines.Add("Tinte: " + string.Join(", ", Inks.Select(i => i.Key + " " + i.Value + " %")));
-            if (PaperCounts != null) lines.Add("Seiten gesamt: " + PaperCounts[1].ToString("N0"));
+                lines.Add(Lang.T("Tintenkissen ", "Ink pad ") + b.Index + ": " + b.StateText + (b.ResetCount >= 0 ? Lang.T(", bisher ", ", so far ") + MaintenanceBox.ResetsText(b.ResetCount) : ""));
+            if (Inks.Count > 0) lines.Add(Lang.T("Tinte: ", "Ink: ") + string.Join(", ", Inks.Select(i => i.Key + " " + i.Value + " %")));
+            if (PaperCounts != null) lines.Add(Lang.T("Seiten gesamt: ", "Total pages: ") + PaperCounts[1].ToString("N0"));
             if (levels != null && levels.Count > 0)
-                lines.Add("Zähler: " + string.Join(", ", levels.Select(l => l.Item1 + " " + l.Item2.ToString("0.00") + " %")));
+                lines.Add(Lang.T("Zähler: ", "Counters: ") + string.Join(", ", levels.Select(l => l.Item1 + " " + l.Item2.ToString("0.00") + " %")));
             return string.Join("\n", lines);
         }
 
@@ -407,36 +409,36 @@ namespace InkReset
         public List<KeyValuePair<string, int>> Inks = new List<KeyValuePair<string, int>>();
         public bool Valid;
 
-        static readonly Dictionary<int, string> ErrorTexts = new Dictionary<int, string>
+        static readonly Dictionary<int, string[]> ErrorTexts = new Dictionary<int, string[]>
         {
-            { 0x00, "Schwerer Fehler" }, { 0x01, "Andere Schnittstelle aktiv" }, { 0x02, "Abdeckung offen" },
-            { 0x04, "Papierstau" }, { 0x05, "Tinte leer" }, { 0x06, "Papier leer" },
-            { 0x0C, "Papierformat, Papiertyp oder Papierweg falsch" },
-            { 0x10, "Tintenkissen voll (Zähler übergelaufen)" }, { 0x12, "Doppeleinzug" },
-            { 0x22, "Wartungsbox fehlt" }, { 0x37, "Scanner oder Frontabdeckung offen" },
-            { 0x41, "Wartung erforderlich" }, { 0x47, "Drucken gesperrt" }, { 0x4A, "Wartungsbox fast voll" },
-            { 0x11, "Warte auf Rückkehr aus der Abreißposition" }, { 0x1A, "Tintenabdeckung offen" },
-            { 0x1C, "Schneidefehler" }, { 0x1D, "Papierstau im Schneidwerk" }, { 0x25, "Rückwärtige Abdeckung offen" },
-            { 0x29, "CD-Fach nicht eingesetzt" }, { 0x2A, "Fehler beim Lesen der Speicherkarte" }, { 0x2B, "Fachabdeckung offen" },
-            { 0x2C, "Tintenpatronen-Überlauf" }, { 0x2F, "Akkuspannung fehlerhaft" }, { 0x30, "Akkutemperatur fehlerhaft" },
-            { 0x31, "Akku leer" }, { 0x33, "Erstbefüllung nicht möglich" }, { 0x36, "Abdeckung der Wartungsbox offen" },
-            { 0x4B, "Treiber passt nicht" },
+            { 0x00, new[] { "Schwerer Fehler", "Fatal error" } }, { 0x01, new[] { "Andere Schnittstelle aktiv", "Other interface in use" } }, { 0x02, new[] { "Abdeckung offen", "Cover open" } },
+            { 0x04, new[] { "Papierstau", "Paper jam" } }, { 0x05, new[] { "Tinte leer", "Ink out" } }, { 0x06, new[] { "Papier leer", "Paper out" } },
+            { 0x0C, new[] { "Papierformat, Papiertyp oder Papierweg falsch", "Wrong paper size, type or path" } },
+            { 0x10, new[] { "Tintenkissen voll (Zähler übergelaufen)", "Ink pads full (counter overflow)" } }, { 0x12, new[] { "Doppeleinzug", "Double feed" } },
+            { 0x22, new[] { "Wartungsbox fehlt", "Maintenance box missing" } }, { 0x37, new[] { "Scanner oder Frontabdeckung offen", "Scanner or front cover open" } },
+            { 0x41, new[] { "Wartung erforderlich", "Service required" } }, { 0x47, new[] { "Drucken gesperrt", "Printing locked" } }, { 0x4A, new[] { "Wartungsbox fast voll", "Maintenance box nearly full" } },
+            { 0x11, new[] { "Warte auf Rückkehr aus der Abreißposition", "Waiting to return from tear-off position" } }, { 0x1A, new[] { "Tintenabdeckung offen", "Ink cover open" } },
+            { 0x1C, new[] { "Schneidefehler", "Cutter error" } }, { 0x1D, new[] { "Papierstau im Schneidwerk", "Cutter jam" } }, { 0x25, new[] { "Rückwärtige Abdeckung offen", "Rear cover open" } },
+            { 0x29, new[] { "CD-Fach nicht eingesetzt", "CD tray not inserted" } }, { 0x2A, new[] { "Fehler beim Lesen der Speicherkarte", "Memory card read error" } }, { 0x2B, new[] { "Fachabdeckung offen", "Tray cover open" } },
+            { 0x2C, new[] { "Tintenpatronen-Überlauf", "Ink cartridge overflow" } }, { 0x2F, new[] { "Akkuspannung fehlerhaft", "Battery voltage error" } }, { 0x30, new[] { "Akkutemperatur fehlerhaft", "Battery temperature error" } },
+            { 0x31, new[] { "Akku leer", "Battery empty" } }, { 0x33, new[] { "Erstbefüllung nicht möglich", "Initial ink fill not possible" } }, { 0x36, new[] { "Abdeckung der Wartungsbox offen", "Maintenance box cover open" } },
+            { 0x4B, new[] { "Treiber passt nicht", "Driver mismatch" } },
         };
 
-        static readonly Dictionary<int, string> WarningTexts = new Dictionary<int, string>
+        static readonly Dictionary<int, string[]> WarningTexts = new Dictionary<int, string[]>
         {
-            { 0x10, "Tinte niedrig (Schwarz oder Gelb)" }, { 0x11, "Tinte niedrig (Magenta)" }, { 0x12, "Tinte niedrig (Gelb oder Cyan)" },
-            { 0x13, "Tinte niedrig (Cyan oder Mattschwarz)" }, { 0x14, "Tinte niedrig (Fotoschwarz)" }, { 0x15, "Tinte niedrig (Rot)" },
-            { 0x16, "Tinte niedrig (Blau)" }, { 0x17, "Tinte niedrig (Glanzoptimierer)" }, { 0x44, "Nur-Schwarz-Modus" },
-            { 0x51, "Reinigung gesperrt (Cyan)" }, { 0x52, "Reinigung gesperrt (Magenta)" }, { 0x53, "Reinigung gesperrt (Gelb)" },
-            { 0x54, "Reinigung gesperrt (Schwarz)" },
+            { 0x10, new[] { "Tinte niedrig (Schwarz oder Gelb)", "Ink low (black or yellow)" } }, { 0x11, new[] { "Tinte niedrig (Magenta)", "Ink low (magenta)" } }, { 0x12, new[] { "Tinte niedrig (Gelb oder Cyan)", "Ink low (yellow or cyan)" } },
+            { 0x13, new[] { "Tinte niedrig (Cyan oder Mattschwarz)", "Ink low (cyan or matte black)" } }, { 0x14, new[] { "Tinte niedrig (Fotoschwarz)", "Ink low (photo black)" } }, { 0x15, new[] { "Tinte niedrig (Rot)", "Ink low (red)" } },
+            { 0x16, new[] { "Tinte niedrig (Blau)", "Ink low (blue)" } }, { 0x17, new[] { "Tinte niedrig (Glanzoptimierer)", "Ink low (gloss optimizer)" } }, { 0x44, new[] { "Nur-Schwarz-Modus", "Black-only mode" } },
+            { 0x51, new[] { "Reinigung gesperrt (Cyan)", "Cleaning disabled (cyan)" } }, { 0x52, new[] { "Reinigung gesperrt (Magenta)", "Cleaning disabled (magenta)" } }, { 0x53, new[] { "Reinigung gesperrt (Gelb)", "Cleaning disabled (yellow)" } },
+            { 0x54, new[] { "Reinigung gesperrt (Schwarz)", "Cleaning disabled (black)" } },
         };
 
-        static readonly Dictionary<int, string> InkNames = new Dictionary<int, string>
+        static readonly Dictionary<int, string[]> InkNames = new Dictionary<int, string[]>
         {
-            { 0x01, "Schwarz" }, { 0x03, "Cyan" }, { 0x04, "Magenta" }, { 0x05, "Gelb" },
-            { 0x06, "Hell-Cyan" }, { 0x07, "Hell-Magenta" }, { 0x0A, "Hellschwarz" }, { 0x0B, "Mattschwarz" },
-            { 0x0F, "Hell-Hellschwarz" }, { 0x10, "Orange" }, { 0x11, "Grün" },
+            { 0x01, new[] { "Schwarz", "Black" } }, { 0x03, new[] { "Cyan", "Cyan" } }, { 0x04, new[] { "Magenta", "Magenta" } }, { 0x05, new[] { "Gelb", "Yellow" } },
+            { 0x06, new[] { "Hell-Cyan", "Light cyan" } }, { 0x07, new[] { "Hell-Magenta", "Light magenta" } }, { 0x0A, new[] { "Hellschwarz", "Light black" } }, { 0x0B, new[] { "Mattschwarz", "Matte black" } },
+            { 0x0F, new[] { "Hell-Hellschwarz", "Light light black" } }, { 0x10, new[] { "Orange", "Orange" } }, { 0x11, new[] { "Grün", "Green" } },
         };
 
         // Fehlertext ohne Code, z.B. "Tintenkissen voll (Zähler übergelaufen)"
@@ -444,9 +446,9 @@ namespace InkReset
         {
             get
             {
-                if (ErrorCode < 0) return "kein Fehler";
-                string t;
-                return ErrorTexts.TryGetValue(ErrorCode, out t) ? t : "unbekannter Fehler";
+                if (ErrorCode < 0) return Lang.T("kein Fehler", "no error");
+                string[] t;
+                return ErrorTexts.TryGetValue(ErrorCode, out t) ? Lang.T(t) : Lang.T("unbekannter Fehler", "unknown error");
             }
         }
 
@@ -454,9 +456,9 @@ namespace InkReset
         {
             get
             {
-                if (ErrorCode < 0) return "keiner";
-                string t;
-                return (ErrorTexts.TryGetValue(ErrorCode, out t) ? t : "unbekannt") + " (Code 0x" + ErrorCode.ToString("X2") + ")";
+                if (ErrorCode < 0) return Lang.T("keiner", "none");
+                string[] t;
+                return (ErrorTexts.TryGetValue(ErrorCode, out t) ? Lang.T(t) : Lang.T("unbekannt", "unknown")) + " (Code 0x" + ErrorCode.ToString("X2") + ")";
             }
         }
 
@@ -466,18 +468,18 @@ namespace InkReset
             {
                 switch (StatusCode)
                 {
-                    case 0: return "Fehler";
-                    case 1: return "Druckt Testseite";
-                    case 2: return "Beschäftigt";
-                    case 3: return "Wartet";
-                    case 4: return "Bereit";
-                    case 5: return "Pausiert";
-                    case 7: return "Reinigung";
-                    case 8: return "Auslieferungszustand (nicht eingerichtet)";
-                    case 10: return "Fährt herunter";
-                    case 15: return "Düsentest";
-                    case 17: return "Lädt";
-                    default: return StatusCode < 0 ? "unbekannt" : "Code " + StatusCode;
+                    case 0: return Lang.T("Fehler", "Error");
+                    case 1: return Lang.T("Druckt Testseite", "Printing test page");
+                    case 2: return Lang.T("Beschäftigt", "Busy");
+                    case 3: return Lang.T("Wartet", "Waiting");
+                    case 4: return Lang.T("Bereit", "Ready");
+                    case 5: return Lang.T("Pausiert", "Paused");
+                    case 7: return Lang.T("Reinigung", "Cleaning");
+                    case 8: return Lang.T("Auslieferungszustand (nicht eingerichtet)", "Factory state (not set up)");
+                    case 10: return Lang.T("Fährt herunter", "Shutting down");
+                    case 15: return Lang.T("Düsentest", "Nozzle check");
+                    case 17: return Lang.T("Lädt", "Charging");
+                    default: return StatusCode < 0 ? Lang.T("unbekannt", "unknown") : "Code " + StatusCode;
                 }
             }
         }
@@ -507,9 +509,9 @@ namespace InkReset
                     int step = d[p];
                     for (int i = 1; i + 2 < l; i += step)
                     {
-                        string name;
-                        if (!InkNames.TryGetValue(d[p + i], out name)) name = "Farbe 0x" + d[p + i].ToString("X2");
-                        s.Inks.Add(new KeyValuePair<string, int>(name, d[p + i + 2]));
+                        string[] name;
+                        s.Inks.Add(new KeyValuePair<string, int>(InkNames.TryGetValue(d[p + i], out name) ? Lang.T(name)
+                            : Lang.T("Farbe 0x", "Colour 0x") + d[p + i].ToString("X2"), d[p + i + 2]));
                     }
                 }
                 else if (type == 0x40)
@@ -520,8 +522,8 @@ namespace InkReset
                 else if (type == 0x04)
                     for (int i = 0; i < l; i++)
                     {
-                        string w;
-                        s.Warnings.Add(WarningTexts.TryGetValue(d[p + i], out w) ? w : "unbekannte Warnung 0x" + d[p + i].ToString("X2"));
+                        string[] w;
+                        s.Warnings.Add(WarningTexts.TryGetValue(d[p + i], out w) ? Lang.T(w) : Lang.T("unbekannte Warnung 0x", "unknown warning 0x") + d[p + i].ToString("X2"));
                     }
                 else if (type == 0x36 && l == 20)
                 {
@@ -600,14 +602,14 @@ namespace InkReset
 
         static string Once(string old, string value, string what)
         {
-            if (old != null) throw new FormatException("Die Kopfzeile „" + what + "“ steht mehrfach in der Datei.");
+            if (old != null) throw new FormatException(Lang.T("Die Kopfzeile „", "The header line “") + what + Lang.T("“ steht mehrfach in der Datei.", "” appears more than once in the file."));
             return value;
         }
 
         // allowed: nur diese Adressen duerfen in der Datei stehen (Schutz vor beliebigen EEPROM-Schreibzugriffen).
         public static Data Load(string file, ICollection<int> allowed)
         {
-            if (new FileInfo(file).Length > MaxSize) throw new FormatException("Die Datei ist zu groß für ein InkReset-Backup.");
+            if (new FileInfo(file).Length > MaxSize) throw new FormatException(Lang.T("Die Datei ist zu groß für ein InkReset-Backup.", "The file is too large for an InkReset backup."));
             var d = new Data();
             foreach (string line in File.ReadAllLines(file))
             {
@@ -619,13 +621,13 @@ namespace InkReset
                 string[] kv = t.Split('=');
                 int addr; byte val;
                 if (kv.Length != 2 || !int.TryParse(kv[0], out addr) || !byte.TryParse(kv[1], out val))
-                    throw new FormatException("Ungültige Zeile in der Backup-Datei: " + Snmp.Clean(t));
+                    throw new FormatException(Lang.T("Ungültige Zeile in der Backup-Datei: ", "Invalid line in the backup file: ") + Snmp.Clean(t));
                 if (!allowed.Contains(addr))
-                    throw new FormatException("Adresse " + addr + " gehört nicht zu den Tintenkissen-Zählern dieses Modells. Die Datei wird nicht verwendet.");
-                if (d.Values.ContainsKey(addr)) throw new FormatException("Adresse " + addr + " steht doppelt in der Datei.");
+                    throw new FormatException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" gehört nicht zu den Tintenkissen-Zählern dieses Modells. Die Datei wird nicht verwendet.", " does not belong to this model's ink pad counters. The file is not used."));
+                if (d.Values.ContainsKey(addr)) throw new FormatException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" steht doppelt in der Datei.", " appears twice in the file."));
                 d.Values[addr] = val;
             }
-            if (d.Values.Count == 0) throw new FormatException("Die Datei enthält keine Werte.");
+            if (d.Values.Count == 0) throw new FormatException(Lang.T("Die Datei enthält keine Werte.", "The file contains no values."));
             return d;
         }
     }

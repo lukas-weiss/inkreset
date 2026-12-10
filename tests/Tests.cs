@@ -644,6 +644,54 @@ namespace InkReset.Tests
         }
     }
 
+    // ------------------------------------------------------------------ Sprache
+    static class LangTests
+    {
+        static void TestSpracheWahl()
+        {
+            Assert.True(Lang.Choose(new[] { "--lang", "en" }, "de", "de"), "--lang en gewinnt gegen gespeicherte Wahl");
+            Assert.True(!Lang.Choose(new[] { "--lang", "de" }, "en", "en"), "--lang de gewinnt");
+            Assert.True(Lang.Choose(new string[0], "en", "de"), "gespeicherte Wahl gewinnt gegen Windows");
+            Assert.True(!Lang.Choose(new string[0], null, "de"), "deutsches Windows: Deutsch");
+            Assert.True(Lang.Choose(new string[0], null, "fr"), "anderes Windows: Englisch");
+            Assert.True(!Lang.Choose(new[] { "--lang", "xx" }, "kaputt", "de"), "ungültige Werte werden ignoriert");
+            Assert.True(!Lang.Choose(new[] { "--lang" }, null, "de"), "--lang ohne Wert wird ignoriert");
+        }
+
+        static void TestSpracheInEinstellungsdatei()
+        {
+            string dir = TempDirs.New();
+            string file = Path.Combine(dir, Lang.FileName);
+            Assert.True(Lang.Read(file) == null, "ohne Datei keine Wahl");
+            Lang.Write(file, true);
+            Assert.Equal("en", Lang.Read(file), "Englisch gespeichert");
+            Lang.Write(file, false);
+            Assert.Equal("de", Lang.Read(file), "überschrieben mit Deutsch");
+            File.WriteAllText(file, "# Kommentar\nlanguage = fr\nirgendwas");
+            Assert.True(Lang.Choose(new string[0], Lang.Read(file), "de") == false, "unbekannte Sprache fällt auf Windows zurück");
+        }
+
+        static void TestKernTexteEnglisch()
+        {
+            Lang.English = true;
+            try
+            {
+                Assert.Equal("1 temporary reset", MaintenanceBox.ResetsText(1), "Einzahl");
+                Assert.Equal("3 temporary resets", MaintenanceBox.ResetsText(3), "Mehrzahl");
+                Assert.Equal("full", new MaintenanceBox { State = 2 }.StateText, "Kissen voll");
+                Assert.Equal("Ink pads full (counter overflow)", new PrinterStatus { ErrorCode = 0x10 }.ErrorName, "Fehlertext");
+                Assert.Equal("Ready", new PrinterStatus { StatusCode = 4 }.StatusText, "Zustand");
+                Assert.Equal("Main ink pad", PrinterModel.Known[0].Counters[0].Name, "Zählername");
+                Assert.Equal("failed", History.Show(History.Failed), "Ergebnis im Verlauf");
+                Assert.Equal("Temporary reset", History.Show(History.TempReset), "Aktion im Verlauf");
+                Assert.Equal("etwas Eigenes", History.Show("etwas Eigenes"), "unbekannte Werte bleiben");
+            }
+            finally { Lang.English = false; }
+            Assert.Equal("fehlgeschlagen", History.Show(History.Failed), "auf Deutsch unverändert");
+            Assert.Equal("Haupt-Tintenkissen", PrinterModel.Known[0].Counters[0].Name, "Zählername wieder deutsch");
+        }
+    }
+
     // ------------------------------------------------------------------ Haftungsausschluss und Hilfe (aus InkReset.exe)
     // Disclaimer.cs und HelpContent.cs brauchen WinForms und werden nicht mit den Tests gebaut. build.sh baut
     // InkReset.exe aber vorher in denselben Ordner, deshalb lesen diese Tests die fertige exe ueber Reflection.
@@ -662,37 +710,86 @@ namespace InkReset.Tests
             return gui;
         }
 
-        static object Field(string type, string name)
+        // Statisches Feld oder statische Eigenschaft der GUI (Texte sind Eigenschaften, weil sie von der Sprache abhaengen)
+        static object Value(string type, string name)
         {
             var t = Gui().GetType("InkReset." + type, true);
-            var f = t.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-            Assert.True(f != null, type + "." + name + " fehlt");
-            return f.GetValue(null);
+            const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            var f = t.GetField(name, flags);
+            if (f != null) return f.GetValue(null);
+            var p = t.GetProperty(name, flags);
+            Assert.True(p != null, type + "." + name + " fehlt");
+            return p.GetValue(null);
+        }
+
+        // Fuehrt den Test in einer Sprache der GUI aus und stellt danach Deutsch wieder her
+        static void InLanguage(bool english, Action test)
+        {
+            var english_ = Gui().GetType("InkReset.Lang", true).GetProperty("English");
+            english_.SetValue(null, english);
+            try { test(); }
+            finally { english_.SetValue(null, false); }
         }
 
         static void TestHaftungsausschlussVollstaendig()
         {
-            var points = (string[][])Field("Disclaimer", "Points");
-            Assert.True(points.Length >= 5, "mindestens fünf Punkte, waren " + points.Length);
-            foreach (var p in points)
-            {
-                Assert.Equal(2, p.Length, "Punkt hat Stichwort und Text");
-                Assert.True(!string.IsNullOrWhiteSpace(p[0]) && p[0].EndsWith("."), "Stichwort endet mit Punkt: " + p[0]);
-                Assert.True(!string.IsNullOrWhiteSpace(p[1]) && p[1].Trim() == p[1], "Text ohne Leerraum am Rand: " + p[0]);
-            }
-            Assert.Equal(points.Length, points.Select(p => p[0]).Distinct().Count(), "Stichwörter eindeutig");
+            int count = 0;
+            foreach (bool english in new[] { false, true })
+                InLanguage(english, () =>
+                {
+                    string lang = english ? " (englisch)" : " (deutsch)";
+                    var points = (string[][])Value("Disclaimer", "Points");
+                    Assert.True(points.Length >= 5, "mindestens fünf Punkte, waren " + points.Length + lang);
+                    if (count == 0) count = points.Length;
+                    Assert.Equal(count, points.Length, "beide Sprachen haben gleich viele Punkte");
+                    foreach (var p in points)
+                    {
+                        Assert.Equal(2, p.Length, "Punkt hat Stichwort und Text" + lang);
+                        Assert.True(!string.IsNullOrWhiteSpace(p[0]) && p[0].EndsWith("."), "Stichwort endet mit Punkt: " + p[0]);
+                        Assert.True(!string.IsNullOrWhiteSpace(p[1]) && p[1].Trim() == p[1], "Text ohne Leerraum am Rand: " + p[0]);
+                    }
+                    Assert.Equal(points.Length, points.Select(p => p[0]).Distinct().Count(), "Stichwörter eindeutig" + lang);
 
-            // Was README und Hilfe versprechen, muss im Dialog stehen
-            string all = string.Join(" ", points.Select(p => p[0] + " " + p[1]));
-            foreach (var word in new[] { "Brick", "Garantie", "Tinte kann auslaufen", "Gewährleistung", "Haftung", "eigene Gefahr" })
-                Assert.True(all.Contains(word), "Haftungsausschluss erwähnt „" + word + "“");
-            Assert.True(((string)Field("Disclaimer", "Consent")).Contains("eigene Gefahr"), "Bestätigung nennt die eigene Gefahr");
-            Assert.True(((string)Field("Disclaimer", "Intro")).Contains("nicht von Epson"), "Einleitung: nicht von Epson");
-            Assert.True(!string.IsNullOrWhiteSpace((string)Field("Disclaimer", "Title")), "Titel gesetzt");
+                    // Was README und Hilfe versprechen, muss im Dialog stehen
+                    string all = string.Join(" ", points.Select(p => p[0] + " " + p[1]));
+                    var words = english ? new[] { "brick", "guarantee", "Ink can leak", "warranty", "liable", "own risk" }
+                                        : new[] { "Brick", "Garantie", "Tinte kann auslaufen", "Gewährleistung", "Haftung", "eigene Gefahr" };
+                    foreach (var word in words)
+                        Assert.True(all.Contains(word), "Haftungsausschluss erwähnt „" + word + "“" + lang);
+                    Assert.True(((string)Value("Disclaimer", "Consent")).Contains(english ? "own risk" : "eigene Gefahr"), "Bestätigung nennt die eigene Gefahr" + lang);
+                    Assert.True(((string)Value("Disclaimer", "Intro")).Contains(english ? "not come from Epson" : "nicht von Epson"), "Einleitung: nicht von Epson" + lang);
+                    Assert.True(!string.IsNullOrWhiteSpace((string)Value("Disclaimer", "Title")), "Titel gesetzt" + lang);
+                });
         }
 
-        // Die Hilfe zeigt dieselben Punkte; prueft auch, dass Esc Umlaute und „…“ im RTF richtig kodiert
-        static void TestHilfeZeigtHaftungsausschlussOben()
+        // Die Hilfe beginnt mit der Anleitung und verweist oben auf den Haftungsausschluss, der unten vollstaendig steht.
+        // Prueft auch, dass Esc Umlaute und „…“ im RTF richtig kodiert.
+        static void TestHilfeAnleitungZuerstHaftungsausschlussUnten()
+        {
+            foreach (bool english in new[] { false, true })
+                InLanguage(english, () =>
+                {
+                    string lang = english ? " (englisch)" : " (deutsch)";
+                    string text = HelpTextInSta();
+                    string title = (string)Value("Disclaimer", "Title");
+                    Assert.True(text.Contains((string)Value("Disclaimer", "Intro")), "Hilfe enthält die Einleitung" + lang);
+                    foreach (var p in (string[][])Value("Disclaimer", "Points"))
+                    {
+                        Assert.True(text.Contains(p[0]), "Hilfe enthält Stichwort „" + p[0] + "“");
+                        Assert.True(text.Contains(p[1]), "Hilfe enthält Text zu „" + p[0] + "“ unverfälscht");
+                    }
+                    int pointer = text.IndexOf(title, StringComparison.Ordinal);
+                    int guide = text.IndexOf(english ? "How to proceed" : "So gehst du vor", pointer + 1, StringComparison.Ordinal);
+                    int section = text.IndexOf(title + "\n" + (string)Value("Disclaimer", "Intro"), StringComparison.Ordinal);
+                    Assert.True(pointer >= 0 && guide > pointer, "oben ein Verweis auf „" + title + "“, danach die Anleitung" + lang);
+                    Assert.True(section > guide, "der Haftungsausschluss selbst steht nach der Anleitung" + lang);
+                    // Fachbegriffe gehoeren nicht in die Hilfe fuer Laien
+                    Assert.True(text.IndexOf("EEPROM", StringComparison.Ordinal) < 0, "kein „EEPROM“ in der Hilfe" + lang);
+                    Assert.True(text.IndexOf("„NA“", StringComparison.Ordinal) < 0 && text.IndexOf("“NA”", StringComparison.Ordinal) < 0, "kein Rohcode „NA“" + lang);
+                });
+        }
+
+        static string HelpTextInSta()
         {
             string text = null;
             Exception error = null;
@@ -705,17 +802,7 @@ namespace InkReset.Tests
             thread.Start();
             thread.Join();
             if (error != null) throw new Exception("Hilfe bauen: " + error.GetType().Name + ": " + error.Message);
-
-            string title = (string)Field("Disclaimer", "Title");
-            Assert.True(text.Contains((string)Field("Disclaimer", "Intro")), "Hilfe enthält die Einleitung");
-            foreach (var p in (string[][])Field("Disclaimer", "Points"))
-            {
-                Assert.True(text.Contains(p[0]), "Hilfe enthält Stichwort „" + p[0] + "“");
-                Assert.True(text.Contains(p[1]), "Hilfe enthält Text zu „" + p[0] + "“ unverfälscht");
-            }
-            int section = text.IndexOf(title, StringComparison.Ordinal), origin = text.IndexOf("Herkunft", StringComparison.Ordinal);
-            Assert.True(section >= 0 && origin > section, "Abschnitt „" + title + "“ steht über „Herkunft“, die darauf mit „oben“ verweist");
-            Assert.True(text.IndexOf(title, origin, StringComparison.Ordinal) > origin, "Herkunft verweist auf den Abschnitt");
+            return text;
         }
 
         static string HelpText()

@@ -17,6 +17,8 @@
 InkReset liest die Tintenkissen-Zähler deines Epson-Druckers aus und setzt sie zurück. Diese Anleitung zeigt Schritt
 für Schritt, wie das geht. Getestet ist InkReset mit einem EcoTank ET-4800.
 
+Die App spricht Deutsch und Englisch. Sie startet in der Sprache von Windows; die Schaltfläche btn:[English] /
+btn:[Deutsch] oben rechts stellt sie um.
 English version: link:../en/index.html[User guide].
 
 [WARNING]
@@ -51,12 +53,12 @@ auslaufen und Drucker, Tisch oder Boden verschmutzen.
 . Warnt Windows, dass die App unbekannt ist, klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
   InkReset ist nicht signiert, deshalb diese Warnung.
 . Es erscheint der Hinweis „Nutzung auf eigene Gefahr“. Lies ihn, setze den Haken bei „Ich habe das gelesen und nutze
-  InkReset auf eigene Gefahr.“ und klicke auf btn:[Weiter]. Mit btn:[Beenden] schließt du InkReset wieder. Der Hinweis
-  kommt bei jedem Start.
+  InkReset auf eigene Gefahr.“ und klicke auf btn:[Weiter]. Mit btn:[Beenden] schließt du InkReset wieder, mit
+  btn:[English] unten links stellst du auf Englisch um. Der Hinweis kommt bei jedem Start.
 
 [.screenshot]
 .Der Hinweis beim Start
-image::disclaimer.png[Fenster „Nutzung auf eigene Gefahr“ mit fünf Punkten, Haken und den Schaltflächen Beenden und Weiter,width=640]
+image::disclaimer-de.png[Fenster „Nutzung auf eigene Gefahr“ mit fünf Punkten, Haken und den Schaltflächen English, Beenden und Weiter,width=640]
 
 == Drucker verbinden
 
@@ -66,7 +68,8 @@ image::disclaimer.png[Fenster „Nutzung auf eigene Gefahr“ mit fünf Punkten,
 . Klicke auf btn:[Verbinden]. InkReset liest jetzt den Zustand des Druckers. Dabei wird nichts verändert.
 
 Die Seite *Übersicht & Reset* zeigt danach, wie voll die Tintenkissen laut Zähler sind, den Tintenstand und ob der
-Drucker gerade gesperrt ist.
+Drucker gerade gesperrt ist. Solange kein Drucker verbunden ist, steht unter der ausgegrauten Schaltfläche, was zu tun
+ist.
 
 == Erst ein Probelauf
 
@@ -74,8 +77,9 @@ Der Haken bei „Probelauf – nichts an den Drucker senden“ ist immer gesetzt
 Drucker verbindest. Solange er gesetzt ist, schickt keine Schaltfläche etwas an den Drucker. InkReset schreibt nur ins
 Protokoll, was es senden würde. Das Protokoll klappst du mit btn:[Einblenden] auf.
 
-Probiere jede Aktion zuerst so aus. Erst wenn du den Haken entfernst, steht dort in Gelb „Probelauf aus: Der nächste
-Klick sendet wirklich an den Drucker.“
+Probiere jede Aktion zuerst so aus. Erst wenn du den Haken entfernst, steht dort „Probelauf aus: Der nächste Klick
+sendet wirklich an den Drucker.“ Die Schaltflächen werden dann rot und sagen *JETZT*, zum Beispiel
+btn:[Temporären Reset JETZT ausführen …].
 
 == Die zwei Arten von Reset
 
@@ -92,7 +96,7 @@ seinen Speicher über das WLAN sperrt.
 So gehst du vor:
 
 . Verbinden, Probelauf ausprobieren mit btn:[Temporärer Reset (Probelauf)].
-. Haken bei „Probelauf“ entfernen, auf btn:[Temporären Reset ausführen …] klicken und bestätigen.
+. Haken bei „Probelauf“ entfernen, auf das rote btn:[Temporären Reset JETZT ausführen …] klicken und bestätigen.
 . Meldet InkReset „Reset bestätigt – Drucker eingeschaltet lassen“, kannst du wieder drucken. *Schalte den Drucker
   nicht aus*, solange du ihn brauchst.
 
@@ -105,12 +109,12 @@ Er schreibt die Zähler im Speicher des Druckers auf null. Das geht nur, wenn di
 erlaubt. Ist der Speicher gesperrt, zeigt InkReset „Nur temporärer Reset möglich“ und blendet die Schaltflächen für
 den dauerhaften Reset und das Wiederherstellen aus.
 
-. Verbinden, Probelauf ausprobieren mit btn:[Dauerhaft zurücksetzen (Probelauf)]. Das Protokoll zeigt, welche Werte
+. Verbinden, Probelauf ausprobieren mit btn:[Dauerhafter Reset (Probelauf)]. Das Protokoll zeigt, welche Werte
   sich ändern würden.
-. Haken entfernen, auf btn:[Dauerhaft zurücksetzen …] klicken und bestätigen.
+. Haken entfernen, auf das rote btn:[Dauerhaften Reset JETZT ausführen …] klicken und bestätigen.
 . InkReset speichert vorher ein Backup, prüft vor jedem Wert, ob noch derselbe Drucker antwortet, und liest jeden
   geschriebenen Wert zur Kontrolle zurück. Schließe InkReset währenddessen nicht.
-. Bei „Zähler zurückgesetzt“: Schalte den Drucker aus und wieder ein und klicke danach auf btn:[Neu verbinden].
+. Bei „Dauerhafter Reset erledigt“: Schalte den Drucker aus und wieder ein und klicke danach auf btn:[Neu verbinden].
 
 === Backup wiederherstellen
 
@@ -149,10 +153,11 @@ Druckerinfos:: Die Seite zeigt nach btn:[Infos abrufen] alles, was der Drucker �
   Seriennummer, Seitenzähler, Warnungen und mehr. Dabei wird nur gelesen. Mit btn:[Kopieren] oder btn:[Speichern …]
   kannst du die Angaben weitergeben, etwa an den Support.
 Verlauf:: Jeder echte Reset und jede Wiederherstellung steht hier mit Ergebnis, auch wenn etwas fehlgeschlagen ist.
-  Probeläufe nicht. Ein Doppelklick zeigt alle Details, auch den Zustand vorher und nachher.
+  Probeläufe nicht. Ein Doppelklick zeigt alle Details, auch den Zustand vorher und nachher. Aktion und Ergebnis
+  stehen intern auf Deutsch und erscheinen in der gewählten Sprache.
 Daten:: Verlauf und Backups liegen im Ordner `InkReset-Daten` neben `InkReset.exe` (oder unter `Dokumente\InkReset`).
   Mit btn:[Ordner öffnen] auf der Seite *Verlauf* kommst du direkt hin. Der Ordner entsteht erst beim ersten echten
-  Reset. Er enthält die Seriennummer deines Druckers; gib ihn nur weiter, wenn das für dich in Ordnung ist.
+  Reset oder wenn du die Sprache umstellst; die Wahl steht dort in `einstellungen.txt`. Er enthält die Seriennummer deines Druckers; gib ihn nur weiter, wenn das für dich in Ordnung ist.
 
 == Häufige Fragen
 
@@ -160,8 +165,9 @@ Verbindet sich InkReset mit dem Internet?::
   Nein. InkReset spricht nur mit deinem Drucker, im eigenen Netz oder über das USB-Kabel.
 Muss ich etwas installieren?::
   Nein. Nur für USB brauchst du Python.
+Schreibt InkReset in die Windows-Registrierung?::
+  Nein. Alles, was InkReset speichert, liegt im oben genannten Datenordner.
 Kann ich den temporären Reset beliebig oft machen?::
   Nein. Der Drucker begrenzt die Zahl. InkReset sendet ihn deshalb nie automatisch ein zweites Mal.
 Warum fragt InkReset bei jedem Start nach?::
-  Weil ein Reset den Drucker beschädigen kann und InkReset bis zum ersten echten Reset nichts auf deinem PC speichert,
-  auch nicht diese Bestätigung.
+  Weil ein Reset den Drucker beschädigen kann. Diese Bestätigung speichert InkReset absichtlich nicht.

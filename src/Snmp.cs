@@ -20,7 +20,7 @@ namespace InkReset
 
         public override string ToString()
         {
-            if (Data == null || IsMissing) return "(nicht vorhanden)";
+            if (Data == null || IsMissing) return Lang.T("(nicht vorhanden)", "(not present)");
             switch (Tag)
             {
                 case 0x02:
@@ -30,7 +30,7 @@ namespace InkReset
                     return ToLong().ToString("N0");
                 case 0x43:                                      // TimeTicks (1/100 s)
                     var t = TimeSpan.FromSeconds(ToLong() / 100.0);
-                    return string.Format("{0} Tage {1:00}:{2:00}:{3:00}", (int)t.TotalDays, t.Hours, t.Minutes, t.Seconds);
+                    return string.Format(Lang.T("{0} Tage {1:00}:{2:00}:{3:00}", "{0} days {1:00}:{2:00}:{3:00}"), (int)t.TotalDays, t.Hours, t.Minutes, t.Seconds);
                 case 0x40:                                      // IpAddress
                     return Data.Length == 4 ? new IPAddress(Data).ToString() : Hex();
                 case 0x04:                                      // Octet String
@@ -71,7 +71,7 @@ namespace InkReset
 
         // Wohin die Befehle gehen, fuer Anzeige, Bestaetigung und Verlauf (ueber USB: „USB (usbprint)“)
         public virtual string Target { get { return Address.ToString(); } }
-        public virtual string TargetLabel { get { return "IP-Adresse"; } }
+        public virtual string TargetLabel { get { return Lang.T("IP-Adresse", "IP address"); } }
 
         // Fuer Test-Doubles, die GetValue ueberschreiben und kein Netz brauchen
         protected Snmp() { community = "public"; }
@@ -102,21 +102,21 @@ namespace InkReset
             bool dotted = System.Text.RegularExpressions.Regex.IsMatch(host, @"^\d{1,3}(\.\d{1,3}){3}$");
             // Fuehrende Nullen liest Windows als Oktalzahl (192.168.178.045 waere .37): lieber ablehnen
             if (dotted && host.Split('.').Any(o => o.Length > 1 && o[0] == '0'))
-                throw new ArgumentException("Bitte die IP-Adresse ohne führende Nullen schreiben, z. B. 192.168.178.45 statt 192.168.178.045.");
+                throw new ArgumentException(Lang.T("Bitte die IP-Adresse ohne führende Nullen schreiben, z. B. 192.168.178.45 statt 192.168.178.045.", "Please write the IP address without leading zeros, e.g. 192.168.178.45 instead of 192.168.178.045."));
             if (dotted)
             {
                 if (!IPAddress.TryParse(host, out ip) || host.Split('.').Any(o => int.Parse(o) > 255))
-                    throw new ArgumentException("Ungültige IP-Adresse: " + host);
+                    throw new ArgumentException(Lang.T("Ungültige IP-Adresse: ", "Invalid IP address: ") + host);
                 byte first = ip.GetAddressBytes()[0];
                 if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast) || first >= 224 || IsLocalBroadcast(ip))
-                    throw new ArgumentException("Das ist keine Geräteadresse: " + host);
+                    throw new ArgumentException(Lang.T("Das ist keine Geräteadresse: ", "That is not a device address: ") + host);
             }
             else if (System.Text.RegularExpressions.Regex.IsMatch(host, @"[A-Za-z]"))
             {
                 ip = Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
-                if (ip == null) throw new ArgumentException("Name nicht auflösbar: " + host);
+                if (ip == null) throw new ArgumentException(Lang.T("Name nicht auflösbar: ", "Name cannot be resolved: ") + host);
             }
-            else throw new ArgumentException("Bitte eine vollständige IP-Adresse wie 192.168.178.37 angeben.");
+            else throw new ArgumentException(Lang.T("Bitte eine vollständige IP-Adresse wie 192.168.178.37 angeben.", "Please enter a complete IP address such as 192.168.178.37."));
             endpoint = new IPEndPoint(ip, 161);
             this.community = community;
         }
@@ -150,7 +150,7 @@ namespace InkReset
                     }
                     catch (SocketException) { }
                     if (attempt >= retries)
-                        throw new IOException("Keine Antwort vom Drucker (" + endpoint.Address + "). Ist er eingeschaltet und im selben Netz?");
+                        throw new IOException(Lang.T("Keine Antwort vom Drucker (", "No reply from the printer (") + endpoint.Address + Lang.T("). Ist er eingeschaltet und im selben Netz?", "). Is it switched on and in the same network?"));
                 }
             }
         }

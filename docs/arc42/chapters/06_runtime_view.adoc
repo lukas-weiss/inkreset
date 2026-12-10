@@ -14,7 +14,7 @@ participant Backup
 participant History
 participant Printer
 
-User -> MainForm : „Dauerhaft zurücksetzen“ (reset permanently)
+User -> MainForm : "Dauerhafter Reset" (permanent reset)
 alt dry run on (default)
   MainForm -> Core : read current values
   Core -> Printer : read EEPROM

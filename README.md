@@ -14,25 +14,28 @@
 Windows program (C# / WinForms, .NET Framework 4.x) that reads and resets the waste ink pad counters of Epson
 printers over the network (SNMP) or over USB. Tested with an EcoTank ET-4800 (firmware XD13Q2).
 
-The user interface and the in-app help are in German. Labels quoted below (e.g. „Im Netz suchen“) are the names shown
-in the app.
+The user interface and the in-app help are in **German and English**. The app starts in the language of Windows
+(German on a German Windows, English otherwise); the button at the top right (and in the disclaimer) switches it, and
+`--lang de|en` forces it. The choice is stored in `einstellungen.txt` in the data folder, never in the registry. The
+Python tool `inkreset-epc` stays German.
 
-- **Printer selection**: picks up the Epson printers set up in Windows. „Im Netz suchen“ (search network) queries every
-  address of the local IPv4 networks via SNMP. An IP address can also be entered by hand.
-- **Dry run** („Probelauf“) is on by default: InkReset then only reads and shows what it would send.
+- **Printer selection**: picks up the Epson printers set up in Windows. "Search network" queries every address of the
+  local IPv4 networks via SNMP. An IP address can also be entered by hand.
+- **Dry run** is on by default: InkReset then only reads and shows what it would send. With the dry run off, the reset
+  buttons turn red and say "NOW".
 - **Temporary reset**: Epson's built-in command `rw` (SHA-1 of the serial number). It works even with firmware that
   locks the EEPROM, but it does not change the EEPROM and only lasts until the printer is switched off. Successfully
   run on the ET-4800 (XD13Q2) on 04 Dec 2026.
-- **USB**: if Python 3.9 or later is installed, the printer selection offers „USB-Kabel“ (USB cable). The library
+- **USB**: if Python 3.9 or later is installed, the printer selection offers "Printer on the USB cable". The library
   [epson-usb](https://pypi.org/project/epson-usb/) (MIT, unmodified in `usb/epson_usb`) and `usb/host.py` are embedded
   as resources in `InkReset.exe`. InkReset starts `python -I` and loads both directly into memory via stdin: nothing is
   extracted, installed or written to disk. `host.py` only relays the commands; all safety rules stay in InkReset.
 - **History and backups** live in the folder `InkReset-Daten` next to `InkReset.exe` (portable). If that folder is not
   writable (or `Documents\InkReset` already exists), they go to `Documents\InkReset`. Reading and writing always use the
-  same folder. It is only created on the first real reset or backup. The history is an SQLite database (`verlauf.db`,
-  using Windows' own `winsqlite3.dll` via P/Invoke) with its own page „Verlauf“ (history).
-- **Printer info** („Druckerinfos“): everything the printer reports via SNMP and in its status block, to copy or save.
-- **Help** („Hilfe“) in the app explains the procedures and why a permanent reset may be locked over Wi-Fi.
+  same folder. It is only created on the first real reset or backup, or when the language is switched. The history is
+  an SQLite database (`verlauf.db`, using Windows' own `winsqlite3.dll` via P/Invoke) with its own page "History".
+- **Printer info**: everything the printer reports via SNMP and in its status block, to copy or save.
+- **Help** in the app explains the procedures and why a permanent reset may be locked over Wi-Fi.
 - The design follows Windows (light/dark, accent colour, high contrast) and changes along with it at runtime.
 
 ## Building

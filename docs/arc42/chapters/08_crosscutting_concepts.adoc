@@ -33,7 +33,11 @@ sent). The GUI shows a notice with the next step for every outcome; the history 
 
 === User interface
 
-* German, informal "du", no jargon; help page in the app.
+* German (informal "du") and English, no jargon; help page in the app. Language from Windows, switchable at runtime
+  (<<adr-008>>).
+* A button that really sends (dry run off) turns red and says "JETZT"/"NOW"; a disabled reset button explains below
+  why it is disabled.
+* Content width is limited to about 60 lines of text height and centred in wide windows.
 * System design: light, dark, accent colour and high contrast from Windows, changes at runtime; custom controls in
   Windows 11 style (`Controls.cs`).
 * Keyboard and screen reader: focus rectangles, tab order, `AccessibleName` for the tabs.

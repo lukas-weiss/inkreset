@@ -42,9 +42,9 @@ Consequences:: No third-party DLL; Windows 7/8 not supported. Schema extension o
 
 Context:: Portable use, but do not write to foreign folders.
 Decision:: `InkReset-Daten` next to the executable, otherwise `Documents\InkReset`; only created on the first real reset
-  or backup. Reading and writing decide once, together.
-Consequences:: Until then InkReset writes nothing to disk; this is also why the confirmation of the disclaimer is not
-  stored (<<adr-007>>).
+  or backup, or when the user switches the language (<<adr-008>>). Reading and writing decide once, together.
+Consequences:: Until then InkReset writes nothing to disk, and never to the registry; the confirmation of the
+  disclaimer is not stored on purpose (<<adr-007>>).
 
 [[adr-006]]
 === ADR-006: Linting with .NET SDK 10 in WSL, for checking only
@@ -64,3 +64,16 @@ Decision:: Before the main window, a dialog listing the risks; „Weiter“ (con
   only.
 Consequences:: The notice appears every time because nothing is stored (<<adr-005>>). Legally it does not replace a
   licence with a warranty disclaimer; EUPL-1.2 has been chosen for that and will be added before publication.
+
+[[adr-008]]
+=== ADR-008: German and English as text pairs in the code
+
+Context:: The app was German only; users without German should be able to use it safely too. Resource files (`.resx`)
+  need `resgen`/satellite assemblies, which the plain `csc.exe` build does not have.
+Decision:: Every visible text is written as a pair, `Lang.T("Deutsch", "English")` (`Lang.cs`). The language comes from
+  `--lang de|en`, else from the saved choice, else from Windows (German only on a German Windows). Switching rebuilds
+  the main window in the same process. The choice is stored in `einstellungen.txt` in the data folder (<<adr-005>>),
+  not in the registry, so the app stays portable. Action and result in the history stay German in the database (shared
+  with `inkreset-epc`) and are translated for display only.
+Consequences:: Both texts sit side by side and cannot drift apart unnoticed; no extra build step. Adding a third
+  language would mean changing every pair, which is acceptable for two. The Python tool stays German.

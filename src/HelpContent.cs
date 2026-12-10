@@ -6,10 +6,18 @@ namespace InkReset
 {
     static class HelpContent
     {
-        public const string LockedTitle = "Nur temporärer Reset möglich";
-        public const string LockedText =
-            "Dein Drucker lässt über WLAN nur Epsons eingebauten temporären Reset zu. Den kannst du unten ausführen. " +
-            "Einen dauerhaften Reset sperrt seine Firmware über das Netzwerk.";
+        public static string LockedTitle { get { return Lang.T("Nur temporärer Reset möglich", "Only the temporary reset is possible"); } }
+
+        public static string LockedText
+        {
+            get
+            {
+                return Lang.T("Dein Drucker lässt über WLAN nur Epsons eingebauten temporären Reset zu. Den kannst du unten ausführen. " +
+                              "Einen dauerhaften Reset sperrt seine Firmware über das Netzwerk.",
+                              "Over Wi-Fi your printer only allows Epson's built-in temporary reset. You can run it below. " +
+                              "Its firmware blocks a permanent reset over the network.");
+            }
+        }
 
         // Baut die Hilfe als RTF, damit Abstaende und Einrueckungen sauber sind.
         public static void Fill(RichTextBox box, Theme t, Font baseFont)
@@ -30,70 +38,126 @@ namespace InkReset
             System.Action<string, string, string> item = (mark, lead, s) =>
                 rtf.Append(@"\pard\li400\fi-400\sa80\sl276\slmult1\tx400 " + Esc(mark) + @"\tab\b " + Esc(lead) + @"\b0  " + Esc(s) + @"\par ");
 
-            h1("Hilfe zu InkReset");
-            p("Epson-Drucker zählen mit, wie viel Tinte beim Reinigen der Druckköpfe in die Tintenkissen läuft. " +
-              "Das sind Schwämme im Gehäuse. Erreicht der Zähler einen Grenzwert, sperrt der Drucker und meldet, " +
-              "die Nutzungsdauer der Tintenkissen sei abgelaufen. InkReset setzt diesen Zähler zurück.");
+            h1(Lang.T("Hilfe zu InkReset", "InkReset help"));
+            p(Lang.T("Epson-Drucker zählen mit, wie viel Tinte beim Reinigen der Druckköpfe in die Tintenkissen läuft. " +
+                     "Das sind Schwämme im Gehäuse. Erreicht der Zähler einen Grenzwert, sperrt der Drucker und meldet, " +
+                     "die Nutzungsdauer der Tintenkissen sei abgelaufen. InkReset setzt diesen Zähler zurück.",
+                     "Epson printers count how much ink runs into the ink pads when the print heads are cleaned. " +
+                     "The pads are sponges inside the case. When the counter reaches a limit, the printer locks and reports " +
+                     "that the ink pads have reached the end of their service life. InkReset resets this counter."));
+            // Der Haftungsausschluss steht unten; oben nur der Hinweis darauf, damit die Anleitung gleich sichtbar ist
+            note(Lang.T("⚠  Nutzung auf eigene Gefahr. Die Einzelheiten stehen ganz unten unter „" + Disclaimer.Title + "“.",
+                        "⚠  Use at your own risk. The details are at the very bottom under “" + Disclaimer.Title + "”."));
+            note(Lang.T("Auf dieser Seite: So gehst du vor · Die zwei Arten von Reset · Über das USB-Kabel · Druckerinfos und Verlauf · Netzwerk und Daten",
+                        "On this page: How to proceed · The two kinds of reset · Over the USB cable · Printer info and history · Network and data"));
+
+            h2(Lang.T("So gehst du vor", "How to proceed"));
+            item("1.", Lang.T("Drucker wählen:", "Choose the printer:"),
+                 Lang.T("InkReset übernimmt die in Windows eingerichteten Epson-Drucker. „Im Netz suchen“ findet auch andere. Du kannst die IP-Adresse auch eintippen.",
+                        "InkReset picks up the Epson printers set up in Windows. “Search network” finds others too. You can also type the IP address."));
+            item("2.", Lang.T("Verbinden:", "Connect:"),
+                 Lang.T("Liest den Zustand der Tintenkissen aus. Dabei wird nichts verändert.", "Reads the state of the ink pads. Nothing is changed."));
+            item("3.", Lang.T("Probelauf:", "Dry run:"),
+                 Lang.T("Mit Haken bei „Probelauf“ zeigt jede Schaltfläche nur im Protokoll, was sie senden würde.",
+                        "With “Dry run” ticked, every button only shows in the log what it would send."));
+            item("4.", Lang.T("Ausführen:", "Run:"),
+                 Lang.T("Haken entfernen, Schaltfläche erneut drücken und bestätigen. Die Schaltfläche ist dann rot.",
+                        "Untick, press the button again and confirm. The button is red then."));
+            item("5.", Lang.T("Danach:", "Afterwards:"),
+                 Lang.T("Nach einem dauerhaften Reset den Drucker aus- und wieder einschalten. Nach dem temporären Reset nicht: Er gilt nur bis zum nächsten Ausschalten.",
+                        "After a permanent reset, switch the printer off and on again. Not after the temporary reset: it only lasts until the printer is next switched off."));
+
+            h2(Lang.T("Die zwei Arten von Reset", "The two kinds of reset"));
+            item("•", Lang.T("Temporärer Reset:", "Temporary reset:"),
+                 Lang.T("Eine Funktion, die Epson selbst in die Firmware eingebaut hat. Sie braucht nur die Seriennummer " +
+                        "und funktioniert auch, wenn der Speicher gesperrt ist. Sie ändert den Zähler im Speicher nicht, sondern hebt die Sperre auf, " +
+                        "bis der Drucker das nächste Mal ausgeschaltet wird. Danach sperrt er wieder und der Reset lässt sich wiederholen. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
+                        "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt.",
+                        "A function Epson built into the firmware itself. It only needs the serial number " +
+                        "and works even when the memory is locked. It does not change the counter in memory but lifts the lock " +
+                        "until the printer is next switched off. Then it locks again and the reset can be repeated. The printer itself reports how often it has run; " +
+                        "InkReset shows that as “so far N temporary resets”. The command is sent exactly once and never repeated automatically."));
+            item("•", Lang.T("Dauerhafter Reset:", "Permanent reset:"),
+                 Lang.T("Setzt die Zähler direkt im Speicher des Druckers auf null. Vorher speichert " +
+                        "InkReset ein Backup, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
+                        "Geht nur, wenn die Firmware den Speicher über das Netzwerk freigibt.",
+                        "Sets the counters directly in the printer's memory to zero. First " +
+                        "InkReset saves a backup, and every byte written is read again as a check. " +
+                        "Only works if the firmware allows access to the memory over the network."));
+
+            h2(Lang.T("Warum geht bei meinem Drucker nur der temporäre Reset?", "Why does only the temporary reset work on my printer?"));
+            p(Lang.T("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. " +
+                     "Das ist auch beim ET-4800 mit neuerer Firmware so.",
+                     "Newer Epson firmware rejects read and write commands for the memory over the network. " +
+                     "This is also the case for the ET-4800 with newer firmware."));
+            p(Lang.T("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb über ein USB-Kabel. " +
+                     "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt. " +
+                     "InkReset kann das auch, siehe „Über das USB-Kabel verbinden“.",
+                     "That is why commercial tools such as WIC Reset or Epson's Adjustment Program work over a USB cable. " +
+                     "Over USB some firmware still accepts the same commands. Whether that applies to your firmware is not known. " +
+                     "InkReset can do this too, see “Connecting over the USB cable”."));
+
+            h2(Lang.T("Über das USB-Kabel verbinden", "Connecting over the USB cable"));
+            p(Lang.T("Ist Python ab Version 3.9 installiert (z.B. aus dem Microsoft Store), erscheint in der Druckerauswahl " +
+                     "„Drucker am USB-Kabel“ (oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der " +
+                     "Speicher lesbar ist. Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und " +
+                     "Zurücklesen.",
+                     "If Python 3.9 or later is installed (e.g. from the Microsoft Store), the printer list shows " +
+                     "“Printer on the USB cable” (or type “usb”). Connect the printer by USB, click Connect and first check whether the " +
+                     "memory is readable. All safety rules apply the same way: dry run, confirmation, backup, serial number check and " +
+                     "read-back."));
+            p(Lang.T("Dafür nutzt InkReset ein kleines freies Zusatzprogramm (epson-usb), das schon in InkReset.exe steckt. Es wird nichts " +
+                     "zusätzlich installiert. Der normale Windows-Druckertreiber reicht.",
+                     "For this InkReset uses a small free add-on (epson-usb) that is already inside InkReset.exe. Nothing extra " +
+                     "is installed. The normal Windows printer driver is enough."));
+
+            h2(Lang.T("Wichtig: Der Reset leert die Kissen nicht", "Important: the reset does not empty the pads"));
+            p(Lang.T("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
+                     "Tausche sie aus (Ersatz-Kits gibt es im Handel) oder leite das Abwasser über einen Schlauch in eine " +
+                     "externe Flasche. Sonst kann Tinte aus dem Drucker laufen.",
+                     "The counter protects against leaking ink. After a reset the sponges are just as full as before. " +
+                     "Replace them (replacement kits are sold) or route the waste ink through a tube into an " +
+                     "external bottle. Otherwise ink can run out of the printer."));
+
+            h2(Lang.T("Druckerinfos", "Printer info"));
+            p(Lang.T("Die Seite „Druckerinfos“ zeigt, was der Drucker über sich meldet: Modell, Firmware, Seriennummer, Laufzeit, " +
+                     "gedruckte Seiten, Papierzähler, Warnungen, Zustand, Fehler und Tintenkissen. Dabei wird nur gelesen. Die Tintenstände sind Schätzungen " +
+                     "des Druckers. EcoTank-Modelle messen den Füllstand nicht.",
+                     "The “Printer info” page shows what the printer reports about itself: model, firmware, serial number, uptime, " +
+                     "printed pages, paper counters, warnings, state, errors and ink pads. This only reads. Ink levels are the printer's " +
+                     "estimates. EcoTank models do not measure the fill level."));
+
+            h2(Lang.T("Verlauf", "History"));
+            p(Lang.T("Unter „Verlauf“ steht jeder echte Reset und jede Wiederherstellung, auch fehlgeschlagene. Probeläufe nicht. " +
+                     "Doppelklick auf einen Eintrag zeigt den Zustand vorher und nachher und die Antwort des Druckers. Einträge mit " +
+                     "„nachgetragen“ wurden später von Hand ergänzt, nicht während der Aktion aufgezeichnet.",
+                     "“History” lists every real reset and restore, including failed ones. Dry runs are not listed. " +
+                     "Double-click an entry to see the state before and after and the printer's reply. Entries marked " +
+                     "“added later” were added by hand afterwards, not recorded during the action."));
+
+            h2(Lang.T("Netzwerk und Daten", "Network and data"));
+            p(Lang.T("InkReset spricht nur mit deinem Drucker: im eigenen Netz per SNMP (UDP-Port 161, Community „public“) oder über das USB-Kabel. " +
+                     "Es verbindet sich nicht mit dem Internet. Backups und Verlauf landen im Ordner InkReset-Daten neben InkReset.exe, " +
+                     "oder unter Dokumente\\InkReset, wenn dort nicht geschrieben werden darf. Der Verlauf enthält Seriennummer und Adresse " +
+                     "des Druckers; gib den Ordner also nur weiter, wenn das in Ordnung ist.",
+                     "InkReset only talks to your printer: in your own network via SNMP (UDP port 161, community “public”) or over the USB cable. " +
+                     "It does not connect to the internet. Backups and history go to the folder InkReset-Daten next to InkReset.exe, " +
+                     "or to Documents\\InkReset if writing there is not allowed. The history contains the printer's serial number and address; " +
+                     "so only pass the folder on if that is fine with you."));
+            p(Lang.T("Schaltest du die Sprache um, merkt sich InkReset das in der Datei einstellungen.txt im selben Ordner. Sonst " +
+                     "schreibt InkReset nichts auf die Platte, auch nicht in die Windows-Registrierung.",
+                     "If you switch the language, InkReset remembers it in the file einstellungen.txt in the same folder. Apart from that " +
+                     "InkReset writes nothing to disk, not to the Windows registry either."));
 
             h2(Disclaimer.Title);
             p(Disclaimer.Intro);
             foreach (var d in Disclaimer.Points) item("•", d[0], d[1]);
 
-            h2("So gehst du vor");
-            item("1.", "Drucker wählen:", "InkReset übernimmt die in Windows eingerichteten Epson-Drucker. „Im Netz suchen“ findet auch andere. Du kannst die IP-Adresse auch eintippen.");
-            item("2.", "Verbinden:", "Liest den Zustand der Tintenkissen aus. Dabei wird nichts verändert.");
-            item("3.", "Probelauf:", "Mit Haken bei „Probelauf“ zeigt jede Schaltfläche nur im Protokoll, was er senden würde.");
-            item("4.", "Ausführen:", "Haken entfernen, Schaltfläche erneut drücken und bestätigen.");
-            item("5.", "Danach:", "Nach einem dauerhaften Reset den Drucker aus- und wieder einschalten. Nach dem temporären Reset nicht: Er gilt nur bis zum nächsten Ausschalten.");
-
-            h2("Die zwei Arten von Reset");
-            item("•", "Temporärer Reset:", "Eine Funktion, die Epson selbst in die Firmware eingebaut hat. Sie braucht nur die Seriennummer " +
-                 "und funktioniert auch, wenn der Speicher gesperrt ist. Sie ändert den Zähler im Speicher nicht, sondern hebt die Sperre auf, " +
-                 "bis der Drucker das nächste Mal ausgeschaltet wird. Danach sperrt er wieder und der Reset lässt sich wiederholen. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
-                 "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt.");
-            item("•", "Dauerhafter Reset:", "Schreibt die Zähler direkt im Speicher des Druckers (EEPROM) auf null. Vorher speichert " +
-                 "InkReset ein Backup, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
-                 "Geht nur, wenn die Firmware den Speicher über das Netzwerk freigibt.");
-
-            h2("Warum geht bei meinem Drucker nur der temporäre Reset?");
-            p("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. Der Drucker " +
-              "antwortet dann mit „NA“ (nicht erlaubt). Das ist auch beim ET-4800 mit neuerer Firmware so.");
-            p("Kommerzielle Werkzeuge wie WIC Reset oder Epsons Adjustment Program arbeiten deshalb über ein USB-Kabel. " +
-              "Über USB nimmt manche Firmware dieselben Befehle noch an. Ob das für deine Firmware gilt, ist nicht belegt. " +
-              "InkReset kann das auch, siehe „Über das USB-Kabel verbinden“.");
-
-            h2("Über das USB-Kabel verbinden");
-            p("Ist Python ab Version 3.9 installiert (z.B. aus dem Microsoft Store), erscheint in der Druckerauswahl " +
-              "„Drucker am USB-Kabel“ (oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der " +
-              "Speicher lesbar ist. Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und " +
-              "Zurücklesen.");
-            p("Dafür nutzt InkReset ein kleines freies Zusatzprogramm (epson-usb), das schon in InkReset.exe steckt. Es wird nichts " +
-              "zusätzlich installiert. Der normale Windows-Druckertreiber reicht.");
-
-            h2("Wichtig: Der Reset leert die Kissen nicht");
-            p("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
-              "Tausche sie aus (Ersatz-Kits gibt es im Handel) oder leite das Abwasser über einen Schlauch in eine " +
-              "externe Flasche. Sonst kann Tinte aus dem Drucker laufen.");
-
-            h2("Druckerinfos");
-            p("Die Seite „Druckerinfos“ zeigt, was der Drucker über sich meldet: Modell, Firmware, Seriennummer, Laufzeit, " +
-              "gedruckte Seiten, Papierzähler, Warnungen, Zustand, Fehler und Tintenkissen. Dabei wird nur gelesen. Die Tintenstände sind Schätzungen " +
-              "des Druckers. EcoTank-Modelle messen den Füllstand nicht.");
-
-            h2("Verlauf");
-            p("Unter „Verlauf“ steht jeder echte Reset und jede Wiederherstellung, auch fehlgeschlagene. Probeläufe nicht. " +
-              "Doppelklick auf einen Eintrag zeigt den Zustand vorher und nachher und die Antwort des Druckers. Einträge mit " +
-              "„nachgetragen“ wurden später von Hand ergänzt, nicht während der Aktion aufgezeichnet.");
-
-            h2("Netzwerk und Daten");
-            p("InkReset spricht nur mit deinem Drucker: im eigenen Netz per SNMP (UDP-Port 161, Community „public“) oder über das USB-Kabel. " +
-              "Es verbindet sich nicht mit dem Internet. Backups und Verlauf landen im Ordner InkReset-Daten neben InkReset.exe, " +
-              "oder unter Dokumente\\InkReset, wenn dort nicht geschrieben werden darf. Der Verlauf enthält Seriennummer und Adresse " +
-              "des Druckers; gib den Ordner also nur weiter, wenn das in Ordnung ist.");
-
-            h2("Herkunft");
-            note("Protokoll, Schlüssel und Speicheradressen stammen aus dem freien Projekt epson_print_conf von Ircama " +
-                 "(EUPL-1.2). InkReset ist kein Produkt von Epson. Zur Haftung siehe „" + Disclaimer.Title + "“ oben.");
+            h2(Lang.T("Herkunft", "Origin"));
+            note(Lang.T("Protokoll, Schlüssel und Speicheradressen stammen aus dem freien Projekt epson_print_conf von Ircama " +
+                        "(EUPL-1.2). InkReset ist kein Produkt von Epson.",
+                        "Protocol, keys and memory addresses come from the free project epson_print_conf by Ircama " +
+                        "(EUPL-1.2). InkReset is not an Epson product."));
 
             rtf.Append("}");
             box.Rtf = rtf.ToString();

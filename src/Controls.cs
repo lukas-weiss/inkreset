@@ -94,6 +94,9 @@ namespace InkReset
     {
         bool hover, down;
         [DefaultValue(false)] public bool Primary { get; set; }
+        bool danger;
+        // Warnfarbe fuer eine Schaltflaeche, die wirklich an den Drucker sendet (nur zusammen mit Primary)
+        [DefaultValue(false)] public bool Danger { get { return danger; } set { if (danger != value) { danger = value; Invalidate(); } } }
         public string Glyph;   // optionales Symbol aus der Windows-Symbolschrift
 
         public FlatButton()
@@ -130,7 +133,13 @@ namespace InkReset
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             Color fill, stroke, fore;
-            if (Primary)
+            if (Primary && danger && !SystemInformation.HighContrast)
+            {
+                fill = !Enabled ? Theme.Blend(t.Surface, t.SubText, 0.25) : down ? Theme.Blend(t.Bad, t.Back, 0.3) : hover ? Theme.Blend(t.Bad, t.Back, 0.15) : t.Bad;
+                stroke = fill;
+                fore = !Enabled ? t.Disabled : t.Dark ? Color.Black : Color.White;
+            }
+            else if (Primary)
             {
                 fill = !Enabled ? Theme.Blend(t.Surface, t.SubText, 0.25) : down ? Theme.Blend(t.Accent, t.Back, 0.2) : hover ? t.AccentHover : t.Accent;
                 stroke = fill;
@@ -151,7 +160,7 @@ namespace InkReset
             }
             if (Focused && ShowFocusCues)
                 using (var path = Draw.Round(new RectangleF(2, 2, Width - 5, Height - 5), 4))
-                using (var p = new Pen(Primary ? t.AccentText : t.Text, 2f))
+                using (var p = new Pen(Primary ? fore : t.Text, 2f))
                     g.DrawPath(p, path);
 
             var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;

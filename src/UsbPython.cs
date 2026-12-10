@@ -116,13 +116,13 @@ namespace InkReset
         public string Backend { get; private set; }
 
         public override string Target { get { return "USB (" + Backend + ")"; } }
-        public override string TargetLabel { get { return "Anschluss"; } }
+        public override string TargetLabel { get { return Lang.T("Anschluss", "Connection"); } }
 
         // device: null = Drucker am USB suchen; "mock" = der Test-Drucker aus epson-usb
         public UsbSnmp(PythonRuntime python, string device = null)
         {
             if (python == null)
-                throw new IOException("Für USB wird Python ab Version 3.9 gebraucht. Installiere es (z.B. aus dem Microsoft Store) und starte InkReset neu. Über WLAN geht alles auch ohne Python.");
+                throw new IOException(Lang.T("Für USB wird Python ab Version 3.9 gebraucht. Installiere es (z.B. aus dem Microsoft Store) und starte InkReset neu. Über WLAN geht alles auch ohne Python.", "USB needs Python 3.9 or later. Install it (e.g. from the Microsoft Store) and restart InkReset. Over Wi-Fi everything works without Python."));
             var psi = new ProcessStartInfo
             {
                 FileName = python.Exe,
@@ -146,15 +146,15 @@ namespace InkReset
             {
                 string bundle = Ascii(json.Serialize(Bundle(device)));
                 var send = Task.Run(() => { process.StandardInput.WriteLine(bundle); process.StandardInput.Flush(); });
-                if (!send.Wait(StartTimeoutMs)) throw new IOException("USB: Python nimmt keine Daten an (Zeitüberschreitung beim Start).");
+                if (!send.Wait(StartTimeoutMs)) throw new IOException(Lang.T("USB: Python nimmt keine Daten an (Zeitüberschreitung beim Start).", "USB: Python does not accept data (timed out at start)."));
                 hello = ReadMessage(StartTimeoutMs);
             }
-            catch (AggregateException ex) { string t = StderrText(); Dispose(); throw new IOException("USB: Python ließ sich nicht starten (" + ex.InnerException.Message + ")" + t); }
+            catch (AggregateException ex) { string t = StderrText(); Dispose(); throw new IOException(Lang.T("USB: Python ließ sich nicht starten (", "USB: Python could not be started (") + ex.InnerException.Message + ")" + t); }
             catch (Exception) { Dispose(); throw; }
             object ready;
             if (hello == null || !hello.TryGetValue("ready", out ready) || !(ready is bool) || !(bool)ready)
             {
-                string err = hello != null && hello.ContainsKey("error") ? Clean(Convert.ToString(hello["error"])) : "Python hat nicht geantwortet." + StderrText();
+                string err = hello != null && hello.ContainsKey("error") ? Clean(Convert.ToString(hello["error"])) : Lang.T("Python hat nicht geantwortet.", "Python did not answer.") + StderrText();
                 Dispose();
                 throw new IOException(err.StartsWith("USB") ? err : "USB: " + err);
             }
@@ -181,14 +181,14 @@ namespace InkReset
                 modules[name] = text;
                 if (pkg) packages.Add(name);
             }
-            if (host == null || !modules.ContainsKey("epson_usb")) throw new IOException("USB: Die Library fehlt in dieser InkReset.exe.");
+            if (host == null || !modules.ContainsKey("epson_usb")) throw new IOException(Lang.T("USB: Die Library fehlt in dieser InkReset.exe.", "USB: The library is missing from this InkReset.exe."));
             return new Dictionary<string, object> { { "host", host }, { "modules", modules }, { "packages", packages }, { "device", device } };
         }
 
         string StderrText()
         {
             System.Threading.Thread.Sleep(100);   // letzte Zeilen nach dem Prozessende noch einsammeln
-            lock (stderrTail) return stderrTail.Count == 0 ? "" : " Python meldet: " + Clean(string.Join(" | ", stderrTail));
+            lock (stderrTail) return stderrTail.Count == 0 ? "" : Lang.T(" Python meldet: ", " Python reports: ") + Clean(string.Join(" | ", stderrTail));
         }
 
         // Nur ASCII ueber stdin: Die Kodierung der Leitung ist dann egal
@@ -205,29 +205,29 @@ namespace InkReset
         {
             lock (gate)
             {
-                if (disposed || process.HasExited) throw new NotSentException("USB: Die Verbindung zum Drucker ist beendet.");
+                if (disposed || process.HasExited) throw new NotSentException(Lang.T("USB: Die Verbindung zum Drucker ist beendet.", "USB: The connection to the printer has ended."));
                 int id = ++nextId;
                 try
                 {
                     process.StandardInput.WriteLine("{\"id\":" + id + ",\"oid\":\"" + string.Join(".", oid) + "\"}");
                     process.StandardInput.Flush();
                 }
-                catch (Exception ex) { throw new NotSentException("USB: Senden nicht möglich (" + ex.Message + ")."); }
+                catch (Exception ex) { throw new NotSentException(Lang.T("USB: Senden nicht möglich (", "USB: Sending not possible (") + ex.Message + ")."); }
                 var deadline = DateTime.UtcNow.AddMilliseconds(RequestTimeoutMs);
                 while (true)
                 {
                     int left = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
-                    if (left <= 0) throw new IOException("Keine Antwort vom Drucker über USB (Zeitüberschreitung).");
+                    if (left <= 0) throw new IOException(Lang.T("Keine Antwort vom Drucker über USB (Zeitüberschreitung).", "No reply from the printer over USB (timed out)."));
                     var msg = ReadMessage(left);
-                    if (msg == null) throw new IOException("USB: Die Verbindung zum Drucker ist beendet.");
+                    if (msg == null) throw new IOException(Lang.T("USB: Die Verbindung zum Drucker ist beendet.", "USB: The connection to the printer has ended."));
                     object rid;
                     if (!msg.TryGetValue("id", out rid) || rid == null)
-                        throw new IOException("USB: " + Clean(Convert.ToString(msg.ContainsKey("error") ? msg["error"] : "unerwartete Antwort")));
+                        throw new IOException("USB: " + Clean(Convert.ToString(msg.ContainsKey("error") ? msg["error"] : Lang.T("unerwartete Antwort", "unexpected reply"))));
                     if (Convert.ToInt32(rid) != id) continue;   // verspaetete Antwort auf eine abgelaufene Anfrage
-                    if (msg.ContainsKey("timeout")) throw new IOException("Keine Antwort vom Drucker über USB.");
+                    if (msg.ContainsKey("timeout")) throw new IOException(Lang.T("Keine Antwort vom Drucker über USB.", "No reply from the printer over USB."));
                     if (msg.ContainsKey("missing")) return new SnmpValue { Tag = 0x80, Data = new byte[0] };
                     if (msg.ContainsKey("hex")) return new SnmpValue { Tag = 0x04, Data = FromHex(Convert.ToString(msg["hex"])) };
-                    throw new IOException("USB: " + Clean(Convert.ToString(msg.ContainsKey("error") ? msg["error"] : "unerwartete Antwort")));
+                    throw new IOException("USB: " + Clean(Convert.ToString(msg.ContainsKey("error") ? msg["error"] : Lang.T("unerwartete Antwort", "unexpected reply"))));
                 }
             }
         }
@@ -240,25 +240,25 @@ namespace InkReset
             string line;
             try
             {
-                if (!pendingLine.Wait(timeoutMs)) throw new IOException("Keine Antwort vom Drucker über USB (Zeitüberschreitung).");
+                if (!pendingLine.Wait(timeoutMs)) throw new IOException(Lang.T("Keine Antwort vom Drucker über USB (Zeitüberschreitung).", "No reply from the printer over USB (timed out)."));
                 line = pendingLine.Result;
                 pendingLine = null;
             }
             catch (AggregateException ex)
             {
                 pendingLine = null;   // eine gescheiterte Leseoperation nicht wiederverwenden
-                throw new IOException("USB: Die Verbindung zu Python ist abgebrochen (" + ex.InnerException.Message + ").");
+                throw new IOException(Lang.T("USB: Die Verbindung zu Python ist abgebrochen (", "USB: The connection to Python was lost (") + ex.InnerException.Message + ").");
             }
             if (line == null) return null;
-            if (line.Length > 1 << 20) throw new IOException("USB: Antwort zu groß.");
+            if (line.Length > 1 << 20) throw new IOException(Lang.T("USB: Antwort zu groß.", "USB: Reply too large."));
             try { return json.Deserialize<Dictionary<string, object>>(line); }
-            catch (Exception) { throw new IOException("USB: unverständliche Antwort von Python."); }
+            catch (Exception) { throw new IOException(Lang.T("USB: unverständliche Antwort von Python.", "USB: Unreadable reply from Python.")); }
         }
 
         static byte[] FromHex(string hex)
         {
             string h = hex ?? "";
-            if (h.Length % 2 != 0 || h.Length > 1 << 16 || !h.All(Uri.IsHexDigit)) throw new IOException("USB: kaputte Antwort.");
+            if (h.Length % 2 != 0 || h.Length > 1 << 16 || !h.All(Uri.IsHexDigit)) throw new IOException(Lang.T("USB: kaputte Antwort.", "USB: Broken reply."));
             var b = new byte[h.Length / 2];
             for (int i = 0; i < b.Length; i++) b[i] = Convert.ToByte(h.Substring(2 * i, 2), 16);
             return b;
