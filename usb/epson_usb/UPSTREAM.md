@@ -1,7 +1,7 @@
-# epson-usb (vendored, unverändert)
+# epson-usb (vendored, unmodified)
 
-Version 0.1.2 von PyPI (MIT, Copyright (c) 2026 Onur Kesim). Nie von Hand ändern; zum Aktualisieren die Dateien aus dem
-installierten Paket kopieren und die Prüfsummen neu schreiben. InkReset lädt sie aus der exe direkt in den Speicher.
+Version 0.1.2 from PyPI (MIT, Copyright (c) 2026 Onur Kesim). Never change by hand; to update, copy the files from the
+installed package and rewrite the checksums. InkReset loads them from the executable directly into memory.
 
 ```
 17138936636a9a4b219014332cd660793e27ff0138ac0ca9e423fb02560e05d5  ./__init__.py

@@ -1,5 +1,5 @@
 # Code-Stil von InkReset: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“, soweit C# 5 sie zulässt.
-# Geprüft mit tools/lint.sh (dotnet format), gebaut wird weiter mit csc.exe (build.sh). Warum so: README, „Code-Stil“.
+# Geprüft mit tools/lint.sh (dotnet format), gebaut wird weiter mit csc.exe (build.sh). Warum so: README, „Code style, linting and formatting“.
 root = true
 
 [*]

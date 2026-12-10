@@ -1,0 +1,37 @@
+[[quality]]
+== Quality Requirements
+
+=== Quality tree
+
+[plantuml,quality-tree,svg]
+....
+@startmindmap
+* Quality
+** Protecting the printer
+*** Nothing without confirmation
+*** No double reset
+*** No writing to the wrong device
+** Understandability
+*** Plain language
+*** Next step visible
+** No installation
+*** One executable
+*** Only Windows built-ins
+** Traceability
+*** History with raw answer
+*** Backups
+@endmindmap
+....
+
+=== Scenarios
+
+[cols="1,4",options="header"]
+|===
+| Goal | Scenario
+| Protection | Right after connecting, the user clicks „Dauerhaft zurücksetzen“ (reset permanently). Nothing is sent; the log shows the changes (dry run).
+| Protection | While writing, a different device takes over the IP (DHCP). Before the next byte InkReset aborts and reports it.
+| Protection | No answer arrives for the temporary reset. InkReset does not repeat it and reports "unclear" with instructions.
+| Understandability | The firmware locks the EEPROM. The overview explains this and only offers the temporary reset, with a link to the help.
+| No installation | On a fresh Windows 11 the executable starts without further software; USB is then missing with an understandable notice.
+| Traceability | After a failed reset the history shows the state before/after and the printer's answer for each byte.
+|===

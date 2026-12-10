@@ -5,7 +5,7 @@
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,
   camelCase für Parameter, Lokale und private Felder, Allman-Klammern, 4 Leerzeichen), soweit C# 5 sie zulässt.
   Abweichung: private Felder ohne `_`, wie der bestehende Code. Regeln in `.editorconfig`, Prüfung mit
-  `tools/lint.sh` (beheben mit `--fix`); braucht das .NET SDK 10 in WSL, siehe README „Code-Stil“.
+  `tools/lint.sh` (beheben mit `--fix`); braucht das .NET SDK 10 in WSL, siehe README „Code style, linting and formatting“.
 - Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash). Er baut Icon, Probe, Tests und GUI und führt die
   Unit-Tests aus. CI in `.github/workflows/ci.yml` (Build, Lint, Python, shellcheck, Doku); Übersicht im README.
 - `usb/epson_usb/` ist die Library epson-usb, unverändert; nie von Hand ändern (Prüfsummen in `UPSTREAM.md`).
@@ -16,6 +16,8 @@
   Gestartete Instanzen danach schließen. Die exe vorher in den Windows-Temp-Ordner kopieren (frisch gebaut über
   `\\wsl.localhost\…` hängt der Start oft) und jeden Aufruf mit `timeout` begrenzen. `--accept-risk` überspringt den
   Haftungsausschluss beim Start.
+- Dokumentation auf Englisch: README-Dateien, `docs/` (arc42), `UPSTREAM.md`. Deutsch bleiben Oberfläche, Hilfe in der
+  App, Ausgaben des Python-Werkzeugs, Code-Kommentare, Commit-Nachrichten, `CLAUDE.md` und `.claude/agents/`.
 - Oberfläche auf Deutsch, Du-Form, für Laien verständlich. Hell und Dunkel prüfen (`--theme dark|light`).
 - `python/`: Wrapper um epson_print_conf (Python 3.9+). Tests mit `python/test.sh`, nur gegen den Fake-Drucker.
   `python/inkreset_epc/_vendor/` nie von Hand ändern (Prüfsummen in `UPSTREAM.md`). Auch hier am echten Drucker

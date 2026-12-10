@@ -2,12 +2,12 @@
 # Prüft Code-Stil und Formatierung aller C#-Quellen mit dotnet format (Regeln in .editorconfig).
 # Aufruf: tools/lint.sh          nur prüfen, Rückgabewert 1 bei Abweichungen
 #         tools/lint.sh --fix    Abweichungen beheben
-# Braucht das .NET SDK in WSL (siehe README, „Code-Stil“). Gebaut wird weiter mit csc.exe über build.sh.
+# Braucht das .NET SDK in WSL (siehe README, Abschnitt „Code style, linting and formatting“). Gebaut wird weiter mit csc.exe über build.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if ! command -v dotnet >/dev/null; then
-  echo "dotnet nicht gefunden. Installieren: sudo apt install dotnet-sdk-10.0 (siehe README, Abschnitt Code-Stil)"
+  echo "dotnet nicht gefunden. Installieren: sudo apt install dotnet-sdk-10.0 (siehe README, Abschnitt Code style)"
   exit 1
 fi
 

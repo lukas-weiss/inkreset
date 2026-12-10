@@ -1,0 +1,20 @@
+[[risks]]
+== Risks and Technical Debt
+
+[cols="2,1,4",options="header"]
+|===
+| Risk | Severity | Handling
+| Printer becomes unusable ("brick") through writes to the EEPROM | high | Safety rules (<<concepts-safety>>), backup and restore, disclaimer; only tested model values.
+| Only one model and one firmware tested | high | Unknown models get no reset values (no permanent reset); the temporary reset asks for confirmation with the note "not tested".
+| Ink leaks because the pads stay full | medium | Help and disclaimer point this out.
+| Epson firmware updates block further commands | medium | Temporary reset as fallback; USB as a second path.
+| Outcome of a command unclear (no answer) | medium | Own "unclear" state, no retry, history.
+| Legal: licences and liability | medium | Origin (EUPL-1.2, MIT) documented; EUPL-1.2 chosen for InkReset, the licence file is added before publication.
+|===
+
+=== Technical debt
+
+* `MainForm.cs` is large at about 1,500 lines; procedures (reset, restore) and pages could be separated.
+* The user interface has no automated tests; screenshots only cover start states. A simulated printer
+  (`--fake-printer`) would make the procedures testable.
+* No code signing: Windows SmartScreen warns when the executable is passed on.

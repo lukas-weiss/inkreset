@@ -1,0 +1,57 @@
+[[concepts]]
+== Cross-cutting Concepts
+
+[[concepts-safety]]
+=== Safety rules for the printer
+
+These apply equally to the GUI, to USB and to the Python tool:
+
+. *Dry run first.* The checkbox is ticked on start and ticked again for a different device. In a dry run InkReset only
+  reads; the log shows what would be sent.
+. *Confirmation* showing target, serial number and (when restoring) every change in the dialog itself.
+. *Backup* before the permanent reset; restoring only with the same model and the same serial number.
+. *Device check before every byte*: if a different device answers at the address, InkReset aborts.
+. *Read-back* of every written byte; if the firmware discards the value, that is an error.
+. *Temporary reset exactly once*, without automatic retry.
+. *"Unclear" as an outcome of its own* when the answer is missing: do not repeat, reconnect first and check.
+. *No abort halfway*: the window cannot be closed while writing.
+
+=== Error handling
+
+Custom exceptions separate the outcomes: `WriteNotAppliedException` (rejected or discarded, certainly not written),
+`WriteUnclearException` and `TempResetUnclearException` (outcome unknown), `NotSentException` (USB: certainly not
+sent). The GUI shows a notice with the next step for every outcome; the history stores the outcome as „erledigt“ (done),
+„fehlgeschlagen“ (failed) or „unklar“ (unclear).
+
+=== Data storage
+
+* Folder `InkReset-Daten` next to the executable (portable); if it is not writable or `Documents\InkReset` already
+  exists, then there. Reading and writing always use the same folder.
+* History: SQLite, one entry per transaction (all or nothing), with raw answer and state before and after. Entries
+  added by hand later are marked „nachgetragen“ (backfilled).
+* Device data (serial number, MAC, IP) only leaves the computer if the user passes it on.
+
+=== User interface
+
+* German, informal "du", no jargon; help page in the app.
+* System design: light, dark, accent colour and high contrast from Windows, changes at runtime; custom controls in
+  Windows 11 style (`Controls.cs`).
+* Keyboard and screen reader: focus rectangles, tab order, `AccessibleName` for the tabs.
+* Disclaimer on every start (<<adr-007>>).
+
+=== Testing
+
+[cols="1,3",options="header"]
+|===
+| Level | Implementation
+| Unit tests | `tests/Tests.cs`, own runner without framework, without printer and network; run in every `build.sh`.
+| USB end to end | Against the mock printer of epson-usb in the installed Python; skipped without Python.
+| Python tool | `python/test.sh` (pytest) against the fake printer.
+| On the real printer | Read-only: `InkResetProbe.exe <ip> [--info]`, `--discover`. Only the user writes.
+| User interface | Screenshots of the app window only (`tools/screenshot.ps1`) with test switches, light and dark; the `ulla-ux` agent does not operate the app.
+|===
+
+=== Code style
+
+Microsoft C# Coding Conventions as far as C# 5 allows; rules in `.editorconfig`, checked with `tools/lint.sh`
+(<<adr-006>>).

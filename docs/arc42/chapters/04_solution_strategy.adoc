@@ -1,0 +1,12 @@
+[[strategy]]
+== Solution Strategy
+
+[cols="1,3",options="header"]
+|===
+| Goal | Approach
+| Protecting the printer | Dry run is on and switches back on when the device changes; confirmation showing target and changes in the dialog; backup before every write; serial number checked before every byte; every byte read back; temporary reset exactly once, never repeated automatically; "unclear" as an outcome of its own (<<concepts-safety>>).
+| No installation | One executable built with `csc.exe`; SNMP encoded by hand (<<adr-002>>); SQLite from Windows (<<adr-004>>); USB code as a resource, loaded in memory (<<adr-003>>).
+| Understandability | Three pages („Übersicht & Reset“ overview and reset, „Druckerinfos“ printer info, „Verlauf“ history) plus help; notices that name the next step; system design.
+| Traceability | History in SQLite, one transaction per entry, with raw answer and state before and after.
+| Testability | Core without GUI (`Core`, `Snmp`, `UsbPython`, `History`) with unit tests in every build; USB end-to-end test against the mock printer of epson-usb.
+|===

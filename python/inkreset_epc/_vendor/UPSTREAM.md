@@ -1,5 +1,5 @@
 
-SHA-256 der eingebundenen Dateien (prüft `tests/test_vendor.py`):
+SHA-256 of the vendored files (checked by `tests/test_vendor.py`):
 
 ```
 cd66b8f2857a6f184dcb43cb299e08082d2159b696f8437115bba8ee3c0c05d9  epson_print_conf.py

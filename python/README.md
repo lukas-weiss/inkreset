@@ -1,31 +1,33 @@
 # inkreset-epc
 
-Python-Wrapper um [epson_print_conf](https://github.com/Ircama/epson_print_conf) mit denselben Schutzregeln wie die
-Windows-App. Er kann zusätzlich **USB**, das ist der Weg, wenn die Firmware den Speicher über WLAN sperrt.
+Python wrapper around [epson_print_conf](https://github.com/Ircama/epson_print_conf) with the same safety rules as the
+Windows app. It additionally supports **USB**, which is the way to go when the firmware locks the memory over Wi-Fi.
 
-- Alles, was den Drucker verändert, ist ein Probelauf, solange `--execute` fehlt.
-- Mit `--execute` muss die Seriennummer eingetippt werden (oder `--serial … --yes`).
-- Der temporäre Reset wird genau einmal gesendet, nie wiederholt. Bleibt die Antwort aus, meldet er „unklar“.
-- Vor dem dauerhaften Reset und vor dem Wiederherstellen wird gesichert, vor jedem Byte die Seriennummer geprüft
-  und jedes Byte zurückgelesen.
-- Backups: JSON in `~/Documents/InkReset`. Backups der Windows-App (`.txt`) lassen sich ebenfalls zurückschreiben.
+- Everything that changes the printer is a dry run as long as `--execute` is missing.
+- With `--execute` the serial number has to be typed in (or `--serial … --yes`).
+- The temporary reset is sent exactly once and never repeated. If no answer arrives, it reports "unclear".
+- Before the permanent reset and before restoring, a backup is made, the serial number is checked before every byte
+  and every byte is read back.
+- Backups: JSON in `~/Documents/InkReset`. Backups of the Windows app (`.txt`) can be written back as well.
 
 ```
-inkreset-epc --host 192.168.178.37 status      # nur lesen
+inkreset-epc --host 192.168.178.37 status      # read only
 inkreset-epc --host 192.168.178.37 info --json
 inkreset-epc --usb info
-inkreset-epc --usb temp-reset                  # Probelauf
-inkreset-epc --usb reset --execute             # mit Backup, fragt nach der Seriennummer
+inkreset-epc --usb temp-reset                  # dry run
+inkreset-epc --usb reset --execute             # with backup, asks for the serial number
 inkreset-epc --usb restore <backup> --execute
-inkreset-epc --help                            # alle Befehle und Exit-Codes
+inkreset-epc --help                            # all commands and exit codes
 ```
 
-Ohne Installation: `python -m inkreset_epc …` im Ordner `python/`.
+Without installing: `python -m inkreset_epc …` in the `python/` folder.
 
-## Entwicklung
+The command-line output is in German, like the Windows app.
 
-- `./test.sh` legt `.venv` mit den Versionen aus `pyproject.toml` an und führt die Tests aus. Sie laufen gegen den
-  Fake-Drucker aus `epson-usb` (echtes Protokoll, über USB mit D4-Framing) und brauchen kein Gerät.
-- `inkreset_epc/_vendor/` enthält die Bibliothek unverändert mit Lizenz (EUPL-1.2). Stand und Prüfsummen stehen
-  in `UPSTREAM.md`; `tests/test_vendor.py` schlägt an, wenn sich die Dateien ändern.
-- USB unter Windows braucht ein Windows-Python (unter WSL ist kein USB durchgereicht).
+## Development
+
+- `./test.sh` creates `.venv` with the versions from `pyproject.toml` and runs the tests. They run against the fake
+  printer from `epson-usb` (real protocol, over USB with D4 framing) and need no device.
+- `inkreset_epc/_vendor/` contains the library unmodified, with its licence (EUPL-1.2). Version and checksums are in
+  `UPSTREAM.md`; `tests/test_vendor.py` fails if the files change.
+- USB on Windows needs a Windows Python (USB is not passed through to WSL).

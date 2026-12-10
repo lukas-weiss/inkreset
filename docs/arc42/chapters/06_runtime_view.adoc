@@ -1,0 +1,81 @@
+[[runtime]]
+== Runtime View
+
+=== Permanent reset
+
+[plantuml,flow-permanent-reset,svg]
+....
+@startuml
+skinparam shadowing false
+actor User
+participant MainForm
+participant "EpsonPrinter\n(Core)" as Core
+participant Backup
+participant History
+participant Printer
+
+User -> MainForm : „Dauerhaft zurücksetzen“ (reset permanently)
+alt dry run on (default)
+  MainForm -> Core : read current values
+  Core -> Printer : read EEPROM
+  MainForm -> User : log: which bytes would change
+else dry run off
+  MainForm -> User : confirmation with target and serial number
+  User -> MainForm : yes
+  MainForm -> Core : state before, device check
+  MainForm -> Backup : save values (file)
+  loop for each byte
+    MainForm -> Core : CheckSameDevice(serial number)
+    Core -> Printer : read status block
+    MainForm -> Core : WriteByte(address, value)
+    Core -> Printer : write EEPROM
+    Core -> Printer : read byte back
+    note right : abort on rejection,\nwrong value or\nmissing answer ("unclear")
+  end
+  MainForm -> Core : state after
+  MainForm -> History : entry (done / failed / unclear)
+  MainForm -> User : switch the printer off and on
+end
+@enduml
+....
+
+=== Temporary reset
+
+[plantuml,flow-temporary-reset,svg]
+....
+@startuml
+skinparam shadowing false
+actor User
+participant MainForm
+participant "EpsonPrinter\n(Core)" as Core
+participant History
+participant Printer
+
+User -> MainForm : „Temporären Reset ausführen“ (run temporary reset)
+alt dry run on
+  MainForm -> User : log: command rw, SHA-1 of the serial number, nothing sent
+else dry run off
+  MainForm -> User : confirmation
+  MainForm -> Core : CheckSameDevice
+  MainForm -> Core : TempReset(serial number)
+  Core -> Printer : rw (exactly once, no retry)
+  alt answer "OK"
+    Core --> MainForm : confirmed
+  else no answer
+    Core --> MainForm : TempResetUnclearException
+    note right : do not repeat,\nreconnect and check the counter
+  end
+  MainForm -> History : entry with raw answer
+end
+@enduml
+....
+
+Why no retry: the firmware counts temporary resets and limits them. If only the answer got lost, an automatic retry
+would use up a second reset.
+
+=== Start and connect
+
+. `Main` shows the disclaimer; without confirmation the app exits (<<adr-007>>).
+. Configured Epson printers from WMI, look for Python (for USB); if nothing is found, search the local network.
+. „Verbinden“ (connect) reads model, serial number, firmware and status block and checks whether the EEPROM is
+  readable. If it is locked, the overview only offers the temporary reset.

@@ -1,0 +1,66 @@
+[[decisions]]
+== Architecture Decisions
+
+Each decision in short, in the format context, decision, consequences.
+
+[[adr-001]]
+=== ADR-001: Build with the built-in `csc.exe` (C# 5)
+
+Context:: The app should run without installation and be buildable without an SDK.
+Decision:: .NET Framework 4.x, which ships with Windows; built with `csc.exe` from `Framework64\v4.0.30319`.
+Consequences:: No runtime installation for users. Only C# 5 language level, no NuGet packages, no test framework (own
+  runner). Warnings are errors.
+
+[[adr-002]]
+=== ADR-002: SNMP v1 encoded by hand
+
+Context:: Only SNMP v1 GET is needed; a library would be a third-party DLL.
+Decision:: BER encoding and GET written by hand in `Snmp.cs`, as is the search in the local network.
+Consequences:: Small, fully tested implementation; no SET, no v2c/v3 (the firmware does not need them).
+
+[[adr-003]]
+=== ADR-003: USB via epson-usb in the installed Python, loaded from memory
+
+Context:: Newer firmware blocks EEPROM commands over Wi-Fi; over USB some still work. A USB stack for the D4 protocol in
+  C# would be large; epson-usb exists ready-made (MIT).
+Decision:: epson-usb (unmodified) and `host.py` as resources in the executable. InkReset starts `python -I` and sends
+  both via stdin; nothing is extracted or installed. `host.py` only relays OIDs, all safety rules stay in InkReset
+  (`UsbSnmp` inherits from `Snmp`).
+Consequences:: USB only if Python 3.9 or later is installed. The library stays unmodified (checksums in `UPSTREAM.md`);
+  updating means replacing the files.
+
+[[adr-004]]
+=== ADR-004: History in SQLite via `winsqlite3.dll`
+
+Context:: The history should stay consistent even after a crash or power failure; previously it was a text file.
+Decision:: Windows' own `winsqlite3.dll` (from Windows 10, loaded only from System32) via P/Invoke; one transaction per
+  entry. The Python tool uses the same schema.
+Consequences:: No third-party DLL; Windows 7/8 not supported. Schema extension on the next write.
+
+[[adr-005]]
+=== ADR-005: Data next to the executable, created only when needed
+
+Context:: Portable use, but do not write to foreign folders.
+Decision:: `InkReset-Daten` next to the executable, otherwise `Documents\InkReset`; only created on the first real reset
+  or backup. Reading and writing decide once, together.
+Consequences:: Until then InkReset writes nothing to disk; this is also why the confirmation of the disclaimer is not
+  stored (<<adr-007>>).
+
+[[adr-006]]
+=== ADR-006: Linting with .NET SDK 10 in WSL, for checking only
+
+Context:: `csc.exe` can neither format code nor check style rules.
+Decision:: `dotnet format` on a helper project (`net48`, `LangVersion 5`, reference assemblies from NuGet) with .NET SDK
+  10 (LTS until 11/2028) from the Ubuntu archive in WSL. The build still uses `csc.exe`.
+Consequences:: Style and C# 5 syntax are checked; the SDK stays a developer tool. Detailed reasoning in the README,
+  section "Code style, linting and formatting".
+
+[[adr-007]]
+=== ADR-007: Disclaimer on every start
+
+Context:: A reset can make the printer unusable; there is no guarantee.
+Decision:: Before the main window, a dialog listing the risks; „Weiter“ (continue) only after ticking „auf eigene
+  Gefahr“ (at my own risk). Without confirmation the app exits. `--accept-risk` skips it, for tests and screenshots
+  only.
+Consequences:: The notice appears every time because nothing is stored (<<adr-005>>). Legally it does not replace a
+  licence with a warranty disclaimer; EUPL-1.2 has been chosen for that and will be added before publication.
