@@ -505,7 +505,6 @@ namespace InkReset.Tests
         [Fact]
         public static void TestVerlaufInSqlite()
         {
-            Xunit.Assert.SkipUnless(OperatingSystem.IsWindows(), "winsqlite3.dll gibt es nur unter Windows");
             string dir = Dir();
             Assert.Equal(0, History.Load(dir, 10).Count, "ohne Datenbank leer, nichts angelegt");
             Assert.True(!File.Exists(History.PathIn(dir)), "Lesen legt keine Datei an");
@@ -535,15 +534,29 @@ namespace InkReset.Tests
         }
 
         [Fact]
-        public static void TestVerlaufErweitertAlteDatenbankUndSpeichertZustand()
+        public static void TestSqliteUnterWindowsNurAusSystem32()
         {
             Xunit.Assert.SkipUnless(OperatingSystem.IsWindows(), "winsqlite3.dll gibt es nur unter Windows");
+            string dir = Dir();
+            History.Add(dir, "Temporärer Reset", "bestätigt", "d", "a", "s", "x");
+            Assert.Equal("winsqlite3", SQLitePCL.raw.GetNativeLibraryName(), "SQLite aus Windows, nicht das mitgelieferte e_sqlite3");
+            string loaded = null;
+            foreach (System.Diagnostics.ProcessModule m in System.Diagnostics.Process.GetCurrentProcess().Modules)
+                if (string.Equals(m.ModuleName, "winsqlite3.dll", StringComparison.OrdinalIgnoreCase)) loaded = m.FileName;
+            Assert.True(loaded != null && string.Equals(Path.GetDirectoryName(loaded), Environment.SystemDirectory, StringComparison.OrdinalIgnoreCase),
+                        "winsqlite3.dll aus System32 geladen: " + loaded);
+            Directory.Delete(dir, true);
+        }
+
+        [Fact]
+        public static void TestVerlaufErweitertAlteDatenbankUndSpeichertZustand()
+        {
             string dir = Dir();
             // Datenbank wie aus Version 1, mit einem Eintrag
             using (var db = Sqlite.Open(History.PathIn(dir), false))
             {
                 db.Exec("CREATE TABLE verlauf (id INTEGER PRIMARY KEY, zeit TEXT NOT NULL, aktion TEXT NOT NULL, ergebnis TEXT NOT NULL CHECK (ergebnis IN ('bestätigt', 'unklar', 'fehlgeschlagen', 'erledigt')), drucker TEXT NOT NULL DEFAULT '', adresse TEXT NOT NULL DEFAULT '', seriennummer TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '', programm TEXT NOT NULL DEFAULT '')");
-                db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, programm) VALUES (?, ?, ?, ?)", "2026-12-01 10:00:00", "Alt", "erledigt", "InkReset");
+                db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, programm) VALUES ($1, $2, $3, $4)", "2026-12-01 10:00:00", "Alt", "erledigt", "InkReset");
                 db.Exec("PRAGMA user_version = 1");
             }
             var old = History.Load(dir, 10);

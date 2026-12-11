@@ -2,7 +2,7 @@
 
 - Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Kern `src/InkReset.Core` (`net10.0`, läuft auch
   unter Linux), Oberfläche `src/InkReset` (`net10.0-windows`, WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten
-  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 014.
+  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 015.
 - Pakete nur über `Directory.Packages.props` (zentrale Versionen); nach einer Änderung die `packages.lock.json`
   mitcommitten.
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,

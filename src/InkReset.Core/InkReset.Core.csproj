@@ -8,6 +8,13 @@
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
 
+  <!-- Verlauf (ADR-015): SQLite aus Windows über Microsoft.Data.Sqlite, ohne mitgelieferte native DLL -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <PackageReference Include="SQLitePCLRaw.core" />
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="InkReset" />
     <InternalsVisibleTo Include="InkResetProbe" />

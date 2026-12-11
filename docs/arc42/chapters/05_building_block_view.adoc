@@ -27,7 +27,7 @@ Rel(gui, printer, "reads/writes", "SNMP v1, UDP 161")
 Rel(gui, host, "starts, OIDs", "stdin/stdout")
 Rel(host, printer, "reads/writes", "USB")
 Rel(probe, printer, "reads", "SNMP / USB via host")
-Rel(gui, db, "writes and reads", "P/Invoke")
+Rel(gui, db, "writes and reads", "Microsoft.Data.Sqlite")
 Rel(gui, backups, "writes before reset, reads when restoring")
 Rel(cli, db, "optional, --history-dir")
 @enduml
@@ -64,7 +64,7 @@ Container_Boundary(gui, "InkReset.exe") {
   Component(core, "Core", "Core.cs", "EpsonPrinter, PrinterModel, PrinterStatus, Backup: commands, counters, device check, read-back")
   Component(snmp, "Snmp", "Snmp.cs", "SNMP v1 GET (BER encoded by hand), search in the local network")
   Component(usb, "UsbPython", "UsbPython.cs", "PythonRuntime, UsbSnmp: same interface as Snmp, via Python")
-  Component(history, "History", "History.cs", "DataFolder, history, SQLite via P/Invoke")
+  Component(history, "History", "History.cs", "DataFolder, history, SQLite via Microsoft.Data.Sqlite")
 }
 
 Rel(disclaimer, main, "only after confirmation")
