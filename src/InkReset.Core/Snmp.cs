@@ -1,4 +1,4 @@
-// InkReset: SNMP v1, nur GET, selbst kodiert (BER). Dazu die Suche nach Druckern im lokalen Netz.
+// InkReset: SNMP v1, nur GET; die Nachrichten kodiert SharpSnmpLib. Dazu die Suche nach Druckern im lokalen Netz.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,6 +7,9 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using Lextm.SharpSnmpLib;
+using Lextm.SharpSnmpLib.Messaging;
+using Lextm.SharpSnmpLib.Security;
 
 namespace InkReset
 {
@@ -273,102 +276,54 @@ namespace InkReset
             }
         }
 
-        // ------------------------------------------------------------ BER
+        // ------------------------------------------------------------ Kodierung (SharpSnmpLib, ADR-016)
+        // Nur das Format der Nachrichten kommt aus der Library. Versand, feste Frist, Wiederholungen und die Pruefung
+        // von Absender und Request-ID bleiben oben in GetValue und Discover.
+
+        static readonly UserRegistry NoUsers = new UserRegistry();   // SNMP v1: keine Benutzer, nur die Community
 
         internal static byte[] BuildGet(string community, int id, uint[] oid)
         {
-            byte[] varbind = Tlv(0x30, Concat(Tlv(0x06, EncodeOid(oid)), new byte[] { 0x05, 0x00 }));
-            byte[] pdu = Tlv(0xA0, Concat(Int(id), Int(0), Int(0), Tlv(0x30, varbind)));
-            return Tlv(0x30, Concat(Int(0), Tlv(0x04, Encoding.ASCII.GetBytes(community)), pdu));
+            var variables = new List<Variable> { new Variable(new ObjectIdentifier(oid)) };
+            return new GetRequestMessage(id, VersionCode.V1, new OctetString(community), variables).ToBytes();
         }
 
-        internal static byte[] EncodeOid(uint[] oid)
+        internal static byte[] EncodeOid(uint[] oid) { return Content(new ObjectIdentifier(oid)); }
+
+        // Inhalt eines Werts ohne Tag und Laenge, wie ihn der Drucker geschickt hat
+        static byte[] Content(ISnmpData data)
         {
-            var b = new List<byte> { (byte)(oid[0] * 40 + oid[1]) };
-            for (int i = 2; i < oid.Length; i++)
-            {
-                uint v = oid[i];
-                var tmp = new Stack<byte>();
-                tmp.Push((byte)(v & 0x7F));
-                v >>= 7;
-                while (v > 0) { tmp.Push((byte)(0x80 | (v & 0x7F))); v >>= 7; }
-                b.AddRange(tmp);
-            }
-            return b.ToArray();
+            byte[] all = data.ToBytes();
+            int pos = 1, l = all[pos++];
+            if ((l & 0x80) != 0) pos += l & 0x7F;
+            var content = new byte[all.Length - pos];
+            Array.Copy(all, pos, content, 0, content.Length);
+            return content;
         }
 
-        static byte[] Int(int v)
-        {
-            var bytes = BitConverter.GetBytes(v).Reverse().ToList();
-            while (bytes.Count > 1 && ((bytes[0] == 0 && (bytes[1] & 0x80) == 0) || (bytes[0] == 0xFF && (bytes[1] & 0x80) != 0)))
-                bytes.RemoveAt(0);
-            return Tlv(0x02, bytes.ToArray());
-        }
-
-        static byte[] Tlv(byte tag, byte[] content)
-        {
-            var b = new List<byte> { tag };
-            int n = content.Length;
-            if (n < 128) b.Add((byte)n);
-            else if (n < 256) { b.Add(0x81); b.Add((byte)n); }
-            else { b.Add(0x82); b.Add((byte)(n >> 8)); b.Add((byte)n); }
-            b.AddRange(content);
-            return b.ToArray();
-        }
-
-        static byte[] Concat(params byte[][] parts) { return parts.SelectMany(p => p).ToArray(); }
-
-        // Liest Tag und Laenge an pos und prueft, dass der Inhalt im Puffer liegt.
-        static void ReadTlv(byte[] d, ref int pos, out byte tag, out int start, out int len)
-        {
-            if (pos + 2 > d.Length) throw new FormatException();
-            tag = d[pos++];
-            int l = d[pos++];
-            if ((l & 0x80) != 0)
-            {
-                int n = l & 0x7F;
-                if (n < 1 || n > 3 || pos + n > d.Length) throw new FormatException();
-                l = 0;
-                for (int i = 0; i < n; i++) l = (l << 8) | d[pos++];
-            }
-            if (l < 0 || pos + l > d.Length) throw new FormatException();
-            start = pos; len = l;
-        }
-
-        static int ReadInt(byte[] d, int start, int len)
-        {
-            if (len < 1 || len > 4) throw new FormatException();
-            int v = (d[start] & 0x80) != 0 ? -1 : 0;
-            for (int i = 0; i < len; i++) v = (v << 8) | d[start + i];
-            return v;
-        }
-
+        // Nur eine GetResponse mit mindestens einem Wert gilt; alles andere (Anfragen, kaputte oder fremde Pakete)
+        // ergibt false, nie eine Ausnahme.
         internal static bool ParseResponse(byte[] d, out int id, out SnmpValue value)
         {
             id = 0; value = null;
             try
             {
-                int pos = 0; byte tag; int s, l;
-                ReadTlv(d, ref pos, out tag, out s, out l);              // Message
-                if (tag != 0x30) return false;
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // Version
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // Community
-                ReadTlv(d, ref pos, out tag, out s, out l);              // PDU
-                if (tag != 0xA2) return false;
-                ReadTlv(d, ref pos, out tag, out s, out l); id = ReadInt(d, s, l); pos = s + l;
-                ReadTlv(d, ref pos, out tag, out s, out l); int err = ReadInt(d, s, l); pos = s + l;
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // error index
-                ReadTlv(d, ref pos, out tag, out s, out l);              // varbind list
-                ReadTlv(d, ref pos, out tag, out s, out l);              // varbind
-                ReadTlv(d, ref pos, out tag, out s, out l); pos = s + l; // OID
-                ReadTlv(d, ref pos, out tag, out s, out l);              // Wert
-                var data = new byte[l];
-                Array.Copy(d, s, data, 0, l);
-                value = new SnmpValue { Tag = err != 0 ? (byte)0x80 : tag, Data = data };
+                var messages = MessageFactory.ParseMessages(d, 0, d.Length, NoUsers);
+                if (messages.Count == 0) return false;
+                var response = messages[0] as ResponseMessage;
+                if (response == null) return false;
+                var variables = response.Variables();
+                if (variables.Count == 0) return false;
+                ISnmpData data = variables[0].Data;
+                id = response.RequestId();
+                value = new SnmpValue
+                {
+                    Tag = response.ErrorStatus != ErrorCode.NoError ? (byte)0x80 : (byte)data.TypeCode,
+                    Data = Content(data),
+                };
                 return true;
             }
-            catch (FormatException) { return false; }
-            catch (IndexOutOfRangeException) { return false; }
+            catch (Exception) { id = 0; value = null; return false; }   // die Library meldet Formfehler mit verschiedenen Ausnahmen
         }
     }
 }
