@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/InkReset.Core/InkReset.Core.csproj" />
+    <Project Path="src/InkReset.Probe/InkReset.Probe.csproj" />
+    <Project Path="src/InkReset/InkReset.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InkReset.Gui.Tests/InkReset.Gui.Tests.csproj" />
+    <Project Path="tests/InkReset.Tests/InkReset.Tests.csproj" />
+  </Folder>
+</Solution>

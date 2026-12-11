@@ -10,7 +10,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 USB = os.path.join(ROOT, "usb")
-CS = os.path.join(ROOT, "src", "UsbPython.cs")
+CS = os.path.join(ROOT, "src", "InkReset.Core", "UsbPython.cs")
 CTRL = "1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1"
 
 

@@ -182,6 +182,7 @@ namespace InkReset
     public class NavButton : Control
     {
         bool hover, selected;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]   // nur zur Laufzeit gesetzt
         public bool Selected { get { return selected; } set { selected = value; Invalidate(); } }
 
         public NavButton()

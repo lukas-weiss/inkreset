@@ -1,0 +1,18 @@
+<!-- Unit-Tests des Kerns (xUnit v3, ADR-012). Laufen unter Windows und Linux; was Windows braucht, wird sonst
+     übersprungen. Kein Drucker, kein Netzwerk. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InkReset.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Eigene Test-exe über Microsoft.Testing.Platform (dotnet test, global.json) -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../TestSupport.cs" Link="TestSupport.cs" />
+    <ProjectReference Include="../../src/InkReset.Core/InkReset.Core.csproj" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>

@@ -1,11 +1,31 @@
 [[decisions]]
 == Architecture Decisions
 
-Each decision in short, in the format context, decision, consequences.
+Each decision in short, in the format status, context, decision, consequences. Decisions are never deleted: a replaced
+decision stays here with the status *Superseded by* and a link to its successor.
+
+[cols="1,3,2",options="header"]
+|===
+| ADR | Decision | Status
+| <<adr-001>> | Build with the built-in `csc.exe` (C# 5) | Superseded by <<adr-009>>, <<adr-010>>, <<adr-012>>
+| <<adr-002>> | SNMP v1 encoded by hand | Accepted
+| <<adr-003>> | USB via epson-usb in the installed Python, loaded from memory | Accepted
+| <<adr-004>> | History in SQLite via `winsqlite3.dll` | Accepted
+| <<adr-005>> | Data next to the executable, created only when needed | Accepted
+| <<adr-006>> | Linting with .NET SDK 10 in WSL, for checking only | Superseded by <<adr-010>>, <<adr-013>>
+| <<adr-007>> | Disclaimer on every start | Accepted
+| <<adr-008>> | German and English as text pairs in the code | Accepted
+| <<adr-009>> | .NET 10, published as one self-contained executable | Accepted
+| <<adr-010>> | Build with the .NET SDK, pinned in `global.json` | Accepted
+| <<adr-011>> | NuGet with central versions, lock files and Dependabot | Accepted
+| <<adr-012>> | Tests with xUnit v3 on Microsoft.Testing.Platform | Accepted
+| <<adr-013>> | Code style enforced by the build | Accepted
+|===
 
 [[adr-001]]
 === ADR-001: Build with the built-in `csc.exe` (C# 5)
 
+Status:: Superseded by <<adr-009>>, <<adr-010>> and <<adr-012>> (2026-12-11).
 Context:: The app should run without installation and be buildable without an SDK.
 Decision:: .NET Framework 4.x, which ships with Windows; built with `csc.exe` from `Framework64\v4.0.30319`.
 Consequences:: No runtime installation for users. Only C# 5 language level, no NuGet packages, no test framework (own
@@ -14,6 +34,7 @@ Consequences:: No runtime installation for users. Only C# 5 language level, no N
 [[adr-002]]
 === ADR-002: SNMP v1 encoded by hand
 
+Status:: Accepted.
 Context:: Only SNMP v1 GET is needed; a library would be a third-party DLL.
 Decision:: BER encoding and GET written by hand in `Snmp.cs`, as is the search in the local network.
 Consequences:: Small, fully tested implementation; no SET, no v2c/v3 (the firmware does not need them).
@@ -21,6 +42,7 @@ Consequences:: Small, fully tested implementation; no SET, no v2c/v3 (the firmwa
 [[adr-003]]
 === ADR-003: USB via epson-usb in the installed Python, loaded from memory
 
+Status:: Accepted.
 Context:: Newer firmware blocks EEPROM commands over Wi-Fi; over USB some still work. A USB stack for the D4 protocol in
   C# would be large; epson-usb exists ready-made (MIT).
 Decision:: epson-usb (unmodified) and `host.py` as resources in the executable. InkReset starts `python -I` and sends
@@ -32,6 +54,7 @@ Consequences:: USB only if Python 3.9 or later is installed. The library stays u
 [[adr-004]]
 === ADR-004: History in SQLite via `winsqlite3.dll`
 
+Status:: Accepted.
 Context:: The history should stay consistent even after a crash or power failure; previously it was a text file.
 Decision:: Windows' own `winsqlite3.dll` (from Windows 10, loaded only from System32) via P/Invoke; one transaction per
   entry. The Python tool uses the same schema.
@@ -40,6 +63,7 @@ Consequences:: No third-party DLL; Windows 7/8 not supported. Schema extension o
 [[adr-005]]
 === ADR-005: Data next to the executable, created only when needed
 
+Status:: Accepted.
 Context:: Portable use, but do not write to foreign folders.
 Decision:: `InkReset-Daten` next to the executable, otherwise `Documents\InkReset`; only created on the first real reset
   or backup, or when the user switches the language (<<adr-008>>). Reading and writing decide once, together.
@@ -49,6 +73,7 @@ Consequences:: Until then InkReset writes nothing to disk, and never to the regi
 [[adr-006]]
 === ADR-006: Linting with .NET SDK 10 in WSL, for checking only
 
+Status:: Superseded by <<adr-010>> and <<adr-013>> (2026-12-11).
 Context:: `csc.exe` can neither format code nor check style rules.
 Decision:: `dotnet format` on a helper project (`net48`, `LangVersion 5`, reference assemblies from NuGet) with .NET SDK
   10 (LTS until 11/2028) from the Ubuntu archive in WSL. The build still uses `csc.exe`.
@@ -58,6 +83,7 @@ Consequences:: Style and C# 5 syntax are checked; the SDK stays a developer tool
 [[adr-007]]
 === ADR-007: Disclaimer on every start
 
+Status:: Accepted.
 Context:: A reset can make the printer unusable; there is no guarantee.
 Decision:: Before the main window, a dialog listing the risks; „Weiter“ (continue) only after ticking „auf eigene
   Gefahr“ (at my own risk). Without confirmation the app exits. `--accept-risk` skips it, for tests and screenshots
@@ -68,6 +94,7 @@ Consequences:: The notice appears every time because nothing is stored (<<adr-00
 [[adr-008]]
 === ADR-008: German and English as text pairs in the code
 
+Status:: Accepted.
 Context:: The app was German only; users without German should be able to use it safely too. Resource files (`.resx`)
   need `resgen`/satellite assemblies, which the plain `csc.exe` build does not have.
 Decision:: Every visible text is written as a pair, `Lang.T("Deutsch", "English")` (`Lang.cs`). The language comes from
@@ -77,3 +104,72 @@ Decision:: Every visible text is written as a pair, `Lang.T("Deutsch", "English"
   with `inkreset-epc`) and are translated for display only.
 Consequences:: Both texts sit side by side and cannot drift apart unnoticed; no extra build step. Adding a third
   language would mean changing every pair, which is acceptable for two. The Python tool stays German.
+
+[[adr-009]]
+=== ADR-009: .NET 10, published as one self-contained executable
+
+Status:: Accepted (2026-12-11). Replaces the runtime part of <<adr-001>>.
+Context:: InkReset is to be published as open source with proper dependency management and GitHub releases. On .NET
+  Framework 4.8 every NuGet dependency would have needed an extra merge tool (e.g. ILRepack) to keep a single
+  executable, the tests ran on a different runtime than the experiments for Linux, and the platform gets no new
+  language or library features. Users are mostly on Windows and must not have to install anything.
+Decision:: Target .NET 10 (LTS, supported until 2028-11-14). The core (`InkReset.Core`) targets `net10.0` and runs on
+  any OS; the user interface targets `net10.0-windows`. Both executables are fixed to `win-x64`, self-contained, and
+  published as single, compressed files (`PublishSingleFile`, `EnableCompressionInSingleFile`,
+  `IncludeNativeLibrariesForSelfExtract`). These settings are set always, not only when publishing, so that the lock
+  files (<<adr-011>>) are the same on every machine. Data folder and icon are found via `AppContext.BaseDirectory` and the
+  executable path, which also work in a single file.
+Consequences:: No installation for users, as before. NuGet packages are bundled without extra tools. The executable
+  grows from about 0.5 MB to about 47 MB (`InkReset.exe`) and 36 MB (`InkResetProbe.exe`), because it carries the
+  runtime; Windows Forms cannot be trimmed (Microsoft docs, "Trimming incompatibilities"). Start of the probe: about
+  0.17 s instead of 0.06 s. Move to the next LTS (.NET 12, expected 11/2027) before 11/2028.
+
+[[adr-010]]
+=== ADR-010: Build with the .NET SDK, pinned in `global.json`
+
+Status:: Accepted (2026-12-11). Replaces the build part of <<adr-001>> and <<adr-006>>.
+Context:: `build.sh` called the `csc.exe` of Windows through WSL interop and had to copy all sources into the Windows
+  temp folder; the .NET SDK was installed anyway for linting. Two compilers checked the same code.
+Decision:: One solution `InkReset.slnx` with SDK-style projects: `src/InkReset.Core`, `src/InkReset` (WinForms),
+  `src/InkReset.Probe`, `tests/InkReset.Tests`, `tests/InkReset.Gui.Tests`. Shared settings in `Directory.Build.props`
+  (current C# language version, warnings as errors, `EnableWindowsTargeting` so that WSL and Linux can build the
+  Windows projects). `global.json` pins SDK 10 with `rollForward: latestFeature`. `build.sh` only orchestrates
+  `dotnet build`, `dotnet test` and `dotnet publish`. The icon `InkReset.ico` is a checked-in file; the generator
+  `tools/MakeIcon.cs` was removed (it remains in the Git history).
+Consequences:: Builds run natively in WSL, on Linux and on Windows. No more C# 5 restrictions; existing code is not
+  rewritten for its own sake. Developers need the .NET SDK 10.
+
+[[adr-011]]
+=== ADR-011: NuGet with central versions, lock files and Dependabot
+
+Status:: Accepted (2026-12-11).
+Context:: With <<adr-009>> and <<adr-010>> InkReset can use NuGet packages. For an open source project builds must be
+  reproducible, versions easy to review and updates visible.
+Decision:: Central Package Management: every version only in `Directory.Packages.props`. Lock files
+  (`packages.lock.json`, including `win-x64`) are committed; in CI (`CI=true`) restore runs in locked mode and fails
+  if a lock file is out of date. Dependabot proposes updates as pull requests (configured together with the new CI).
+  The Python library epson-usb is not a NuGet package; how it is managed is decided separately.
+Consequences:: Changing a version means editing one line and committing the updated lock files (`dotnet restore`).
+
+[[adr-012]]
+=== ADR-012: Tests with xUnit v3 on Microsoft.Testing.Platform
+
+Status:: Accepted (2026-12-11). Replaces the own test runner of <<adr-001>>.
+Context:: Without an SDK there was no test framework; `tests/Tests.cs` brought its own runner, and coverage tools did not
+  fit.
+Decision:: xUnit v3, the most widespread test framework in .NET open source, run by `dotnet test` on
+  Microsoft.Testing.Platform (`global.json`). Coverage via `Microsoft.Testing.Extensions.CodeCoverage`. The checks keep
+  their German messages (`tests/TestSupport.cs`); tests run one after the other because they share static state
+  (language, simulator data folder). Tests that need Windows (`winsqlite3.dll`) or an installed Python skip themselves
+  with a reason. The tests of the user interface content live in their own Windows-only project.
+Consequences:: The core tests run on Linux as well (43 of 46, three skipped there), all 48 run on Windows. Alternatives
+  considered: MSTest, NUnit, TUnit; all would have worked, xUnit was chosen for familiarity among contributors.
+
+[[adr-013]]
+=== ADR-013: Code style enforced by the build
+
+Status:: Accepted (2026-12-11). Replaces <<adr-006>>.
+Context:: Style was checked by a separate helper project only used for `dotnet format`.
+Decision:: `EnforceCodeStyleInBuild` and `TreatWarningsAsErrors` in `Directory.Build.props`, rules in `.editorconfig`.
+  `tools/lint.sh` runs `dotnet format` on the solution to check formatting as well (`--fix` repairs it).
+Consequences:: A style violation fails the normal build; no second project to keep in step.

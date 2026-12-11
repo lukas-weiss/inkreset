@@ -23,11 +23,8 @@ namespace InkReset
 
         public static string ExeFolder
         {
-            get
-            {
-                return Path.GetDirectoryName(System.Reflection.Assembly.GetEntryAssembly() != null
-                    ? System.Reflection.Assembly.GetEntryAssembly().Location : System.Reflection.Assembly.GetExecutingAssembly().Location);
-            }
+            // Ordner der exe; stimmt auch in der veroeffentlichten Einzeldatei (dort ist Assembly.Location leer)
+            get { return AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
         }
 
         public static string Documents

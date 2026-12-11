@@ -11,7 +11,7 @@
 >
 > The app shows this notice on every start and only continues once it has been confirmed.
 
-Windows program (C# / WinForms, .NET Framework 4.x) that reads and resets the waste ink pad counters of Epson
+Windows program (C# / WinForms, .NET 10) that reads and resets the waste ink pad counters of Epson
 printers over the network (SNMP) or over USB. Tested with an EcoTank ET-4800 (firmware XD13Q2).
 
 The user interface and the in-app help are in **German and English**. The app starts in the language of Windows
@@ -40,21 +40,36 @@ Python tool `inkreset-epc` stays German.
 
 ## Building
 
-In WSL: `./build.sh`. The script uses the `csc.exe` built into Windows; no SDK is needed.
-Output in `dist/`: `InkReset.exe` (GUI), `InkResetProbe.exe` (console, read-only) and the icon.
+Needs the .NET SDK 10 (`global.json` pins it; see "Why .NET SDK 10?" below). Projects:
+
+| Project | Target | What |
+|---|---|---|
+| `src/InkReset.Core` | `net10.0` | Core without UI: SNMP, Epson commands, USB via Python, history, backups, language, simulator |
+| `src/InkReset` | `net10.0-windows` | The WinForms user interface (`InkReset.exe`) |
+| `src/InkReset.Probe` | `net10.0` | Console tool, read-only (`InkResetProbe.exe`) |
+| `tests/InkReset.Tests` | `net10.0` | Unit tests of the core (xUnit v3), run on Linux and Windows |
+| `tests/InkReset.Gui.Tests` | `net10.0-windows` | Tests of disclaimer and help content, Windows only |
+
+Everyday commands work anywhere, including WSL: `dotnet build InkReset.slnx`, `dotnet test --project
+tests/InkReset.Tests`. Coverage: add `--coverage`.
+
+In WSL: `./build.sh` builds, runs the core tests on Linux, then runs all tests on Windows (as self-contained test
+executables in the Windows temp folder) and publishes. Output in `dist/`: `InkReset.exe` (GUI) and
+`InkResetProbe.exe` (console, read-only), each a single self-contained file for `win-x64` (no .NET installation needed
+on the target PC), plus the icon.
 `build.sh` then copies both executables to `%USERPROFILE%\InkReset\`; start the app from there. From
 `\\wsl.localhost\…` Windows asks for confirmation on every start because it treats the path like a network drive.
 Different target: `INKRESET_APP_DIR=<path>`; turn it off with `INKRESET_APP_DIR=-`. The `InkReset-Daten` folder there
 is left untouched.
 The end-to-end test for USB runs through the installed Python and the mock printer of epson-usb (it is skipped without
 Python).
-The build runs the unit tests in `tests/Tests.cs` (a small test runner of our own, no framework, no printer and no
-network) and aborts if one fails.
+The tests need no printer and no network; `build.sh` aborts if one fails. On Linux three tests skip themselves with a
+reason (SQLite from Windows, USB via a Windows Python).
 
 Switches for tests: `--accept-risk` (skips the disclaimer on start), `InkReset.exe --autoconnect`, `--page-info`,
 `--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`, `--lang de|en`.
 
-`--fake-printer` replaces real printers with a simulated ET-4800 in memory (`src/SimulatedPrinter.cs`): pads full,
+`--fake-printer` replaces real printers with a simulated ET-4800 in memory (`src/InkReset.Core/SimulatedPrinter.cs`): pads full,
 counters readable, temporary and permanent reset work as on the real device, nothing goes over the network. With
 `--fake-printer locked` the memory is locked as with newer firmware over Wi-Fi. History and backups then go to
 `%TEMP%\InkReset-Simulator`, never to the real data folder. Only together with it, `--no-dry-run` unticks the dry run
@@ -70,8 +85,8 @@ computer if you pass it on yourself.
 
 | What | Tool | Where |
 |---|---|---|
-| Build and unit tests | `./build.sh` with the `csc.exe` built into Windows (C# 5) | WSL; Git Bash on Windows in CI |
-| Code style | `tools/lint.sh` (`dotnet format`, .NET SDK 10, rules in `.editorconfig`) | WSL, CI |
+| Build and tests | `./build.sh` (`dotnet build`, `test`, `publish`; .NET SDK 10) | WSL; Git Bash on Windows in CI |
+| Code style | enforced by the build; `tools/lint.sh` (`dotnet format`) also checks formatting | WSL, CI |
 | Python tool | `python/test.sh` (pytest against the fake printer) | WSL, CI |
 | Shell scripts | shellcheck | CI (locally e.g. `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable build.sh tools/*.sh python/test.sh`) |
 | Architecture docs | `tools/docs.sh` (Asciidoctor + C4-PlantUML in the Docker image) | WSL with Docker, CI |
@@ -80,35 +95,26 @@ computer if you pass it on yourself.
 `.github/workflows/ci.yml` runs everything except the screenshots on every push to `main` and on pull requests. The CI
 runs once a GitHub repository exists; until then it is only prepared.
 
-Test coverage is not measured yet: the common coverage tools do not fit a plain `csc.exe` build on .NET Framework.
-Experiments show that the app also builds on Linux and that 44 of 48 unit tests run there when compiled for .NET 10;
-findings, local SDK setup and next steps are in [docs/test-coverage.md](docs/test-coverage.md).
+Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The
+architecture decisions behind this toolchain are ADR-009 to ADR-013 in
+[chapter 9 of the architecture docs](docs/arc42/chapters/09_architecture_decisions.adoc).
 
 ## Code style, linting and formatting
 
-Style follows Microsoft's "C# Coding Conventions" and ".NET Naming Guidelines" as far as C# 5 allows. Deviations:
+Style follows Microsoft's "C# Coding Conventions" and ".NET Naming Guidelines". Deviations:
 private fields without `_` (camelCase as in the existing code), `private static readonly` in PascalCase without `s_`,
 and short object initializers may set several properties on one line. The rules are in `.editorconfig`.
 
-Check: `tools/lint.sh`, fix: `tools/lint.sh --fix`. The script runs `dotnet format` on
-`tools/lint/InkReset.Lint.csproj`. That project is only used for checking; the build still uses `csc.exe`.
+The build enforces the rules (`EnforceCodeStyleInBuild`, warnings are errors). `tools/lint.sh` additionally checks the
+formatting of the whole solution with `dotnet format`; `tools/lint.sh --fix` repairs it.
 
-**Why the .NET SDK when `csc.exe` is enough?** The built-in compiler can build C# 5, but it can neither format code nor
-check style rules. `dotnet format` and the Roslyn analyzers only come with the .NET SDK. The SDK is only used for
-checking; it does not build the executable and does not end up in it. Users never need it.
-
-**Why in WSL and not on Windows?** `build.sh` and all tools run in WSL anyway, and Windows stays unchanged. The helper
-project targets `net48` and gets the .NET Framework 4.8 reference assemblies (including WinForms) from the NuGet
-package `Microsoft.NETFramework.ReferenceAssemblies`. This lets the SDK analyse the code fully on Linux without running
-it. With `LangVersion 5` the compiler also reports any syntax that `csc.exe` does not understand.
-
-**Why .NET SDK 10?** Installation: `sudo apt install dotnet-sdk-10.0` (as of 10 Dec 2026).
+**Why .NET SDK 10?** Installation: `sudo apt install dotnet-sdk-10.0` (as of 10 Dec 2026). `global.json` accepts any
+SDK 10 feature band (`rollForward: latestFeature`).
 
 - .NET 10 is an LTS release (released November 2025, supported until November 2028).
 - Ubuntu 24.04 ships it in its own archive (`noble-updates`). Security updates then arrive with the normal `apt`
   updates, without an extra Microsoft package source and without a script that has to be kept up to date by hand.
-- .NET 11 (November 2026) is an STS release and not yet in the Ubuntu 24.04 archive. It brings nothing for
-  `dotnet format` here: we check C# 5 against .NET Framework 4.8 and use no new language or runtime features.
+- .NET 11 (November 2026) is an STS release with shorter support; InkReset stays on the LTS line.
 - Move to the next LTS (.NET 12, expected November 2027) before support ends in 2028 at the latest.
 
 ## Documentation site

@@ -14,8 +14,8 @@ Person(user, "User")
 System_Ext(printer, "Epson printer")
 
 System_Boundary(sys, "InkReset") {
-  Container(gui, "InkReset.exe", "C# 5, WinForms, .NET Framework 4.x", "GUI: select printer, read, reset, restore, history, help")
-  Container(probe, "InkResetProbe.exe", "C# 5, console", "Test and diagnostic tool; only reads, never writes")
+  Container(gui, "InkReset.exe", "C#, WinForms, .NET 10", "GUI: select printer, read, reset, restore, history, help")
+  Container(probe, "InkResetProbe.exe", "C#, console, .NET 10", "Test and diagnostic tool; only reads, never writes")
   Container(host, "USB host", "Python 3.9+, epson-usb + host.py", "Runs only for USB; loaded from the executable via stdin, relays OIDs")
   ContainerDb(db, "verlauf.db", "SQLite (winsqlite3)", "History of real actions")
   Container(backups, "Backups", "Text files", "EEPROM values before writing")
@@ -79,6 +79,6 @@ Rel(history, db, "winsqlite3")
 @enduml
 ....
 
-`Core`, `Snmp`, `UsbPython` and `History` know nothing about the GUI; they are reused in `InkResetProbe.exe` and in the
-unit tests (`tests/Tests.cs`). The model values (counter addresses, reset values, keys) are in `PrinterModel.Known`;
+`Core`, `Snmp`, `UsbPython` and `History` know nothing about the GUI. They form the project `src/InkReset.Core`
+(`net10.0`), which `InkResetProbe.exe` and the unit tests (`tests/InkReset.Tests`) use as well. The model values (counter addresses, reset values, keys) are in `PrinterModel.Known`;
 new models are added there.
