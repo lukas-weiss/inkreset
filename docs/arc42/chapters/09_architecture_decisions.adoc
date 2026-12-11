@@ -23,6 +23,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-014>> | Python libraries from PyPI, pinned with SHA-256 | Accepted
 | <<adr-015>> | History via Microsoft.Data.Sqlite, SQLite still from Windows | Accepted
 | <<adr-016>> | SNMP messages via SharpSnmpLib, transport stays our own | Accepted
+| <<adr-017>> | CI on Linux and Windows, Dependabot, actions pinned to commits | Accepted
 |===
 
 [[adr-001]]
@@ -152,7 +153,7 @@ Context:: With <<adr-009>> and <<adr-010>> InkReset can use NuGet packages. For 
   reproducible, versions easy to review and updates visible.
 Decision:: Central Package Management: every version only in `Directory.Packages.props`. Lock files
   (`packages.lock.json`, including `win-x64`) are committed; in CI (`CI=true`) restore runs in locked mode and fails
-  if a lock file is out of date. Dependabot proposes updates as pull requests (configured together with the new CI).
+  if a lock file is out of date. Dependabot proposes updates as pull requests (<<adr-017>>).
   The Python libraries are not NuGet packages; they are managed as described in <<adr-014>>.
 Consequences:: Changing a version means editing one line and committing the updated lock files (`dotnet restore`).
 
@@ -241,3 +242,26 @@ Consequences:: A test pins the bytes of nine GET requests as the hand-written en
   the library. The existing tests for replies, error status, long values and 20,000 broken packets pass unchanged.
   `InkReset.exe` grows by about 0.07 MB. Not yet checked against the real printer (it was switched off); to be done
   read-only with `InkResetProbe.exe <ip> --info`.
+
+[[adr-017]]
+=== ADR-017: CI on Linux and Windows, Dependabot, actions pinned to commits
+
+Status:: Accepted (2026-12-11).
+Context:: With <<adr-009>> to <<adr-016>> most of InkReset builds and tests on Linux, while some tests need Windows
+  (user interface content, `winsqlite3.dll`, USB through a Windows Python). Dependencies now come from NuGet and PyPI
+  and need regular, reviewable updates. An open source repository should not run third-party code that can change
+  under a tag.
+Decision:: `.github/workflows/ci.yml` with one job per concern. On `ubuntu-latest`: restore locked against the lock
+  files (`CI=true`), build, core tests with coverage, `tools/lint.sh`, and `dotnet list package --vulnerable
+  --include-transitive` (fails on any finding); the Python tests, shellcheck and the documentation run in their own
+  jobs. On `windows-latest`: `./build.sh` in Git Bash with Python 3.12, i.e. all tests and both executables as
+  artifact. Actions are pinned to a full commit SHA with the version as a comment. `.github/dependabot.yml` checks
+  weekly: `nuget` (Sqlite packages and test packages grouped), `dotnet-sdk` (`global.json`, no major versions),
+  `pip` for `/usb` and `/python` (epson-usb grouped across both), and `github-actions`.
+Consequences:: Most failures show up on the fast Linux job; the Windows job proves that the shipped executables are
+  built and fully tested. Dependabot regenerates `packages.lock.json` and the hashes in `requirements.txt`; this is
+  stated in its source code (`LockFileUpdater.cs` for NuGet, `requirement_replacer.rb` for pip), the documentation
+  does not say it explicitly, so the first Dependabot pull requests have to be checked for it. `python/pyproject.toml`
+  and `python/requirements.txt` are updated as separate files; the version test from <<adr-014>> catches a mismatch
+  for epson-usb. CI and Dependabot are only checked locally (actionlint, the official JSON schemas, the Linux job's
+  commands with `CI=true`) until a GitHub repository exists; the Git Bash path of `build.sh` has not run yet.

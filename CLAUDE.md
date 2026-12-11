@@ -2,7 +2,7 @@
 
 - Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Kern `src/InkReset.Core` (`net10.0`, läuft auch
   unter Linux), Oberfläche `src/InkReset` (`net10.0-windows`, WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten
-  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 016.
+  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 017.
 - Pakete nur über `Directory.Packages.props` (zentrale Versionen); nach einer Änderung die `packages.lock.json`
   mitcommitten.
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,
@@ -12,7 +12,8 @@
 - Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash): `dotnet build`, Kern-Tests unter Linux, alle Tests
   unter Windows, `dotnet publish` nach `dist/`. Schnell zwischendurch: `dotnet build InkReset.slnx` und
   `dotnet test --project tests/InkReset.Tests`. Tests mit xUnit v3 in `tests/`. CI in `.github/workflows/ci.yml`
-  (Build, Lint, Python, shellcheck, Doku); Übersicht im README.
+  (ADR-017; Linux: Build, Kern-Tests, Format, Schwachstellen, Python, shellcheck, Doku; Windows: `build.sh`), Updates
+  über `.github/dependabot.yml`; Übersicht im README. Actions nur mit Commit-SHA und Versionskommentar einbinden.
 - Jede Entscheidung zu Aufbau, Werkzeugen oder Abhängigkeiten als ADR in Kapitel 9, im selben PR wie die Umsetzung.
   Abgelöste ADRs bleiben stehen und bekommen den Status „Superseded by …“.
 - epson-usb kommt von PyPI: Version und SHA-256 nur in `usb/requirements.txt` (ADR-014); der Build lädt das Wheel nach
