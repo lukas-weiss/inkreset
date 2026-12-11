@@ -4,7 +4,7 @@ Die App legt ihn im Ordner ``InkReset-Daten`` neben InkReset.exe ab (sonst ``Dok
 gemeinsamen Verlauf dem Kommandozeilen-Werkzeug diesen Ordner mit ``--history-dir`` geben.
 
 Jeder Eintrag ist eine eigene Transaktion: ganz gespeichert oder gar nicht. SQLite sperrt beim Schreiben, damit
-App und Wrapper sich nicht in die Quere kommen. Das Schema muss mit ``src/History.cs`` übereinstimmen (Test).
+App und Wrapper sich nicht in die Quere kommen. Das Schema muss mit ``src/InkReset.Core/History.cs`` übereinstimmen (Test).
 """
 from __future__ import annotations
 

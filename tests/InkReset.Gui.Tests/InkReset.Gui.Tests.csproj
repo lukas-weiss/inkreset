@@ -1,0 +1,21 @@
+<!-- Tests der Oberflächen-Inhalte (Haftungsausschluss, Hilfe). Brauchen WinForms und laufen deshalb nur unter Windows. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Wie InkReset.exe, auf die es verweist: win-x64, self-contained -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <RootNamespace>InkReset.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Eigene Test-exe über Microsoft.Testing.Platform (dotnet test, global.json) -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../TestSupport.cs" Link="TestSupport.cs" />
+    <ProjectReference Include="../../src/InkReset/InkReset.csproj" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>

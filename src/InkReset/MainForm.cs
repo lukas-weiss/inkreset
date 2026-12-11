@@ -129,8 +129,8 @@ namespace InkReset
         [STAThread]
         static void Main(string[] args)
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            // Visual Styles, Textdarstellung und DPI-Modus aus InkReset.csproj (ApplicationVisualStyles, ApplicationHighDpiMode)
+            ApplicationConfiguration.Initialize();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) =>
                 MessageBox.Show(Lang.T("Unerwarteter Fehler: ", "Unexpected error: ") + e.Exception.Message, "InkReset", MessageBoxButtons.OK, MessageBoxIcon.Error);

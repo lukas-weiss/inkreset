@@ -5,7 +5,7 @@ import sqlite3
 
 from inkreset_epc import history
 
-CS = os.path.join(os.path.dirname(__file__), "..", "..", "src", "History.cs")
+CS = os.path.join(os.path.dirname(__file__), "..", "..", "src", "InkReset.Core", "History.cs")
 
 
 def test_schema_gleich_wie_in_der_app():

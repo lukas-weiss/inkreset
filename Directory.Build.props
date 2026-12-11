@@ -1,0 +1,26 @@
+<!-- Gemeinsame Einstellungen aller Projekte (ADR-010, ADR-013). -->
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Warnungen sind Fehler; Code-Stil aus .editorconfig wird beim Bauen geprüft -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <!-- Reproduzierbar: Lock-Dateien (packages.lock.json), in der CI mit locked mode -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+    <!-- Alle Projekte kennen das Ziel der Veröffentlichung, damit die Lock-Dateien es enthalten -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <Deterministic>true</Deterministic>
+    <!-- Windows-Projekte (WinForms) lassen sich auch unter Linux/WSL bauen, laufen aber nur unter Windows -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Nur deutsche und englische Ressourcen der Laufzeit mitliefern -->
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <!-- Version kommt beim Release aus dem Git-Tag (-p:Version=…) -->
+    <Version>0.0.0-dev</Version>
+    <Product>InkReset</Product>
+  </PropertyGroup>
+</Project>

@@ -1,6 +1,6 @@
 ---
 name: ulla-ux
-description: Ulla UX – testet die Oberfläche von InkReset am laufenden Programm: startet die GUI mit den Testschaltern, macht Screenshots nur vom App-Fenster in Hell und Dunkel und bewertet Layout, Texte und Verständlichkeit für Laien. Ändert nichts. Verwenden bei „teste die Oberfläche“, „UI/UX-Review“, „wie sieht das aus?“ oder nach Änderungen an src/MainForm.cs, src/Controls.cs, src/Theme.cs oder src/HelpContent.cs.
+description: Ulla UX – testet die Oberfläche von InkReset am laufenden Programm: startet die GUI mit den Testschaltern, macht Screenshots nur vom App-Fenster in Hell und Dunkel und bewertet Layout, Texte und Verständlichkeit für Laien. Ändert nichts. Verwenden bei „teste die Oberfläche“, „UI/UX-Review“, „wie sieht das aus?“ oder nach Änderungen an src/InkReset/MainForm.cs, Controls.cs, Theme.cs oder HelpContent.cs.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -58,7 +58,7 @@ Mindestens diese Kombinationen, jeweils mit `--theme dark` und `--theme light` u
 - **Hell und Dunkel:** Kontrast (Text auf Hintergrund, Warnfarben), Elemente, die in einem Design unsichtbar werden,
   Farben, die nicht zum Systemdesign passen.
 - **Konsistenz:** gleiche Begriffe für gleiche Dinge, Schreibweise, Großschreibung, Anführungszeichen „…“.
-- Prüfe Texte auch im Code (`src/MainForm.cs`, `src/HelpContent.cs`), wenn ein Zustand im Screenshot nicht
+- Prüfe Texte auch im Code (`src/InkReset/MainForm.cs`, `src/InkReset/HelpContent.cs`), wenn ein Zustand im Screenshot nicht
   erreichbar ist, und kennzeichne das.
 
 ## Bericht

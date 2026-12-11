@@ -48,7 +48,7 @@ sent). The GUI shows a notice with the next step for every outcome; the history 
 [cols="1,3",options="header"]
 |===
 | Level | Implementation
-| Unit tests | `tests/Tests.cs`, own runner without framework, without printer and network; run in every `build.sh`.
+| Unit tests | xUnit v3 (<<adr-012>>): `tests/InkReset.Tests` (core, Linux and Windows) and `tests/InkReset.Gui.Tests` (disclaimer and help, Windows only); without printer and network; run in every `build.sh`. Coverage with `dotnet test --coverage` (core: 62.6 % of lines on 2026-12-11, measured on Linux).
 | USB end to end | Against the mock printer of epson-usb in the installed Python; skipped without Python.
 | Python tool | `python/test.sh` (pytest) against the fake printer.
 | Simulator | `SimulatedPrinter` (ET-4800 in memory, optionally locked) with `EpsonPrinter` end to end; also the GUI with `--fake-printer`, data in a temp folder.
@@ -58,5 +58,5 @@ sent). The GUI shows a notice with the next step for every outcome; the history 
 
 === Code style
 
-Microsoft C# Coding Conventions as far as C# 5 allows; rules in `.editorconfig`, checked with `tools/lint.sh`
-(<<adr-006>>).
+Microsoft C# Coding Conventions; rules in `.editorconfig`, enforced by the build, formatting checked with
+`tools/lint.sh` (<<adr-013>>).

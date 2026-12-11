@@ -1,13 +1,20 @@
 # InkReset – Regeln für Claude
 
-- Sprache: C# 5 für das in Windows eingebaute `csc.exe` (.NET Framework 4.x). Kein `$"…"`, kein `?.`, kein `nameof`,
-  keine Ausdrucksrümpfe (`=>` bei Membern). Warnungen gelten als Fehler.
+- Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Kern `src/InkReset.Core` (`net10.0`, läuft auch
+  unter Linux), Oberfläche `src/InkReset` (`net10.0-windows`, WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten
+  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 013.
+- Pakete nur über `Directory.Packages.props` (zentrale Versionen); nach einer Änderung die `packages.lock.json`
+  mitcommitten.
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,
-  camelCase für Parameter, Lokale und private Felder, Allman-Klammern, 4 Leerzeichen), soweit C# 5 sie zulässt.
-  Abweichung: private Felder ohne `_`, wie der bestehende Code. Regeln in `.editorconfig`, Prüfung mit
-  `tools/lint.sh` (beheben mit `--fix`); braucht das .NET SDK 10 in WSL, siehe README „Code style, linting and formatting“.
-- Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash). Er baut Icon, Probe, Tests und GUI und führt die
-  Unit-Tests aus. CI in `.github/workflows/ci.yml` (Build, Lint, Python, shellcheck, Doku); Übersicht im README.
+  camelCase für Parameter, Lokale und private Felder, Allman-Klammern, 4 Leerzeichen). Abweichung: private Felder
+  ohne `_`, wie der bestehende Code. Regeln in `.editorconfig`, geprüft beim Bauen und mit `tools/lint.sh`
+  (beheben mit `--fix`).
+- Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash): `dotnet build`, Kern-Tests unter Linux, alle Tests
+  unter Windows, `dotnet publish` nach `dist/`. Schnell zwischendurch: `dotnet build InkReset.slnx` und
+  `dotnet test --project tests/InkReset.Tests`. Tests mit xUnit v3 in `tests/`. CI in `.github/workflows/ci.yml`
+  (Build, Lint, Python, shellcheck, Doku); Übersicht im README.
+- Jede Entscheidung zu Aufbau, Werkzeugen oder Abhängigkeiten als ADR in Kapitel 9, im selben PR wie die Umsetzung.
+  Abgelöste ADRs bleiben stehen und bekommen den Status „Superseded by …“.
 - `usb/epson_usb/` ist die Library epson-usb, unverändert; nie von Hand ändern (Prüfsummen in `UPSTREAM.md`).
   `usb/host.py` ist unser Teil. Beides wird in die exe eingebettet und im installierten Python aus dem Speicher geladen.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer

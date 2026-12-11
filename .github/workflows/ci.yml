@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Bauen und Unit-Tests (Windows, csc.exe)
+    name: Bauen und Tests (Windows, .NET SDK)
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -25,6 +25,9 @@ jobs:
         shell: bash   # Git Bash; build.sh erkennt das über cygpath
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
       - uses: actions/setup-python@v5   # für den USB-Ende-zu-Ende-Test gegen den Mock-Drucker von epson-usb
         with:
           python-version: "3.12"
@@ -48,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          global-json-file: global.json
       - name: tools/lint.sh
         run: tools/lint.sh
 

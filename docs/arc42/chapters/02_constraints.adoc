@@ -7,11 +7,11 @@
 |===
 | Constraint | Explanation
 | Windows 10 or later | Target platform; `winsqlite3.dll` ships with the system from Windows 10 on.
-| .NET Framework 4.x, C# 5 | Built with the `csc.exe` that comes with Windows. No `$"…"`, no `?.`, no `nameof`, no `=>` members. Warnings are errors.
-| No third-party dependencies in the executable | Only framework assemblies and Windows DLLs. epson-usb and `host.py` are embedded resources, not DLLs.
+| .NET 10, C# | Built with the .NET SDK 10 (`global.json`); released as one self-contained executable for `win-x64` (<<adr-009>>, <<adr-010>>). Warnings are errors.
+| Few, well-known dependencies | Only NuGet packages with central versions and lock files (<<adr-011>>). epson-usb and `host.py` are embedded resources, not DLLs.
 | SNMP v1, community `public` | This is what the firmware speaks; GET only, the Epson commands are encoded in the OID.
 | USB only with Python 3.9 or later | Optional. Without Python everything works over Wi-Fi.
-| Development in WSL | `build.sh` calls `csc.exe` via Windows interop; linting with .NET SDK 10 in WSL.
+| Development in WSL | `dotnet` builds natively in WSL; `build.sh` runs the full test suite on Windows via interop.
 |===
 
 === Organisational and legal

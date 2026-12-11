@@ -1,81 +1,16 @@
-// InkReset: Unit-Tests ohne Framework. Jede statische Methode, deren Name mit "Test" beginnt, ist ein Test.
-// Sie brauchen weder Drucker noch Netzwerk. Aufruf: InkResetTests.exe (Rueckgabewert 0 = alles gruen).
+// InkReset: Unit-Tests des Kerns (xUnit v3). Sie brauchen weder Drucker noch Netzwerk.
+// Aufruf: dotnet test. Asserts kommen aus TestSupport.cs (mit deutschen Meldungen), nicht aus xUnit.
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
+using Xunit;
 
 namespace InkReset.Tests
 {
-    static class Program
-    {
-        static int Main()
-        {
-            Console.OutputEncoding = new UTF8Encoding(false);   // Umlaute auch in Git Bash und WSL lesbar
-            int ok = 0, failed = 0;
-            foreach (var m in typeof(Program).Assembly.GetTypes().Where(t => t.Namespace == "InkReset.Tests")
-                         .SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
-                         .Where(m => m.Name.StartsWith("Test") && m.GetParameters().Length == 0).OrderBy(m => m.DeclaringType.Name + m.Name))
-            {
-                try { m.Invoke(null, null); ok++; Console.WriteLine("  ok    " + m.DeclaringType.Name + "." + m.Name); }
-                catch (TargetInvocationException e)
-                {
-                    failed++;
-                    Console.WriteLine("  FEHLER " + m.DeclaringType.Name + "." + m.Name + ": " + e.InnerException.Message);
-                }
-            }
-            TempDirs.DeleteAll();
-            Console.WriteLine(ok + " bestanden, " + failed + " fehlgeschlagen");
-            return failed == 0 ? 0 : 1;
-        }
-    }
-
-    // Temporaere Ordner der Tests, am Ende wieder geloescht
-    static class TempDirs
-    {
-        static readonly List<string> Dirs = new List<string>();
-
-        public static string New()
-        {
-            string d = Path.Combine(Path.GetTempPath(), "inkreset-tests-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(d);
-            Dirs.Add(d);
-            return d;
-        }
-
-        public static void DeleteAll()
-        {
-            foreach (var d in Dirs)
-                try { Directory.Delete(d, true); } catch (Exception) { }
-        }
-    }
-
-    static class Assert
-    {
-        public static void True(bool cond, string msg) { if (!cond) throw new Exception(msg); }
-        public static void Equal<T>(T expected, T actual, string what)
-        {
-            if (!EqualityComparer<T>.Default.Equals(expected, actual))
-                throw new Exception(what + ": erwartet <" + expected + ">, war <" + actual + ">");
-        }
-        public static void Bytes(byte[] expected, byte[] actual, string what)
-        {
-            if (!expected.SequenceEqual(actual))
-                throw new Exception(what + ": erwartet " + BitConverter.ToString(expected) + ", war " + BitConverter.ToString(actual));
-        }
-        public static void Throws<TEx>(Action a, string what) where TEx : Exception
-        {
-            try { a(); }
-            catch (TEx) { return; }
-            catch (Exception e) { throw new Exception(what + ": falsche Ausnahme " + e.GetType().Name); }
-            throw new Exception(what + ": keine Ausnahme");
-        }
-    }
-
     // ------------------------------------------------------------------ SNMP / BER
-    static class SnmpTests
+    public class SnmpTests
     {
         // Minimaler BER-Encoder nur fuer Testantworten
         static byte[] Tlv(byte tag, params byte[][] parts)
@@ -96,13 +31,15 @@ namespace InkReset.Tests
             return Tlv(0x30, Int(0), Tlv(0x04, Encoding.ASCII.GetBytes("public")), pdu);
         }
 
-        static void TestOidKodierung()
+        [Fact]
+        public static void TestOidKodierung()
         {
             byte[] enc = Snmp.EncodeOid(Snmp.ParseOid("1.3.6.1.4.1.1248"));
             Assert.Bytes(new byte[] { 0x2B, 0x06, 0x01, 0x04, 0x01, 0x89, 0x60 }, enc, "1248 in Basis 128");
         }
 
-        static void TestGetAnfrageAufbau()
+        [Fact]
+        public static void TestGetAnfrageAufbau()
         {
             byte[] req = Snmp.BuildGet("public", 0x1234, Snmp.ParseOid("1.3.6.1.2.1.1.1.0"));
             Assert.Equal((byte)0x30, req[0], "äußere SEQUENCE");
@@ -112,7 +49,8 @@ namespace InkReset.Tests
             Assert.Bytes(new byte[] { 0x05, 0x00 }, req.Skip(req.Length - 2).ToArray(), "NULL-Wert am Ende");
         }
 
-        static void TestAntwortRundreise()
+        [Fact]
+        public static void TestAntwortRundreise()
         {
             byte[] resp = Response(4711, 0x04, Encoding.ASCII.GetBytes("EPSON ET-4800 Series"));
             int id; SnmpValue v;
@@ -121,14 +59,16 @@ namespace InkReset.Tests
             Assert.Equal("EPSON ET-4800 Series", v.ToString(), "Wert");
         }
 
-        static void TestAnfrageIstKeineAntwort()
+        [Fact]
+        public static void TestAnfrageIstKeineAntwort()
         {
             byte[] req = Snmp.BuildGet("public", 1, Snmp.ParseOid("1.3.6.1.2.1.1.1.0"));
             int id; SnmpValue v;
             Assert.True(!Snmp.ParseResponse(req, out id, out v), "GetRequest wird nicht als Antwort akzeptiert");
         }
 
-        static void TestKaputtePaketeWerfenNicht()
+        [Fact]
+        public static void TestKaputtePaketeWerfenNicht()
         {
             byte[] good = Response(99, 0x04, Encoding.ASCII.GetBytes("abc"));
             int id; SnmpValue v;
@@ -148,7 +88,8 @@ namespace InkReset.Tests
             Assert.True(!Snmp.ParseResponse(new byte[] { 0x30, 0x84, 0xFF, 0xFF, 0xFF, 0xFF }, out id, out v), "Riesenlänge abgelehnt");
         }
 
-        static void TestLangeAntwortMitMehrbyteLaenge()
+        [Fact]
+        public static void TestLangeAntwortMitMehrbyteLaenge()
         {
             byte[] big = Encoding.ASCII.GetBytes(new string('x', 300));
             int id; SnmpValue v;
@@ -156,7 +97,8 @@ namespace InkReset.Tests
             Assert.Equal(300, v.Data.Length, "Länge");
         }
 
-        static void TestFehlerstatusGiltAlsFehlend()
+        [Fact]
+        public static void TestFehlerstatusGiltAlsFehlend()
         {
             var oid = Tlv(0x06, Snmp.EncodeOid(Snmp.ParseOid("1.3.6.1.2.1.1.1.0")));
             var pdu = Tlv(0xA2, Int(5), Int(2), Int(1), Tlv(0x30, Tlv(0x30, oid, new byte[] { 0x05, 0x00 })));
@@ -165,7 +107,8 @@ namespace InkReset.Tests
             Assert.True(v.IsMissing, "noSuchName gilt als fehlend");
         }
 
-        static void TestWerteAlsText()
+        [Fact]
+        public static void TestWerteAlsText()
         {
             Assert.Equal(1797.ToString("N0"), new SnmpValue { Tag = 0x41, Data = new byte[] { 0x07, 0x05 } }.ToString(), "Counter32");
             Assert.Equal("0 Tage 00:34:37", new SnmpValue { Tag = 0x43, Data = BitConverter.GetBytes(207700).Reverse().ToArray() }.ToString(), "TimeTicks");
@@ -173,13 +116,15 @@ namespace InkReset.Tests
             Assert.Equal("(nicht vorhanden)", new SnmpValue { Tag = 0x80, Data = new byte[0] }.ToString(), "noSuchObject");
         }
 
-        static void TestGeraetetexteOhneSteuerzeichen()
+        [Fact]
+        public static void TestGeraetetexteOhneSteuerzeichen()
         {
             Assert.Equal("EPSON  48=0", Snmp.Clean("EPSON\r\n48=0\0\0"), "Zeilenumbrüche ersetzt, Nullbytes entfernt");
             Assert.True(Snmp.Clean(new string('A', 500)).Length <= 201, "auf 200 Zeichen gekürzt");
         }
 
-        static void TestNurVollstaendigeIpAdressen()
+        [Fact]
+        public static void TestNurVollstaendigeIpAdressen()
         {
             Assert.Equal("192.168.178.37", new Snmp("192.168.178.37").Address.ToString(), "gültige Adresse");
             Assert.Throws<ArgumentException>(() => new Snmp("10.1"), "Kurzform 10.1");
@@ -195,7 +140,7 @@ namespace InkReset.Tests
     }
 
     // ------------------------------------------------------------------ Epson-Befehle und Status
-    static class EpsonTests
+    public class EpsonTests
     {
         static EpsonPrinter Et4800()
         {
@@ -207,7 +152,8 @@ namespace InkReset.Tests
 
         static uint[] Tail(uint[] oid) { return oid.Skip(15).ToArray(); }   // ohne 1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1
 
-        static void TestModellExaktErkannt()
+        [Fact]
+        public static void TestModellExaktErkannt()
         {
             Assert.True(PrinterModel.Find("EPSON ET-4800 Series") != null, "volle Beschreibung");
             Assert.True(PrinterModel.Find("ET-4800") != null, "Kurzname");
@@ -216,7 +162,8 @@ namespace InkReset.Tests
             Assert.True(PrinterModel.Find(null) == null, "null");
         }
 
-        static void TestEepromLesebefehl()
+        [Fact]
+        public static void TestEepromLesebefehl()
         {
             uint[] t = Tail(Et4800().ReadOid(47));
             Assert.Bytes(new byte[] { 124, 124, 7, 0, 74, 54, 65, 190, 160, 47, 0 }, t.Select(x => (byte)x).ToArray(), "||-Lesebefehl Adresse 47");
@@ -225,7 +172,8 @@ namespace InkReset.Tests
             Assert.Equal(1604 / 256, (int)hi[10], "Adresse höherwertig");
         }
 
-        static void TestEepromSchreibbefehlMitSchluessel()
+        [Fact]
+        public static void TestEepromSchreibbefehlMitSchluessel()
         {
             uint[] t = Tail(Et4800().WriteOid(48, 0));
             // || Laenge 16, Lese-Schluessel, 'B' und Pruefbytes, Adresse, Wert, Schreib-Schluessel "Maribaya" je +1
@@ -233,7 +181,8 @@ namespace InkReset.Tests
             Assert.Bytes(expected, t.Select(x => (byte)x).ToArray(), "Schreibbefehl");
         }
 
-        static void TestTemporaererResetNutzlast()
+        [Fact]
+        public static void TestTemporaererResetNutzlast()
         {
             byte[] p = Et4800().TempResetPayload("X8GT011805");
             Assert.Equal(22, p.Length, "2 Bytes Modus + 20 Bytes SHA-1");
@@ -253,7 +202,8 @@ namespace InkReset.Tests
             return b.ToArray();
         }
 
-        static void TestStatusblockWieEt4800()
+        [Fact]
+        public static void TestStatusblockWieEt4800()
         {
             byte[] serial = Encoding.ASCII.GetBytes("X8GT011805");
             var data = StatusBlock(
@@ -275,7 +225,8 @@ namespace InkReset.Tests
             Assert.Equal(105, s.Inks[0].Value, "Füllstand");
         }
 
-        static void TestStatusblockZusatzfelder()
+        [Fact]
+        public static void TestStatusblockZusatzfelder()
         {
             var counts = new List<byte>();
             foreach (int v in new[] { 1797, 1800, 600, 1200, 3 }) counts.AddRange(BitConverter.GetBytes(v));
@@ -295,7 +246,8 @@ namespace InkReset.Tests
             Assert.Equal("AB", s.Serial, "Anzeige bereinigt");
         }
 
-        static void TestStatusblockKaputtWirftNicht()
+        [Fact]
+        public static void TestStatusblockKaputtWirftNicht()
         {
             var data = StatusBlock(new byte[] { 0x37, 0x05, 0x02, 0x02, 0x00, 0x00, 0x00 }, new byte[] { 0x40, 0x0A, 0x41 });
             for (int len = 0; len <= data.Length; len++) PrinterStatus.Parse(data.Take(len).ToArray());
@@ -356,9 +308,10 @@ namespace InkReset.Tests
         }
     }
 
-    static class PrinterTests
+    public class PrinterTests
     {
-        static void TestGeraeteantwortGekuerzt()
+        [Fact]
+        public static void TestGeraeteantwortGekuerzt()
         {
             string p = EpsonPrinter.Printable(new string('A', 60000) + "\x01");
             Assert.True(p.Length < 260, "auf etwa 200 Zeichen gekürzt");
@@ -367,7 +320,8 @@ namespace InkReset.Tests
             Assert.Equal("(leer)", EpsonPrinter.Printable(""), "leer");
         }
 
-        static void TestResetsEinzahlUndMehrzahl()
+        [Fact]
+        public static void TestResetsEinzahlUndMehrzahl()
         {
             Assert.Equal("1 temporärer Reset", MaintenanceBox.ResetsText(1), "Einzahl");
             Assert.Equal("0 temporäre Resets", MaintenanceBox.ResetsText(0), "null");
@@ -379,7 +333,8 @@ namespace InkReset.Tests
             return new EpsonPrinter(f) { Model = PrinterModel.Find("ET-4800"), Description = "EPSON ET-4800 Series" };
         }
 
-        static void TestZaehlerProzentHoechstesByteZuletzt()
+        [Fact]
+        public static void TestZaehlerProzentHoechstesByteZuletzt()
         {
             var f = new FakeSnmp();
             f.Eeprom[48] = 0x10; f.Eeprom[49] = 0x27; f.Eeprom[47] = 0x00;   // 0x002710 = 10000
@@ -387,19 +342,22 @@ namespace InkReset.Tests
             Assert.Equal(Math.Round(10000 / 63.46, 2), Printer(f).ReadPercent(c), "Prozent aus Adressen 48 (LSB), 49, 47 (MSB)");
         }
 
-        static void TestGesperrtesEepromWirft()
+        [Fact]
+        public static void TestGesperrtesEepromWirft()
         {
             var f = new FakeSnmp { Locked = true };
             Assert.Throws<IOException>(() => Printer(f).ReadByte(47), "||:41:NA;");
         }
 
-        static void TestFalscheAdresseInAntwortWirft()
+        [Fact]
+        public static void TestFalscheAdresseInAntwortWirft()
         {
             var f = new FakeSnmp { AddressOffset = 1 };
             Assert.Throws<IOException>(() => Printer(f).ReadByte(47), "Adresse weicht ab");
         }
 
-        static void TestSchreibenWirdZurueckgelesen()
+        [Fact]
+        public static void TestSchreibenWirdZurueckgelesen()
         {
             var f = new FakeSnmp();
             Printer(f).WriteByte(48, 7);
@@ -409,7 +367,8 @@ namespace InkReset.Tests
             Assert.Throws<WriteNotAppliedException>(() => Printer(g).WriteByte(48, 0), ":OK; ohne echte Änderung wird erkannt");
         }
 
-        static void TestTemporaererResetOhneWiederholung()
+        [Fact]
+        public static void TestTemporaererResetOhneWiederholung()
         {
             var f = new FakeSnmp();
             Printer(f).TempReset("X8GT011805");
@@ -421,7 +380,8 @@ namespace InkReset.Tests
             Assert.Throws<IOException>(() => Printer(new FakeSnmp { RwAnswer = "rw:01:NA;" }).TempReset("X"), "Ablehnung");
         }
 
-        static void TestGeraetewechselWirdErkannt()
+        [Fact]
+        public static void TestGeraetewechselWirdErkannt()
         {
             var f = new FakeSnmp();
             Printer(f).CheckSameDevice("X8GT011805");
@@ -433,12 +393,13 @@ namespace InkReset.Tests
     // ------------------------------------------------------------------ USB ueber Python (Ende zu Ende)
     // C# -> installiertes Python -> epson-usb aus dem Speicher (D4) -> Mock-Drucker von epson-usb. Laeuft nur, wenn
     // ein Python ab 3.9 installiert ist; sonst wird der Test uebersprungen.
-    static class UsbTests
+    public class UsbTests
     {
-        static void TestUsbUeberPythonLesenSchreibenTemporaererReset()
+        [Fact]
+        public static void TestUsbUeberPythonLesenSchreibenTemporaererReset()
         {
             var python = PythonRuntime.Find();
-            if (python == null) { Console.WriteLine("  (übersprungen: kein Python ab 3.9)"); return; }
+            Xunit.Assert.SkipWhen(python == null, "kein Python ab 3.9 installiert");
             using (var b = new UsbSnmp(python, "mock"))
             {
                 Assert.True(b.Device.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Gerätename über di");
@@ -457,13 +418,15 @@ namespace InkReset.Tests
             }
         }
 
-        static void TestUsbOhnePythonVerstaendlicheMeldung()
+        [Fact]
+        public static void TestUsbOhnePythonVerstaendlicheMeldung()
         {
             try { new UsbSnmp(null).Dispose(); throw new Exception("ohne Python: keine Ausnahme"); }
             catch (IOException ex) { Assert.True(ex.Message.Contains("Python ab Version 3.9"), "Meldung nennt, was fehlt"); }
         }
 
-        static void TestUsbLibraryStecktInDerExe()
+        [Fact]
+        public static void TestUsbLibraryStecktInDerExe()
         {
             var bundle = UsbSnmp.Bundle(null);
             var modules = (Dictionary<string, object>)bundle["modules"];
@@ -474,14 +437,15 @@ namespace InkReset.Tests
     }
 
     // ------------------------------------------------------------------ Datenordner
-    static class DataFolderTests
+    public class DataFolderTests
     {
         static string Dir()
         {
             return TempDirs.New();
         }
 
-        static void TestDatenNebenDerExeWennBeschreibbar()
+        [Fact]
+        public static void TestDatenNebenDerExeWennBeschreibbar()
         {
             string exe = Dir(), docs = Path.Combine(Dir(), "Dokumente-InkReset");
             Assert.Equal(Path.Combine(exe, "InkReset-Daten"), DataFolder.ForReading(exe, docs), "bevorzugt neben der exe");
@@ -491,7 +455,8 @@ namespace InkReset.Tests
             Assert.True(Directory.Exists(Path.Combine(exe, "InkReset-Daten")) && !Directory.Exists(docs), "nur der eine Ordner");
         }
 
-        static void TestAusweichenAufDokumente()
+        [Fact]
+        public static void TestAusweichenAufDokumente()
         {
             string root = Dir(), docs = Path.Combine(Dir(), "Dokumente-InkReset");
             string exe = Path.Combine(root, "datei-statt-ordner");
@@ -501,7 +466,8 @@ namespace InkReset.Tests
             Assert.Equal(docs, DataFolder.ForReading(exe, docs), "liest dann auch dort");
         }
 
-        static void TestVorhandenerDokumenteOrdnerGiltFuerLesenUndSchreiben()
+        [Fact]
+        public static void TestVorhandenerDokumenteOrdnerGiltFuerLesenUndSchreiben()
         {
             string exe = Dir(), docs = Path.Combine(Dir(), "Dokumente-InkReset");
             Directory.CreateDirectory(docs);                 // z.B. von einer aelteren Version oder frueherem Ausweichen
@@ -514,7 +480,7 @@ namespace InkReset.Tests
     }
 
     // ------------------------------------------------------------------ Backup-Dateien
-    static class BackupTests
+    public class BackupTests
     {
         static string Dir()
         {
@@ -536,8 +502,10 @@ namespace InkReset.Tests
             return f;
         }
 
-        static void TestVerlaufInSqlite()
+        [Fact]
+        public static void TestVerlaufInSqlite()
         {
+            Xunit.Assert.SkipUnless(OperatingSystem.IsWindows(), "winsqlite3.dll gibt es nur unter Windows");
             string dir = Dir();
             Assert.Equal(0, History.Load(dir, 10).Count, "ohne Datenbank leer, nichts angelegt");
             Assert.True(!File.Exists(History.PathIn(dir)), "Lesen legt keine Datei an");
@@ -566,8 +534,10 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
 
-        static void TestVerlaufErweitertAlteDatenbankUndSpeichertZustand()
+        [Fact]
+        public static void TestVerlaufErweitertAlteDatenbankUndSpeichertZustand()
         {
+            Xunit.Assert.SkipUnless(OperatingSystem.IsWindows(), "winsqlite3.dll gibt es nur unter Windows");
             string dir = Dir();
             // Datenbank wie aus Version 1, mit einem Eintrag
             using (var db = Sqlite.Open(History.PathIn(dir), false))
@@ -594,7 +564,8 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
 
-        static void TestSpeichernUndLaden()
+        [Fact]
+        public static void TestSpeichernUndLaden()
         {
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
@@ -608,7 +579,8 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
 
-        static void TestZweiSicherungenInDerselbenSekunde()
+        [Fact]
+        public static void TestZweiSicherungenInDerselbenSekunde()
         {
             string dir = Dir();
             var v = new Dictionary<int, byte> { { 47, 1 } };
@@ -619,7 +591,8 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
 
-        static void TestKopfzeilenKoennenKeineWerteEinschleusen()
+        [Fact]
+        public static void TestKopfzeilenKoennenKeineWerteEinschleusen()
         {
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
@@ -630,7 +603,8 @@ namespace InkReset.Tests
             Directory.Delete(dir, true);
         }
 
-        static void TestUngueltigeDateienAbgelehnt()
+        [Fact]
+        public static void TestUngueltigeDateienAbgelehnt()
         {
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
@@ -646,9 +620,10 @@ namespace InkReset.Tests
     }
 
     // ------------------------------------------------------------------ Sprache
-    static class LangTests
+    public class LangTests
     {
-        static void TestSpracheWahl()
+        [Fact]
+        public static void TestSpracheWahl()
         {
             Assert.True(Lang.Choose(new[] { "--lang", "en" }, "de", "de"), "--lang en gewinnt gegen gespeicherte Wahl");
             Assert.True(!Lang.Choose(new[] { "--lang", "de" }, "en", "en"), "--lang de gewinnt");
@@ -659,7 +634,8 @@ namespace InkReset.Tests
             Assert.True(!Lang.Choose(new[] { "--lang" }, null, "de"), "--lang ohne Wert wird ignoriert");
         }
 
-        static void TestSpracheInEinstellungsdatei()
+        [Fact]
+        public static void TestSpracheInEinstellungsdatei()
         {
             string dir = TempDirs.New();
             string file = Path.Combine(dir, Lang.FileName);
@@ -672,7 +648,8 @@ namespace InkReset.Tests
             Assert.True(Lang.Choose(new string[0], Lang.Read(file), "de") == false, "unbekannte Sprache fällt auf Windows zurück");
         }
 
-        static void TestKernTexteEnglisch()
+        [Fact]
+        public static void TestKernTexteEnglisch()
         {
             Lang.English = true;
             try
@@ -694,7 +671,7 @@ namespace InkReset.Tests
     }
 
     // ------------------------------------------------------------------ Simulator (--fake-printer)
-    static class SimulatorTests
+    public class SimulatorTests
     {
         static EpsonPrinter Connected(SimulatedPrinter sim)
         {
@@ -704,7 +681,8 @@ namespace InkReset.Tests
             return p;
         }
 
-        static void TestSimulatorVerhaeltSichWieEt4800()
+        [Fact]
+        public static void TestSimulatorVerhaeltSichWieEt4800()
         {
             var sim = new SimulatedPrinter { DelayMs = 0 };
             var p = Connected(sim);
@@ -719,7 +697,8 @@ namespace InkReset.Tests
             Assert.True(p.CollectInfo().Count == 3, "Druckerinfos mit drei Abschnitten");
         }
 
-        static void TestSimulatorTemporaererReset()
+        [Fact]
+        public static void TestSimulatorTemporaererReset()
         {
             var sim = new SimulatedPrinter { DelayMs = 0 };
             var p = Connected(sim);
@@ -731,7 +710,8 @@ namespace InkReset.Tests
             Assert.Equal(-1, st.ErrorCode, "kein Fehler mehr");
         }
 
-        static void TestSimulatorDauerhafterResetUndSperre()
+        [Fact]
+        public static void TestSimulatorDauerhafterResetUndSperre()
         {
             var sim = new SimulatedPrinter { DelayMs = 0 };
             var p = Connected(sim);
@@ -745,7 +725,8 @@ namespace InkReset.Tests
             locked.TempReset(SimulatedPrinter.SerialNumber);   // geht trotz Sperre
         }
 
-        static void TestDatenordnerFestFuerSimulator()
+        [Fact]
+        public static void TestDatenordnerFestFuerSimulator()
         {
             string dir = Path.Combine(TempDirs.New(), "sim");
             DataFolder.Override = dir;
@@ -760,9 +741,10 @@ namespace InkReset.Tests
     }
 
     // ------------------------------------------------------------------ Meldungen
-    static class MessagesTests
+    public class MessagesTests
     {
-        static void TestFehlermeldungenFuerLaien()
+        [Fact]
+        public static void TestFehlermeldungenFuerLaien()
         {
             string net = Messages.Friendly(new IOException("Keine Antwort vom Drucker (192.168.178.37). Ist er eingeschaltet und im selben Netz?"));
             Assert.True(net.Contains("WLAN"), "Netzwerk: Hinweis auf WLAN");
@@ -780,7 +762,8 @@ namespace InkReset.Tests
             finally { Lang.English = false; }
         }
 
-        static void TestZielBeschreibungUndSperrgrund()
+        [Fact]
+        public static void TestZielBeschreibungUndSperrgrund()
         {
             var p = new EpsonPrinter(new SimulatedPrinter { DelayMs = 0 });
             p.Connect();
@@ -791,139 +774,6 @@ namespace InkReset.Tests
             Assert.True(Messages.TempResetLocked(true, true).Contains("schon einmal"), "schon versucht");
             Assert.True(Messages.TempResetLocked(true, false).Contains("Seriennummer"), "ohne Seriennummer");
             Assert.True(Messages.ActionText(true) != Messages.ActionText(false), "Text hängt vom Speicherzugriff ab");
-        }
-    }
-
-    // ------------------------------------------------------------------ Haftungsausschluss und Hilfe (aus InkReset.exe)
-    // Disclaimer.cs und HelpContent.cs brauchen WinForms und werden nicht mit den Tests gebaut. build.sh baut
-    // InkReset.exe aber vorher in denselben Ordner, deshalb lesen diese Tests die fertige exe ueber Reflection.
-    static class GuiContentTests
-    {
-        static Assembly gui;
-
-        static Assembly Gui()
-        {
-            if (gui == null)
-            {
-                string exe = Path.Combine(Path.GetDirectoryName(typeof(Program).Assembly.Location), "InkReset.exe");
-                Assert.True(File.Exists(exe), "InkReset.exe liegt nicht neben InkResetTests.exe (build.sh baut sie vorher): " + exe);
-                gui = Assembly.LoadFrom(exe);
-            }
-            return gui;
-        }
-
-        // Statisches Feld oder statische Eigenschaft der GUI (Texte sind Eigenschaften, weil sie von der Sprache abhaengen)
-        static object Value(string type, string name)
-        {
-            var t = Gui().GetType("InkReset." + type, true);
-            const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-            var f = t.GetField(name, flags);
-            if (f != null) return f.GetValue(null);
-            var p = t.GetProperty(name, flags);
-            Assert.True(p != null, type + "." + name + " fehlt");
-            return p.GetValue(null);
-        }
-
-        // Fuehrt den Test in einer Sprache der GUI aus und stellt danach Deutsch wieder her
-        static void InLanguage(bool english, Action test)
-        {
-            var english_ = Gui().GetType("InkReset.Lang", true).GetProperty("English");
-            english_.SetValue(null, english);
-            try { test(); }
-            finally { english_.SetValue(null, false); }
-        }
-
-        static void TestHaftungsausschlussVollstaendig()
-        {
-            int count = 0;
-            foreach (bool english in new[] { false, true })
-                InLanguage(english, () =>
-                {
-                    string lang = english ? " (englisch)" : " (deutsch)";
-                    var points = (string[][])Value("Disclaimer", "Points");
-                    Assert.True(points.Length >= 5, "mindestens fünf Punkte, waren " + points.Length + lang);
-                    if (count == 0) count = points.Length;
-                    Assert.Equal(count, points.Length, "beide Sprachen haben gleich viele Punkte");
-                    foreach (var p in points)
-                    {
-                        Assert.Equal(2, p.Length, "Punkt hat Stichwort und Text" + lang);
-                        Assert.True(!string.IsNullOrWhiteSpace(p[0]) && p[0].EndsWith("."), "Stichwort endet mit Punkt: " + p[0]);
-                        Assert.True(!string.IsNullOrWhiteSpace(p[1]) && p[1].Trim() == p[1], "Text ohne Leerraum am Rand: " + p[0]);
-                    }
-                    Assert.Equal(points.Length, points.Select(p => p[0]).Distinct().Count(), "Stichwörter eindeutig" + lang);
-
-                    // Was README und Hilfe versprechen, muss im Dialog stehen
-                    string all = string.Join(" ", points.Select(p => p[0] + " " + p[1]));
-                    var words = english ? new[] { "brick", "guarantee", "Ink can leak", "warranty", "liable", "own risk" }
-                                        : new[] { "Brick", "Garantie", "Tinte kann auslaufen", "Gewährleistung", "Haftung", "eigene Gefahr" };
-                    foreach (var word in words)
-                        Assert.True(all.Contains(word), "Haftungsausschluss erwähnt „" + word + "“" + lang);
-                    Assert.True(((string)Value("Disclaimer", "Consent")).Contains(english ? "own risk" : "eigene Gefahr"), "Bestätigung nennt die eigene Gefahr" + lang);
-                    Assert.True(((string)Value("Disclaimer", "Intro")).Contains(english ? "not come from Epson" : "nicht von Epson"), "Einleitung: nicht von Epson" + lang);
-                    Assert.True(!string.IsNullOrWhiteSpace((string)Value("Disclaimer", "Title")), "Titel gesetzt" + lang);
-                });
-        }
-
-        // Die Hilfe beginnt mit der Anleitung und verweist oben auf den Haftungsausschluss, der unten vollstaendig steht.
-        // Prueft auch, dass Esc Umlaute und „…“ im RTF richtig kodiert.
-        static void TestHilfeAnleitungZuerstHaftungsausschlussUnten()
-        {
-            foreach (bool english in new[] { false, true })
-                InLanguage(english, () =>
-                {
-                    string lang = english ? " (englisch)" : " (deutsch)";
-                    string text = HelpTextInSta();
-                    string title = (string)Value("Disclaimer", "Title");
-                    Assert.True(text.Contains((string)Value("Disclaimer", "Intro")), "Hilfe enthält die Einleitung" + lang);
-                    foreach (var p in (string[][])Value("Disclaimer", "Points"))
-                    {
-                        Assert.True(text.Contains(p[0]), "Hilfe enthält Stichwort „" + p[0] + "“");
-                        Assert.True(text.Contains(p[1]), "Hilfe enthält Text zu „" + p[0] + "“ unverfälscht");
-                    }
-                    int pointer = text.IndexOf(title, StringComparison.Ordinal);
-                    int guide = text.IndexOf(english ? "How to proceed" : "So gehst du vor", pointer + 1, StringComparison.Ordinal);
-                    int section = text.IndexOf(title + "\n" + (string)Value("Disclaimer", "Intro"), StringComparison.Ordinal);
-                    Assert.True(pointer >= 0 && guide > pointer, "oben ein Verweis auf „" + title + "“, danach die Anleitung" + lang);
-                    Assert.True(section > guide, "der Haftungsausschluss selbst steht nach der Anleitung" + lang);
-                    // Fachbegriffe gehoeren nicht in die Hilfe fuer Laien
-                    Assert.True(text.IndexOf("EEPROM", StringComparison.Ordinal) < 0, "kein „EEPROM“ in der Hilfe" + lang);
-                    Assert.True(text.IndexOf("„NA“", StringComparison.Ordinal) < 0 && text.IndexOf("“NA”", StringComparison.Ordinal) < 0, "kein Rohcode „NA“" + lang);
-                });
-        }
-
-        static string HelpTextInSta()
-        {
-            string text = null;
-            Exception error = null;
-            var thread = new System.Threading.Thread(() =>
-            {
-                try { text = HelpText(); }
-                catch (Exception e) { error = e is TargetInvocationException ? e.InnerException : e; }
-            });
-            thread.SetApartmentState(System.Threading.ApartmentState.STA);   // RichTextBox braucht STA
-            thread.Start();
-            thread.Join();
-            if (error != null) throw new Exception("Hilfe bauen: " + error.GetType().Name + ": " + error.Message);
-            return text;
-        }
-
-        static string HelpText()
-        {
-            var forms = Assembly.Load("System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
-            var drawing = Assembly.Load("System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a");
-            var box = (IDisposable)Activator.CreateInstance(forms.GetType("System.Windows.Forms.RichTextBox", true));
-            var font = (IDisposable)Activator.CreateInstance(drawing.GetType("System.Drawing.Font", true), "Segoe UI", 10f);
-            try
-            {
-                var theme = Gui().GetType("InkReset.Theme", true).GetMethod("Fixed").Invoke(null, new object[] { false });
-                Gui().GetType("InkReset.HelpContent", true).GetMethod("Fill").Invoke(null, new[] { box, theme, font });
-                return (string)box.GetType().GetProperty("Text").GetValue(box);
-            }
-            finally
-            {
-                box.Dispose();
-                font.Dispose();
-            }
         }
     }
 }

@@ -6,9 +6,11 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Linting (tools/lint.sh)
-tools/lint/bin/
-tools/lint/obj/
+# .NET (dotnet build)
+bin/
+obj/
+*.binlog
+TestResults/
 
 # Doku (tools/docs.sh)
 build/

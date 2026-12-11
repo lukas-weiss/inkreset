@@ -1,5 +1,5 @@
 // InkReset: USB ueber die Library epson-usb im installierten Python.
-// Die Library (usb/epson_usb, unveraendert) und usb/host.py stecken als Ressourcen in der exe. InkReset startet
+// Die Library (usb/epson_usb, unveraendert) und usb/host.py stecken als Ressourcen in InkReset.Core (in der exe). InkReset startet
 // python -I mit einem kurzen Lader und schickt beides ueber stdin; Python importiert die Library aus dem Speicher.
 // Nichts wird entpackt, installiert oder auf die Platte geschrieben.
 // host.py ist nur die Leitung: Es bekommt dieselben OIDs wie ueber das Netz und schickt die Antwort zurueck.
@@ -11,8 +11,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 
 namespace InkReset
 {
@@ -105,7 +105,6 @@ namespace InkReset
         // LOADER-END
 
         readonly Process process;
-        readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 1 << 24 };
         readonly object gate = new object();
         Task<string> pendingLine;
         int nextId;
@@ -144,7 +143,7 @@ namespace InkReset
             Dictionary<string, object> hello;
             try
             {
-                string bundle = Ascii(json.Serialize(Bundle(device)));
+                string bundle = Ascii(JsonSerializer.Serialize(Bundle(device)));
                 var send = Task.Run(() => { process.StandardInput.WriteLine(bundle); process.StandardInput.Flush(); });
                 if (!send.Wait(StartTimeoutMs)) throw new IOException(Lang.T("USB: Python nimmt keine Daten an (Zeitüberschreitung beim Start).", "USB: Python does not accept data (timed out at start)."));
                 hello = ReadMessage(StartTimeoutMs);
@@ -251,8 +250,28 @@ namespace InkReset
             }
             if (line == null) return null;
             if (line.Length > 1 << 20) throw new IOException(Lang.T("USB: Antwort zu groß.", "USB: Reply too large."));
-            try { return json.Deserialize<Dictionary<string, object>>(line); }
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new FormatException();
+                return (Dictionary<string, object>)Plain(doc.RootElement);
+            }
             catch (Exception) { throw new IOException(Lang.T("USB: unverständliche Antwort von Python.", "USB: Unreadable reply from Python.")); }
+        }
+
+        // JSON als einfache .NET-Werte: Objekt, Liste, string, bool, long/double oder null
+        static object Plain(JsonElement e)
+        {
+            switch (e.ValueKind)
+            {
+                case JsonValueKind.Object: return e.EnumerateObject().ToDictionary(p => p.Name, p => Plain(p.Value));
+                case JsonValueKind.Array: return e.EnumerateArray().Select(Plain).ToList();
+                case JsonValueKind.String: return e.GetString();
+                case JsonValueKind.True: return true;
+                case JsonValueKind.False: return false;
+                case JsonValueKind.Number: return e.TryGetInt64(out long l) ? l : e.GetDouble();
+                default: return null;
+            }
         }
 
         static byte[] FromHex(string hex)

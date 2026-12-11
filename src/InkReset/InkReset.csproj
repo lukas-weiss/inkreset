@@ -1,0 +1,30 @@
+<!-- Die Windows-Oberfläche (WinForms). Wird als eine einzelne exe veröffentlicht (ADR-009). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>InkReset</RootNamespace>
+    <ApplicationIcon>InkReset.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+  </PropertyGroup>
+
+  <!-- Ein Windows-Programm: immer für win-x64, self-contained, beim Veröffentlichen als eine einzelne exe (ADR-009).
+       Fest eingestellt statt nur beim Veröffentlichen, damit die Lock-Datei auf jedem System dieselbe ist. -->
+  <PropertyGroup>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../InkReset.Core/InkReset.Core.csproj" />
+    <PackageReference Include="System.Management" />
+    <InternalsVisibleTo Include="InkReset.Gui.Tests" />
+  </ItemGroup>
+</Project>
