@@ -42,5 +42,6 @@ Rel(host, fw, "USB")
 | Python part | `python/test.sh` against the fake printer.
 | Documentation | `tools/docs.sh`: Asciidoctor with asciidoctor-diagram in the Docker image, output `build/docs/`.
 | Shell scripts | shellcheck (in CI).
-| CI | `.github/workflows/ci.yml` on push to `main` and on pull requests: build and all tests on `windows-latest` with the .NET SDK; linting, Python tests, shellcheck and documentation on `ubuntu-latest`. The executables and the documentation HTML are stored as artifacts.
+| CI | `.github/workflows/ci.yml` on push to `main` and on pull requests (<<adr-017>>): on `ubuntu-latest` locked restore, build, core tests, code style, check for known vulnerabilities, Python tests, shellcheck and documentation; on `windows-latest` `./build.sh` with all tests. The executables and the documentation HTML are stored as artifacts.
+| Dependency updates | Dependabot (`.github/dependabot.yml`), weekly pull requests for NuGet, the SDK in `global.json`, pip and GitHub Actions (<<adr-017>>).
 |===

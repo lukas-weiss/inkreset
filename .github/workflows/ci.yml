@@ -1,5 +1,7 @@
-# CI für InkReset: bauen und testen (Windows), Code-Stil, Python-Werkzeug und Architekturdoku.
+# CI für InkReset (ADR-017): Linux prüft schnell alles, was überall läuft; Windows führt alle Tests aus und baut die exe.
 # Nie gegen einen echten Drucker: Unit-Tests ohne Netzwerk, Python-Tests gegen den Fake-Drucker.
+# Actions sind auf einen Commit festgelegt (Kommentar = Version); Dependabot hält sie aktuell.
+# GitHub setzt CI=true: Restore läuft damit gesperrt gegen die packages.lock.json (Directory.Build.props).
 name: CI
 
 on:
@@ -15,27 +17,57 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
 jobs:
-  build:
-    name: Bauen und Tests (Windows, .NET SDK)
-    runs-on: windows-latest
+  dotnet-linux:
+    name: .NET (Linux) – Build, Kern-Tests, Format, Schwachstellen
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+      - name: Restore (gesperrt gegen die Lock-Dateien)
+        run: dotnet restore InkReset.slnx
+      - name: Build
+        run: dotnet build InkReset.slnx -c Release --no-restore
+      - name: Kern-Tests mit Abdeckung
+        run: dotnet test --project tests/InkReset.Tests -c Release --no-build --coverage --coverage-output-format cobertura
+      - name: Code-Stil (dotnet format)
+        run: tools/lint.sh
+      - name: Bekannte Schwachstellen in NuGet-Paketen
+        run: |
+          dotnet list InkReset.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
+
+  windows:
+    name: Windows – alle Tests, exe
+    runs-on: windows-latest
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash   # Git Bash; build.sh erkennt das über cygpath
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - uses: actions/setup-python@v5   # für den USB-Ende-zu-Ende-Test gegen den Mock-Drucker von epson-usb
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - name: build.sh
+          python-version: "3.12"   # für den USB-Ende-zu-Ende-Test gegen den Mock-Drucker von epson-usb
+      - name: build.sh (Build, alle Tests inklusive Oberfläche und USB, Publish)
         run: ./build.sh
         env:
           INKRESET_APP_DIR: "-"   # nicht nach %USERPROFILE%\InkReset kopieren
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: inkreset-exe
           path: |
@@ -43,28 +75,16 @@ jobs:
             dist/InkResetProbe.exe
           if-no-files-found: error
 
-  lint:
-    name: Code-Stil (dotnet format)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - name: tools/lint.sh
-        run: tools/lint.sh
-
   python:
     name: Python-Werkzeug (pytest, Fake-Drucker)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - name: python/test.sh
+          python-version: "3.12"   # wie die Lock-Datei python/requirements.txt
+      - name: python/test.sh (installiert nur aus der Lock-Datei mit Hashes)
         run: python/test.sh
 
   shell:
@@ -72,20 +92,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
         run: shellcheck build.sh tools/*.sh python/test.sh
 
   docs:
-    name: Architekturdoku (arc42, Asciidoctor)
+    name: Doku (Anleitung, arc42, Asciidoctor)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: tools/docs.sh
         run: tools/docs.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: arc42-html
+          name: docs-html
           path: build/docs
           if-no-files-found: error

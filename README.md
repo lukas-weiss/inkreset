@@ -96,11 +96,23 @@ computer if you pass it on yourself.
 | Architecture docs | `tools/docs.sh` (Asciidoctor + C4-PlantUML in the Docker image) | WSL with Docker, CI |
 | User interface | `tools/screenshot.ps1` (app window only) | Windows, by hand or the `ulla-ux` agent |
 
-`.github/workflows/ci.yml` runs everything except the screenshots on every push to `main` and on pull requests. The CI
-runs once a GitHub repository exists; until then it is only prepared.
+`.github/workflows/ci.yml` runs everything except the screenshots on every push to `main` and on pull requests:
+
+| Job | Runner | What |
+|---|---|---|
+| .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, core tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones) |
+| Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content and USB end to end (with Python 3.12), the two executables as artifact |
+| Python tool | `ubuntu-latest` | `python/test.sh`, installs only from the lock file with hashes |
+| Shell scripts | `ubuntu-latest` | shellcheck |
+| Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact |
+
+Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
+as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), epson-usb
+and the Python dependencies with their hashes, and the actions. The CI and Dependabot start working once a GitHub
+repository exists; until then they are only prepared (checked locally with actionlint and the official schemas).
 
 Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The
-architecture decisions behind this toolchain are ADR-009 to ADR-013 in
+architecture decisions behind this toolchain are ADR-009 to ADR-017 in
 [chapter 9 of the architecture docs](docs/arc42/chapters/09_architecture_decisions.adoc).
 
 ## Code style, linting and formatting

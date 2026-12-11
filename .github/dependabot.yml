@@ -1,0 +1,42 @@
+# Dependabot (ADR-017): schlägt Updates als Pull Request vor; die CI prüft jeden davon wie jeden anderen PR.
+# Laut Quellcode von Dependabot werden dabei auch packages.lock.json und die Hashes in requirements.txt mit erneuert.
+version: 2
+updates:
+  # NuGet: zentrale Versionen in Directory.Packages.props, Lock-Dateien je Projekt
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      sqlite:   # Microsoft.Data.Sqlite.Core und SQLitePCLRaw gehören zusammen (ADR-015)
+        patterns: ["Microsoft.Data.Sqlite*", "SQLitePCLRaw*"]
+      tests:
+        patterns: ["xunit*", "Microsoft.Testing*"]
+
+  # .NET SDK in global.json; nur innerhalb von .NET 10 (LTS), der Wechsel auf .NET 12 ist eine eigene Entscheidung
+  - package-ecosystem: dotnet-sdk
+    directory: "/"
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Python: epson-usb für die GUI (usb/requirements.txt) und das Kommandozeilen-Werkzeug (python/pyproject.toml,
+  # python/requirements.txt). epson-usb in einem PR für beide Ordner, ein Test prüft, dass die Versionen gleich sind.
+  - package-ecosystem: pip
+    directories: ["/usb", "/python"]
+    schedule:
+      interval: weekly
+    groups:
+      epson-usb:
+        patterns: ["epson-usb"]
+
+  # GitHub Actions, auf Commits festgelegt
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
