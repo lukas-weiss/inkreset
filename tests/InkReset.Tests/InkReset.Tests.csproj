@@ -14,5 +14,7 @@
     <ProjectReference Include="../../src/InkReset.Core/InkReset.Core.csproj" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="xunit.v3" />
+    <!-- SQLite für die Verlaufstests unter Linux; unter Windows nimmt der Kern trotzdem winsqlite3.dll -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
   </ItemGroup>
 </Project>

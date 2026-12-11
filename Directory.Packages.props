@@ -4,6 +4,12 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Verlauf in SQLite (ADR-015): Microsoft.Data.Sqlite mit SQLite aus Windows; e_sqlite3 nur für die Tests unter Linux.
+         Microsoft.Data.Sqlite.Core und die SQLitePCLRaw-Pakete gemeinsam ändern, sie gehören zusammen. -->
+    <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="11.0.1" />
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageVersion Include="SQLitePCLRaw.core" Version="3.0.5" />
+    <PackageVersion Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="System.Management" Version="10.0.16" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />

@@ -1,12 +1,15 @@
 // InkReset: Verlauf echter Aktionen in einer SQLite-Datenbank (verlauf.db im Datenordner, siehe DataFolder).
-// SQLite kommt aus Windows selbst (winsqlite3.dll aus System32, ab Windows 10), angesprochen per P/Invoke: keine fremde DLL.
+// Zugriff ueber Microsoft.Data.Sqlite; SQLite selbst kommt aus Windows (winsqlite3.dll aus System32, ab Windows 10).
 // Jeder Eintrag ist eine Transaktion: entweder ganz gespeichert oder gar nicht, auch bei Absturz oder Stromausfall.
 // Das Kommandozeilen-Werkzeug (python/inkreset_epc/history.py) nutzt dasselbe Schema; in dieselbe Datei schreibt es
 // mit --history-dir <Datenordner>. SQLite sperrt beim Schreiben, gleichzeitige Eintraege vermischen sich nicht.
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace InkReset
 {
@@ -136,7 +139,7 @@ namespace InkReset
                     Prepare(db);
                     string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                     db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, antwort, vorher, nachher, nachgetragen, eingetragen)" +
-                           " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                           " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 0, $12)",
                         now, F(action), F(result), F(device), F(address), F(serial), Line(details, MaxDetails), "InkReset", Long(answer), Long(before), Long(after), now);
                     db.Exec("COMMIT");
                 }
@@ -167,7 +170,7 @@ namespace InkReset
                 Func<string, string, string> col = (name, fallback) => cols.Contains(name) ? name : fallback + " AS " + name;
                 db.Query("SELECT id, zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, " +
                          col("antwort", "''") + ", " + col("vorher", "''") + ", " + col("nachher", "''") + ", " +
-                         col("nachgetragen", "0") + ", " + col("eingetragen", "zeit") + " FROM verlauf ORDER BY zeit DESC, id DESC LIMIT ?",
+                         col("nachgetragen", "0") + ", " + col("eingetragen", "zeit") + " FROM verlauf ORDER BY zeit DESC, id DESC LIMIT $1",
                     r => list.Add(new HistoryEntry
                     {
                         Id = r.Int64(0), Time = r.Text(1), Action = r.Text(2), Result = r.Text(3), Device = r.Text(4),
@@ -251,61 +254,51 @@ namespace InkReset
         }
     }
 
-    // Duenne Huelle um winsqlite3.dll. Nur gebundene Parameter, nie Werte im SQL-Text.
+    // Duenne Huelle um Microsoft.Data.Sqlite (ADR-015). Nur gebundene Parameter ($1, $2, ...), nie Werte im SQL-Text.
+    // Unter Windows kommt SQLite aus Windows selbst (winsqlite3.dll, ab Windows 10): nichts wird entpackt, und geladen
+    // wird nur aus System32, eine gleichnamige DLL neben der exe wird nie benutzt. Andere Systeme (nur die Tests unter
+    // Linux) nehmen den Provider, den Microsoft.Data.Sqlite selbst findet (dort e_sqlite3).
     public sealed class Sqlite : IDisposable
     {
-        const string Dll = "winsqlite3.dll";
-        const int OK = 0, ROW = 100, DONE = 101;
-        const int OPEN_READONLY = 0x1, OPEN_READWRITE = 0x2, OPEN_CREATE = 0x4, OPEN_FULLMUTEX = 0x10000;
-        static readonly IntPtr Transient = new IntPtr(-1);
+        static readonly string Missing = Lang.T("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).", "SQLite is missing in this Windows (winsqlite3.dll exists from Windows 10 on).");
+        static readonly bool Ready = UseWindowsSqlite();
 
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern int sqlite3_open_v2(byte[] filenameUtf8, out IntPtr db, int flags, IntPtr vfs);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern int sqlite3_close_v2(IntPtr db);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern int sqlite3_busy_timeout(IntPtr db, int ms);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern IntPtr sqlite3_errmsg16(IntPtr db);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        static extern int sqlite3_prepare16_v2(IntPtr db, string sql, int nBytes, out IntPtr stmt, IntPtr tail);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        static extern int sqlite3_bind_text16(IntPtr stmt, int index, string value, int nBytes, IntPtr destructor);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern int sqlite3_bind_int64(IntPtr stmt, int index, long value);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern int sqlite3_step(IntPtr stmt);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern int sqlite3_finalize(IntPtr stmt);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern IntPtr sqlite3_column_text16(IntPtr stmt, int col);
-        [DllImport(Dll, CallingConvention = CallingConvention.StdCall)]
-        static extern long sqlite3_column_int64(IntPtr stmt, int col);
+        static bool UseWindowsSqlite()
+        {
+            // Microsoft.Data.Sqlite sucht beim ersten Zugriff selbst einen Provider; erst danach festlegen, sonst
+            // ueberschreibt er unseren (in den Tests liegt zusaetzlich e_sqlite3 bei)
+            RuntimeHelpers.RunClassConstructor(typeof(SqliteConnection).TypeHandle);
+            if (!OperatingSystem.IsWindows()) return true;
+            NativeLibrary.SetDllImportResolver(typeof(SQLite3Provider_winsqlite3).Assembly, (name, assembly, paths) =>
+            {
+                if (name != "winsqlite3") return IntPtr.Zero;
+                IntPtr handle;
+                if (NativeLibrary.TryLoad("winsqlite3.dll", assembly, DllImportSearchPath.System32, out handle)) return handle;
+                throw new DllNotFoundException(Missing);   // nie auf die normale Suche (Ordner der exe) zurueckfallen
+            });
+            raw.SetProvider(new SQLite3Provider_winsqlite3());
+            return true;
+        }
 
-        IntPtr db;
+        readonly SqliteConnection connection;
 
-        // winsqlite3.dll exportiert __stdcall (anders als ein selbst gebautes sqlite3.dll mit cdecl), daher StdCall oben.
-        // Vorab nur aus System32 laden: Eine gleichnamige DLL neben der exe wird so nie benutzt.
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
-        const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x800;
-        static readonly bool Loaded = LoadLibraryExW(Dll, IntPtr.Zero, LOAD_LIBRARY_SEARCH_SYSTEM32) != IntPtr.Zero;
-
-        Sqlite(IntPtr handle) { db = handle; }
+        Sqlite(SqliteConnection c) { connection = c; }
 
         public static Sqlite Open(string file, bool readOnly)
         {
-            IntPtr h;
-            int flags = (readOnly ? OPEN_READONLY : OPEN_READWRITE | OPEN_CREATE) | OPEN_FULLMUTEX;
-            byte[] name = System.Text.Encoding.UTF8.GetBytes(file + "\0");
-            int rc;
-            if (!Loaded) throw new IOException(Lang.T("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).", "SQLite is missing in this Windows (winsqlite3.dll exists from Windows 10 on)."));
-            try { rc = sqlite3_open_v2(name, out h, flags, IntPtr.Zero); }
-            catch (DllNotFoundException) { throw new IOException(Lang.T("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).", "SQLite is missing in this Windows (winsqlite3.dll exists from Windows 10 on).")); }
-            var s = new Sqlite(h);
-            if (rc != OK) { string m = s.Error(); s.Dispose(); throw new IOException(Lang.T("Verlauf nicht zu öffnen: ", "Cannot open history: ") + m); }
-            sqlite3_busy_timeout(h, 5000);   // wartet, wenn gerade der Python-Wrapper schreibt
-            return s;
+            if (!Ready) throw new IOException(Missing);
+            var settings = new SqliteConnectionStringBuilder
+            {
+                DataSource = file,
+                Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+                Pooling = false,     // Datei nach jedem Zugriff freigeben (Python-Wrapper, OneDrive, Loeschen)
+                DefaultTimeout = 5,  // wartet bis 5 s, wenn gerade der Python-Wrapper schreibt
+            };
+            var c = new SqliteConnection(settings.ToString());
+            try { c.Open(); }
+            catch (DllNotFoundException) { c.Dispose(); throw new IOException(Missing); }
+            catch (SqliteException ex) { c.Dispose(); throw new IOException(Lang.T("Verlauf nicht zu öffnen: ", "Cannot open history: ") + ex.Message, ex); }
+            return new Sqlite(c);
         }
 
         public void Exec(string sql) { Query(sql, null); }
@@ -321,50 +314,35 @@ namespace InkReset
 
         public void Query(string sql, Action<Row> onRow, params object[] args)
         {
-            IntPtr stmt;
-            Check(sqlite3_prepare16_v2(db, sql, -1, out stmt, IntPtr.Zero));
-            try
+            using (var cmd = connection.CreateCommand())
             {
+                cmd.CommandText = sql;
                 for (int i = 0; i < args.Length; i++)
                 {
                     object a = args[i];
-                    if (a is int || a is long) Check(sqlite3_bind_int64(stmt, i + 1, Convert.ToInt64(a)));
-                    else Check(sqlite3_bind_text16(stmt, i + 1, Convert.ToString(a) ?? "", -1, Transient));
+                    cmd.Parameters.AddWithValue("$" + (i + 1), a is int || a is long ? Convert.ToInt64(a) : (object)(Convert.ToString(a) ?? ""));
                 }
-                var row = new Row(stmt);
-                while (true)
+                try
                 {
-                    int rc = sqlite3_step(stmt);
-                    if (rc == DONE) break;
-                    if (rc != ROW) Check(rc);
-                    if (onRow != null) onRow(row);
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        var row = new Row(reader);
+                        while (reader.Read())
+                            if (onRow != null) onRow(row);
+                    }
                 }
+                catch (SqliteException ex) { throw new IOException(ex.Message, ex); }
             }
-            finally { sqlite3_finalize(stmt); }
         }
 
-        void Check(int rc)
-        {
-            if (rc != OK && rc != ROW && rc != DONE) throw new IOException("SQLite: " + Error());
-        }
-
-        string Error()
-        {
-            IntPtr p = db == IntPtr.Zero ? IntPtr.Zero : sqlite3_errmsg16(db);
-            return p == IntPtr.Zero ? Lang.T("unbekannter Fehler", "unknown error") : Marshal.PtrToStringUni(p);
-        }
-
-        public void Dispose()
-        {
-            if (db != IntPtr.Zero) { sqlite3_close_v2(db); db = IntPtr.Zero; }
-        }
+        public void Dispose() { connection.Dispose(); }
 
         public sealed class Row
         {
-            readonly IntPtr stmt;
-            internal Row(IntPtr s) { stmt = s; }
-            public string Text(int col) { IntPtr p = sqlite3_column_text16(stmt, col); return p == IntPtr.Zero ? "" : Marshal.PtrToStringUni(p); }
-            public long Int64(int col) { return sqlite3_column_int64(stmt, col); }
+            readonly SqliteDataReader reader;
+            internal Row(SqliteDataReader r) { reader = r; }
+            public string Text(int col) { return reader.IsDBNull(col) ? "" : reader.GetString(col); }
+            public long Int64(int col) { return reader.IsDBNull(col) ? 0 : reader.GetInt64(col); }
         }
     }
 }

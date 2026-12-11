@@ -33,7 +33,7 @@ Rel(inkreset, windows, "Configured printers, design, history, backups", "WMI, re
 | Printer (USB) | Python process with epson-usb | The same OIDs via `host.py`; the safety rules stay in InkReset.
 | Windows | WMI | `Win32_Printer`, `Win32_TCPIPPrinterPort`: configured printers and their IP.
 | Windows | Registry, `SystemEvents` | Light/dark, accent colour, high contrast, changes at runtime.
-| Windows | `winsqlite3.dll` (P/Invoke) | History `verlauf.db`.
+| Windows | `winsqlite3.dll` (via Microsoft.Data.Sqlite) | History `verlauf.db`.
 | File system | Folder `InkReset-Daten` | Backups (`.txt`) and history; fallback `Documents\InkReset`.
 | User | Clipboard, files | Copy or save printer information and history.
 |===

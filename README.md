@@ -33,7 +33,7 @@ Python tool `inkreset-epc` stays German.
 - **History and backups** live in the folder `InkReset-Daten` next to `InkReset.exe` (portable). If that folder is not
   writable (or `Documents\InkReset` already exists), they go to `Documents\InkReset`. Reading and writing always use the
   same folder. It is only created on the first real reset or backup, or when the language is switched. The history is
-  an SQLite database (`verlauf.db`, using Windows' own `winsqlite3.dll` via P/Invoke) with its own page "History".
+  an SQLite database (`verlauf.db`, via Microsoft.Data.Sqlite with Windows' own `winsqlite3.dll`) with its own page "History".
 - **Printer info**: everything the printer reports via SNMP and in its status block, to copy or save.
 - **Help** in the app explains the procedures and why a permanent reset may be locked over Wi-Fi.
 - The design follows Windows (light/dark, accent colour, high contrast) and changes along with it at runtime.
@@ -67,8 +67,8 @@ Different target: `INKRESET_APP_DIR=<path>`; turn it off with `INKRESET_APP_DIR=
 is left untouched.
 The end-to-end test for USB runs through the installed Python and the mock printer of epson-usb (it is skipped without
 Python).
-The tests need no printer and no network; `build.sh` aborts if one fails. On Linux three tests skip themselves with a
-reason (SQLite from Windows, USB via a Windows Python).
+The tests need no printer and no network; `build.sh` aborts if one fails. On Linux two tests skip themselves with a
+reason (SQLite loaded from System32, USB via a Windows Python).
 
 Switches for tests: `--accept-risk` (skips the disclaimer on start), `InkReset.exe --autoconnect`, `--page-info`,
 `--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`, `--lang de|en`.
