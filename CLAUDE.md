@@ -2,7 +2,7 @@
 
 - Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Kern `src/InkReset.Core` (`net10.0`, läuft auch
   unter Linux), Oberfläche `src/InkReset` (`net10.0-windows`, WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten
-  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 013.
+  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 014.
 - Pakete nur über `Directory.Packages.props` (zentrale Versionen); nach einer Änderung die `packages.lock.json`
   mitcommitten.
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,
@@ -15,8 +15,10 @@
   (Build, Lint, Python, shellcheck, Doku); Übersicht im README.
 - Jede Entscheidung zu Aufbau, Werkzeugen oder Abhängigkeiten als ADR in Kapitel 9, im selben PR wie die Umsetzung.
   Abgelöste ADRs bleiben stehen und bekommen den Status „Superseded by …“.
-- `usb/epson_usb/` ist die Library epson-usb, unverändert; nie von Hand ändern (Prüfsummen in `UPSTREAM.md`).
-  `usb/host.py` ist unser Teil. Beides wird in die exe eingebettet und im installierten Python aus dem Speicher geladen.
+- epson-usb kommt von PyPI: Version und SHA-256 nur in `usb/requirements.txt` (ADR-014); der Build lädt das Wheel nach
+  `obj/` und bricht ab, wenn der Hash nicht passt. Dieselbe Version in `python/pyproject.toml` und
+  `python/requirements.txt` (ein Test prüft das). `usb/host.py` ist unser Teil. Beides wird in die exe eingebettet und
+  im installierten Python aus dem Speicher geladen.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer
   selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip> [--info]` und `--discover`.
 - Screenshots nur vom App-Fenster: `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm aufnehmen.
@@ -32,6 +34,8 @@
   (`History.TempReset` usw.), angezeigt über `History.Show`. Hell und Dunkel sowie beide Sprachen prüfen
   (`--theme dark|light`, `--lang de|en`).
 - `python/`: Wrapper um epson_print_conf (Python 3.9+). Tests mit `python/test.sh`, nur gegen den Fake-Drucker.
+  Abhängigkeiten in `pyproject.toml`, festgeschrieben mit Hashes in `requirements.txt` (pip-compile, Befehl im Kopf
+  der Datei); nach einer Änderung an `pyproject.toml` neu erzeugen.
   `python/inkreset_epc/_vendor/` nie von Hand ändern (Prüfsummen in `UPSTREAM.md`). Auch hier am echten Drucker
   nur lesen: `status`, `info`, `levels`, Probeläufe ohne `--execute`.
 - Kein Remote einrichten, kein GitHub-Repo anlegen.

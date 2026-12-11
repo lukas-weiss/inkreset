@@ -1,0 +1,4 @@
+# epson-usb für die USB-Brücke der GUI (ADR-014). Der Build lädt genau dieses Wheel von PyPI und bricht ab, wenn
+# der SHA-256 nicht passt. Neue Versionen schlägt Dependabot vor; python/pyproject.toml muss dieselbe Version nennen.
+epson-usb==0.1.2 \
+    --hash=sha256:dc2ab3743c7ac8bd067a2757d172804b989a9772104d1c345ae98404f1946f9b

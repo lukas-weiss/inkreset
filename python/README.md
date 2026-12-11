@@ -26,7 +26,9 @@ The command-line output is in German, like the Windows app.
 
 ## Development
 
-- `./test.sh` creates `.venv` with the versions from `pyproject.toml` and runs the tests. They run against the fake
+- `./test.sh` creates `.venv` from `requirements.txt` (all dependencies pinned with SHA-256, installed with
+  `--require-hashes`) and runs the tests; it recreates `.venv` when the lock file changes. After changing
+  `pyproject.toml`, regenerate the lock file with the `pip-compile` command from its header (pip-tools). They run against the fake
   printer from `epson-usb` (real protocol, over USB with D4 framing) and need no device.
 - `inkreset_epc/_vendor/` contains the library unmodified, with its licence (EUPL-1.2). Version and checksums are in
   `UPSTREAM.md`; `tests/test_vendor.py` fails if the files change.

@@ -15,17 +15,48 @@
     <InternalsVisibleTo Include="InkReset.Gui.Tests" />
   </ItemGroup>
 
-  <!-- USB: host.py und die Library epson-usb als Ressourcen (ADR-003). Python lädt sie aus dem Speicher.
+  <!-- USB: host.py und die Library epson-usb als Ressourcen (ADR-003, ADR-014). Python lädt sie aus dem Speicher.
+       epson-usb kommt als Wheel von PyPI: Version und SHA-256 stehen in usb/requirements.txt (Dependabot pflegt sie).
+       Das Wheel wird einmal nach obj/ geladen, bei jedem Build gegen den Hash geprüft und entpackt.
        Namen wie bisher: Pakete heißen pkg/<name>, Module py/<name> (z.B. py/epson_usb.d4). -->
   <PropertyGroup>
-    <EpsonUsbDir>$(MSBuildThisFileDirectory)../../usb/epson_usb/</EpsonUsbDir>
+    <EpsonUsbRequirements>$(MSBuildThisFileDirectory)../../usb/requirements.txt</EpsonUsbRequirements>
+    <EpsonUsbCache>$(BaseIntermediateOutputPath)epson-usb/</EpsonUsbCache>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../usb/host.py" LogicalName="host.py" />
   </ItemGroup>
-  <Target Name="EmbedEpsonUsb" BeforeTargets="AssignTargetPaths">
+  <Target Name="FetchEpsonUsb">
+    <ReadLinesFromFile File="$(EpsonUsbRequirements)">
+      <Output TaskParameter="Lines" ItemName="_EpsonUsbLine" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_EpsonUsbText>@(_EpsonUsbLine, ' ')</_EpsonUsbText>
+      <EpsonUsbVersion>$([System.Text.RegularExpressions.Regex]::Match($(_EpsonUsbText), 'epson-usb==([0-9][0-9A-Za-z.]*)').Groups[1].Value)</EpsonUsbVersion>
+      <_EpsonUsbWheel>epson_usb-$(EpsonUsbVersion)-py3-none-any.whl</_EpsonUsbWheel>
+      <!-- Feste Adresse von PyPI für Dateien eines Projekts: /packages/<python-tag>/<Anfangsbuchstabe>/<Projekt>/<Datei> -->
+      <_EpsonUsbUrl>https://files.pythonhosted.org/packages/py3/e/epson-usb/$(_EpsonUsbWheel)</_EpsonUsbUrl>
+      <EpsonUsbDir>$(EpsonUsbCache)$(EpsonUsbVersion)/</EpsonUsbDir>
+    </PropertyGroup>
+    <Error Condition="'$(EpsonUsbVersion)' == ''" Text="usb/requirements.txt: keine Zeile epson-usb==VERSION gefunden" />
+    <DownloadFile Condition="!Exists('$(EpsonUsbCache)$(_EpsonUsbWheel)')" SourceUrl="$(_EpsonUsbUrl)"
+                  DestinationFolder="$(EpsonUsbCache)" DestinationFileName="$(_EpsonUsbWheel)" Retries="2" />
+    <GetFileHash Files="$(EpsonUsbCache)$(_EpsonUsbWheel)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_EpsonUsbHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_EpsonUsbHash>$(_EpsonUsbHash.ToLowerInvariant())</_EpsonUsbHash>
+    </PropertyGroup>
+    <Delete Condition="!$(_EpsonUsbText.Contains('--hash=sha256:$(_EpsonUsbHash)'))"
+            Files="$(EpsonUsbCache)$(_EpsonUsbWheel)" />
+    <Error Condition="!$(_EpsonUsbText.Contains('--hash=sha256:$(_EpsonUsbHash)'))"
+           Text="$(_EpsonUsbWheel) hat SHA-256 $(_EpsonUsbHash), usb/requirements.txt erwartet einen anderen. Datei gelöscht." />
+    <Unzip Condition="!Exists('$(EpsonUsbDir)epson_usb/LICENSE')" SourceFiles="$(EpsonUsbCache)$(_EpsonUsbWheel)"
+           DestinationFolder="$(EpsonUsbDir)" />
+  </Target>
+  <Target Name="EmbedEpsonUsb" BeforeTargets="AssignTargetPaths" DependsOnTargets="FetchEpsonUsb">
     <ItemGroup>
-      <_EpsonUsbPy Include="$(EpsonUsbDir)**/*.py" />
+      <_EpsonUsbPy Include="$(EpsonUsbDir)epson_usb/**/*.py" />
       <_EpsonUsbPy Update="@(_EpsonUsbPy)">
         <Module>epson_usb.$([System.String]::Copy('%(RecursiveDir)%(Filename)').Replace('\', '.').Replace('/', '.'))</Module>
       </_EpsonUsbPy>
@@ -33,7 +64,7 @@
                     LogicalName="pkg/$([System.String]::Copy('%(Module)').Replace('.__init__', ''))" />
       <_EpsonUsbRes Include="@(_EpsonUsbPy)" Condition="'%(Filename)' != '__init__'" LogicalName="py/%(Module)" />
       <EmbeddedResource Include="@(_EpsonUsbRes)" />
-      <EmbeddedResource Include="$(EpsonUsbDir)LICENSE" LogicalName="epson_usb/LICENSE" />
+      <EmbeddedResource Include="$(EpsonUsbDir)epson_usb/LICENSE" LogicalName="epson_usb/LICENSE" />
     </ItemGroup>
     <Error Condition="'@(_EpsonUsbPy)' == ''" Text="epson-usb nicht gefunden in $(EpsonUsbDir)" />
   </Target>

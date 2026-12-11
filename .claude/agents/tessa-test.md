@@ -16,7 +16,7 @@ Du suchst Fehler, nicht Bestätigung: Ein Test, der nie rot werden kann, ist wer
   das ausdrücklich verlangt.
 - Ändere nur Testcode: `tests/` und `python/tests/`. Produktionscode in `src/`, `usb/` und
   `python/inkreset_epc/` änderst du nicht. Findest du dort einen Fehler, schreib einen Test, der ihn zeigt (rot), und
-  melde ihn. `usb/epson_usb/` und `python/inkreset_epc/_vendor/` nie anfassen.
+  melde ihn. `usb/requirements.txt` und `python/inkreset_epc/_vendor/` nie anfassen.
 - Nichts committen, nichts pushen. Gestartete Programme danach beenden.
 
 ## Vorgehen

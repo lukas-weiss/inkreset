@@ -18,6 +18,6 @@
 
 * Private project of a single author, no remote (as of 12/2026).
 * Protocol, keys and EEPROM addresses come from https://github.com/Ircama/epson_print_conf[epson_print_conf]
-  (EUPL-1.2); the library https://pypi.org/project/epson-usb/[epson-usb] (MIT) is kept unmodified in `usb/epson_usb/`.
+  (EUPL-1.2); the library https://pypi.org/project/epson-usb/[epson-usb] (MIT) comes unmodified from PyPI, pinned with its SHA-256 (<<adr-014>>).
 * Only one model (ET-4800) is tested; further models need their own values and their own tests.
 * Disclaimer on every start (<<adr-007>>).
