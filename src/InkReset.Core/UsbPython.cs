@@ -1,5 +1,5 @@
 // InkReset: USB ueber die Library epson-usb im installierten Python.
-// Die Library (usb/epson_usb, unveraendert) und usb/host.py stecken als Ressourcen in InkReset.Core (in der exe). InkReset startet
+// Die Library (Wheel von PyPI, Version und Hash in usb/requirements.txt) und usb/host.py stecken als Ressourcen in InkReset.Core (in der exe). InkReset startet
 // python -I mit einem kurzen Lader und schickt beides ueber stdin; Python importiert die Library aus dem Speicher.
 // Nichts wird entpackt, installiert oder auf die Platte geschrieben.
 // host.py ist nur die Leitung: Es bekommt dieselben OIDs wie ueber das Netz und schickt die Antwort zurueck.

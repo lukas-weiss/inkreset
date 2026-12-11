@@ -27,7 +27,7 @@ Python tool `inkreset-epc` stays German.
   locks the EEPROM, but it does not change the EEPROM and only lasts until the printer is switched off. Successfully
   run on the ET-4800 (XD13Q2) on 04 Dec 2026.
 - **USB**: if Python 3.9 or later is installed, the printer selection offers "Printer on the USB cable". The library
-  [epson-usb](https://pypi.org/project/epson-usb/) (MIT, unmodified in `usb/epson_usb`) and `usb/host.py` are embedded
+  [epson-usb](https://pypi.org/project/epson-usb/) (MIT; version and SHA-256 in `usb/requirements.txt`) and `usb/host.py` are embedded
   as resources in `InkReset.exe`. InkReset starts `python -I` and loads both directly into memory via stdin: nothing is
   extracted, installed or written to disk. `host.py` only relays the commands; all safety rules stay in InkReset.
 - **History and backups** live in the folder `InkReset-Daten` next to `InkReset.exe` (portable). If that folder is not
@@ -49,6 +49,10 @@ Needs the .NET SDK 10 (`global.json` pins it; see "Why .NET SDK 10?" below). Pro
 | `src/InkReset.Probe` | `net10.0` | Console tool, read-only (`InkResetProbe.exe`) |
 | `tests/InkReset.Tests` | `net10.0` | Unit tests of the core (xUnit v3), run on Linux and Windows |
 | `tests/InkReset.Gui.Tests` | `net10.0-windows` | Tests of disclaimer and help content, Windows only |
+
+The build downloads the epson-usb wheel from PyPI once into `src/InkReset.Core/obj/` and checks its SHA-256 against
+`usb/requirements.txt`; it stops if the hash does not match. So the first build needs network access, like the NuGet
+restore.
 
 Everyday commands work anywhere, including WSL: `dotnet build InkReset.slnx`, `dotnet test --project
 tests/InkReset.Tests`. Coverage: add `--coverage`.

@@ -94,6 +94,6 @@ dotnet_naming_rule.locals.symbols = locals
 dotnet_naming_rule.locals.style = camel
 dotnet_naming_rule.locals.severity = warning
 
-# Eingebettete Library epson-usb ist kein C#; der Vendor-Ordner in python/ wird nicht geprüft
-[{usb/epson_usb/**,python/inkreset_epc/_vendor/**}]
+# Der Vendor-Ordner in python/ wird nicht geprüft
+[python/inkreset_epc/_vendor/**]
 generated_code = true

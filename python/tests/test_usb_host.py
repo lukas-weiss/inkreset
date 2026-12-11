@@ -8,10 +8,14 @@ import re
 import subprocess
 import sys
 
+import epson_usb
+
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 USB = os.path.join(ROOT, "usb")
 CS = os.path.join(ROOT, "src", "InkReset.Core", "UsbPython.cs")
 CTRL = "1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1"
+# epson-usb aus der Umgebung (requirements.txt); dieselbe Version bettet der Build der GUI ein (usb/requirements.txt)
+LIB = os.path.dirname(os.path.dirname(epson_usb.__file__))
 
 
 def loader():
@@ -24,11 +28,13 @@ def loader():
 
 def bundle(device):
     modules, packages = {}, []
-    for dirpath, _, files in os.walk(os.path.join(USB, "epson_usb")):
+    for dirpath, _, files in os.walk(os.path.join(LIB, "epson_usb")):
+        if "__pycache__" in dirpath:
+            continue
         for f in files:
             if not f.endswith(".py"):
                 continue
-            rel = os.path.relpath(os.path.join(dirpath, f), USB)[:-3].replace(os.sep, ".")
+            rel = os.path.relpath(os.path.join(dirpath, f), LIB)[:-3].replace(os.sep, ".")
             if rel.endswith(".__init__"):
                 rel = rel[: -len(".__init__")]
                 packages.append(rel)
@@ -86,12 +92,15 @@ def test_ohne_drucker_klare_meldung(tmp_path):
     assert os.listdir(tmp_path) == []
 
 
-def test_library_unveraendert():
-    """usb/epson_usb ist eine unveränderte Kopie: Prüfsummen aus UPSTREAM.md."""
-    import hashlib
-    text = open(os.path.join(USB, "epson_usb", "UPSTREAM.md"), encoding="utf-8").read()
-    sums = re.findall(r"^([0-9a-f]{64})  \./(\S+)$", text, re.M)
-    assert len(sums) == 18
-    for digest, rel in sums:
-        data = open(os.path.join(USB, "epson_usb", rel), "rb").read()
-        assert hashlib.sha256(data).hexdigest() == digest, rel
+def test_gleiche_version_wie_die_gui():
+    """GUI (usb/requirements.txt), pyproject.toml, Lock-Datei und installierte Library nennen dieselbe Version."""
+    def pin(path):
+        found = re.findall(r"^epson-usb==([0-9A-Za-z.]+)", open(path, encoding="utf-8").read(), re.M)
+        assert len(found) == 1, path
+        return found[0]
+    gui = pin(os.path.join(USB, "requirements.txt"))
+    assert pin(os.path.join(ROOT, "python", "requirements.txt")) == gui
+    pyproject = open(os.path.join(ROOT, "python", "pyproject.toml"), encoding="utf-8").read()
+    assert '"epson-usb==%s"' % gui in pyproject
+    from importlib.metadata import version
+    assert version("epson-usb") == gui
