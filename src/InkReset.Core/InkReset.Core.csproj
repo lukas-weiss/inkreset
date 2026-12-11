@@ -8,9 +8,11 @@
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
 
-  <!-- Verlauf (ADR-015): SQLite aus Windows über Microsoft.Data.Sqlite, ohne mitgelieferte native DLL -->
+  <!-- Verlauf (ADR-015): SQLite aus Windows über Microsoft.Data.Sqlite, ohne mitgelieferte native DLL.
+       SNMP (ADR-016): Nachrichten über SharpSnmpLib. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <PackageReference Include="Lextm.SharpSnmpLib" />
     <PackageReference Include="SQLitePCLRaw.core" />
     <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" />
   </ItemGroup>

@@ -25,10 +25,17 @@
       "inkreset.core": {
         "type": "Project",
         "dependencies": {
+          "Lextm.SharpSnmpLib": "[12.5.9, )",
           "Microsoft.Data.Sqlite.Core": "[11.0.1, )",
           "SQLitePCLRaw.core": "[3.0.5, )",
           "SQLitePCLRaw.provider.winsqlite3": "[3.0.5, )"
         }
+      },
+      "Lextm.SharpSnmpLib": {
+        "type": "CentralTransitive",
+        "requested": "[12.5.9, )",
+        "resolved": "12.5.9",
+        "contentHash": "JymeXJ7mcuDLaeiIsAh2FyfUoeecrm5n/eMcK52aQcpDWrbxnStM6ZbInpTWTd7QRmNgLcTjr3KdM1NhY7ME4Q=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "CentralTransitive",

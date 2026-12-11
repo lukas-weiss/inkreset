@@ -62,7 +62,7 @@ Container_Boundary(gui, "InkReset.exe") {
   Component(ui, "Controls, Theme, HelpContent", "Controls.cs, Theme.cs, HelpContent.cs", "Custom controls, system design, help text")
   Component(lang, "Lang", "Lang.cs", "German/English text pairs, language choice")
   Component(core, "Core", "Core.cs", "EpsonPrinter, PrinterModel, PrinterStatus, Backup: commands, counters, device check, read-back")
-  Component(snmp, "Snmp", "Snmp.cs", "SNMP v1 GET (BER encoded by hand), search in the local network")
+  Component(snmp, "Snmp", "Snmp.cs", "SNMP v1 GET (messages via SharpSnmpLib), deadline and retries, search in the local network")
   Component(usb, "UsbPython", "UsbPython.cs", "PythonRuntime, UsbSnmp: same interface as Snmp, via Python")
   Component(history, "History", "History.cs", "DataFolder, history, SQLite via Microsoft.Data.Sqlite")
 }

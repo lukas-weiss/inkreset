@@ -8,7 +8,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 |===
 | ADR | Decision | Status
 | <<adr-001>> | Build with the built-in `csc.exe` (C# 5) | Superseded by <<adr-009>>, <<adr-010>>, <<adr-012>>
-| <<adr-002>> | SNMP v1 encoded by hand | Accepted
+| <<adr-002>> | SNMP v1 encoded by hand | Superseded by <<adr-016>>
 | <<adr-003>> | USB via epson-usb in the installed Python, loaded from memory | Accepted; how the library is obtained: superseded by <<adr-014>>
 | <<adr-004>> | History in SQLite via `winsqlite3.dll` | Superseded by <<adr-015>>
 | <<adr-005>> | Data next to the executable, created only when needed | Accepted
@@ -22,6 +22,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-013>> | Code style enforced by the build | Accepted
 | <<adr-014>> | Python libraries from PyPI, pinned with SHA-256 | Accepted
 | <<adr-015>> | History via Microsoft.Data.Sqlite, SQLite still from Windows | Accepted
+| <<adr-016>> | SNMP messages via SharpSnmpLib, transport stays our own | Accepted
 |===
 
 [[adr-001]]
@@ -36,7 +37,8 @@ Consequences:: No runtime installation for users. Only C# 5 language level, no N
 [[adr-002]]
 === ADR-002: SNMP v1 encoded by hand
 
-Status:: Accepted.
+Status:: Superseded by <<adr-016>> (2026-12-11). The reason "a library would be a third-party DLL" no longer holds
+  with NuGet and a single executable (<<adr-009>>, <<adr-011>>).
 Context:: Only SNMP v1 GET is needed; a library would be a third-party DLL.
 Decision:: BER encoding and GET written by hand in `Snmp.cs`, as is the search in the local network.
 Consequences:: Small, fully tested implementation; no SET, no v2c/v3 (the firmware does not need them).
@@ -220,3 +222,22 @@ Consequences:: No own native code for SQLite any more; `InkReset.exe` grows by a
   Existing `verlauf.db` files stay readable (test with a version-1 database; a history written by the Python tool
   shows correctly in the new executable). `Microsoft.Data.Sqlite.Core` and the SQLitePCLRaw packages must be updated
   together.
+
+[[adr-016]]
+=== ADR-016: SNMP messages via SharpSnmpLib, transport stays our own
+
+Status:: Accepted (2026-12-11). Replaces <<adr-002>>.
+Context:: `Snmp.cs` encoded and parsed SNMP v1 messages (BER) by hand. SNMP is a standard protocol; with NuGet
+  (<<adr-011>>) a widely used library can do this. The safety rules around sending must not change.
+Decision:: https://www.nuget.org/packages/Lextm.SharpSnmpLib[Lextm.SharpSnmpLib] 12.5.9 (MIT,
+  https://github.com/lextudio/sharpsnmplib[source]) builds the GET request (`GetRequestMessage`) and parses the reply
+  (`MessageFactory`). Everything around it stays in `Snmp.cs`: our own UDP socket, a fixed deadline per attempt that
+  foreign packets cannot extend, retries (none for the temporary reset), accepting only replies from the printer's
+  address and port with the matching request ID, the network search, and the checks of the IP address. The library's
+  own `Messenger` is not used for that reason. Everything Epson-specific (commands in the OID, keys, addresses) stays
+  in `Core.cs`. A reply that the library cannot parse counts as no reply, never as an exception.
+Consequences:: A test pins the bytes of nine GET requests as the hand-written encoder produced them (short and long
+  OIDs, an EEPROM write command, request IDs of one to four bytes, a request over 128 bytes); they are identical with
+  the library. The existing tests for replies, error status, long values and 20,000 broken packets pass unchanged.
+  `InkReset.exe` grows by about 0.07 MB. Not yet checked against the real printer (it was switched off); to be done
+  read-only with `InkResetProbe.exe <ip> --info`.
