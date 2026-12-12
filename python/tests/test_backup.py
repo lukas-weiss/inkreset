@@ -16,9 +16,9 @@ def write(tmp_path, name, text):
 
 
 def test_speichern_und_laden(tmp_path):
-    path = backup.save(str(tmp_path), "ET-4800", "X8GT011805", {48: 16, 47: 0}, "Test", "192.168.178.37")
+    path = backup.save(str(tmp_path), "ET-4800", "TEST000001", {48: 16, 47: 0}, "Test", "192.168.178.50")
     b = backup.load(path, ALLOWED)
-    assert (b.model, b.serial, b.cells, b.reason) == ("ET-4800", "X8GT011805", {47: 0, 48: 16}, "Test")
+    assert (b.model, b.serial, b.cells, b.reason) == ("ET-4800", "TEST000001", {47: 0, 48: 16}, "Test")
 
 
 def test_nie_ueberschreiben(tmp_path):
@@ -28,10 +28,10 @@ def test_nie_ueberschreiben(tmp_path):
 
 def test_textformat_der_windows_app(tmp_path):
     path = write(tmp_path, "a.txt", "# InkReset EEPROM-Backup\n# Anlass: vor dauerhaftem Reset\n"
-                 "# Drucker: EPSON ET-4800 Series\n# Modell: ET-4800\n# Seriennummer: X8GT011805\n"
+                 "# Drucker: EPSON ET-4800 Series\n# Modell: ET-4800\n# Seriennummer: TEST000001\n"
                  "# Zeit: 2026-12-04T10:00:00\n48=16\n49=39\n47=0\n")
     b = backup.load(path, ALLOWED)
-    assert b.model == "ET-4800" and b.serial == "X8GT011805" and b.cells == {48: 16, 49: 39, 47: 0}
+    assert b.model == "ET-4800" and b.serial == "TEST000001" and b.cells == {48: 16, 49: 39, 47: 0}
 
 
 def test_kopfzeilen_koennen_nichts_einschleusen(tmp_path):

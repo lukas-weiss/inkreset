@@ -71,7 +71,7 @@ def validate_host(host: str) -> str:
         if re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9\-]{0,62})(?:\.[A-Za-z0-9\-]{1,63})*", host) and \
                 re.search(r"[A-Za-z]", host) and len(host) <= 253:
             return host
-        raise InkResetError("Bitte eine vollständige IP-Adresse wie 192.168.178.37 oder einen Hostnamen angeben.")
+        raise InkResetError("Bitte eine vollständige IP-Adresse wie 192.168.178.50 oder einen Hostnamen angeben.")
     if ip.is_multicast or ip.is_unspecified or (ip.version == 4 and int(ip) == 0xFFFFFFFF):
         raise InkResetError("Das ist keine Geräteadresse: %s" % host)
     return str(ip)

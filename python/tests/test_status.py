@@ -11,13 +11,13 @@ def block(*elements):
 
 def test_et4800_wie_gemessen():
     st = status.parse(block((0x01, b"\x00"), (0x02, b"\x10"), (0x37, b"\x02\x02\x00\x00\x00"),
-                            (0x40, b"X8GT011805"), (0x0F, b"\x03\x01\x00\x69\x05\x00\x69")))
+                            (0x40, b"TEST000001"), (0x0F, b"\x03\x01\x00\x69\x05\x00\x69")))
     assert st.valid and st.state == 0 and st.error == 0x10
     assert st.error_text == "Tintenkissen voll (Zähler übergelaufen)"
     assert [(b.index, b.state, b.reset_count) for b in st.boxes] == [(1, 2, 0), (2, 0, 0)]
     assert st.any_full and st.reset_count == 0
     assert st.inks == {"Schwarz": 105, "Gelb": 105}
-    assert st.serial == "X8GT011805"
+    assert st.serial == "TEST000001"
 
 
 def test_kissen_mit_einem_byte_ohne_zaehler():
@@ -53,7 +53,7 @@ def test_leer_oder_kaputt_ist_ungueltig():
 
 def test_zufaellige_bloecke_werfen_nie():
     rnd = random.Random(42)
-    good = block((0x01, b"\x00"), (0x37, b"\x02\x02\x00\x00\x00"), (0x40, b"X8GT011805"))
+    good = block((0x01, b"\x00"), (0x37, b"\x02\x02\x00\x00\x00"), (0x40, b"TEST000001"))
     for _ in range(3000):
         data = bytearray(good)
         for _ in range(rnd.randint(1, 6)):

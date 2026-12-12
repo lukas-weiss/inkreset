@@ -19,11 +19,11 @@ from .printer import ACCESS_LOCKED, ACCESS_OPEN, Printer, WriteStep
 DEFAULT_BACKUP_DIR = os.path.join(os.path.expanduser("~"), "Documents", "InkReset")
 
 EPILOG = """Beispiele:
-  inkreset-epc --host 192.168.178.37 status
-  inkreset-epc --host 192.168.178.37 info --json
+  inkreset-epc --host 192.168.178.50 status
+  inkreset-epc --host 192.168.178.50 info --json
   inkreset-epc --usb temp-reset                 (Probelauf)
   inkreset-epc --usb temp-reset --execute       (sendet wirklich, fragt nach der Seriennummer)
-  inkreset-epc --usb reset --execute --serial X8GT011805 --yes
+  inkreset-epc --usb reset --execute --serial TEST000001 --yes
 
 Exit-Codes: 0 ok, 1 Fehler, 2 Modell unbekannt, 3 Speicher gesperrt, 4 Ergebnis unklar,
             5 anderes Gerät, 6 Schreiben abgebrochen, 7 Backup-Problem, 130 abgebrochen"""

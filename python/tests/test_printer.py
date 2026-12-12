@@ -54,7 +54,7 @@ def test_ungueltige_adressen(host):
         validate_host(host)
 
 
-@pytest.mark.parametrize("host", ["192.168.178.37", "drucker.fritz.box", "EPSONEBED6A", "fe80::1"])
+@pytest.mark.parametrize("host", ["192.168.178.50", "drucker.fritz.box", "EPSON123456", "fe80::1"])
 def test_gueltige_adressen(host):
     assert validate_host(host)
 
