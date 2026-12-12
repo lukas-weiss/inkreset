@@ -108,8 +108,8 @@ computer if you pass it on yourself.
 
 Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
 as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), epson-usb
-and the Python dependencies with their hashes, and the actions. The CI and Dependabot start working once a GitHub
-repository exists; until then they are only prepared (checked locally with actionlint and the official schemas).
+and the Python dependencies with their hashes, and the actions. The repository is `lukas-weiss/inkreset` on GitHub
+(private); the CI runs there on pull requests and pushes to `main`.
 
 Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The
 architecture decisions behind this toolchain are ADR-009 to ADR-017 in
