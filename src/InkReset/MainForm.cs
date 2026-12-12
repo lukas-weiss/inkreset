@@ -932,7 +932,7 @@ namespace InkReset
             searchBtn.Enabled = !busy && !searching;
             // rw braucht kein bekanntes Modell, nur die Seriennummer. Nach einem Versuch gesperrt bis zum Neu-Verbinden.
             // Temporaerer Reset nur bei vollem Kissen; echt nur nach Probelauf (ADR-020)
-            bool padFull = WriteGuard.TempResetNeeded(status);
+            bool padFull = MaintenanceService.TempResetNeeded(status);
             string tempLock = Messages.TempResetLocked(printer != null, maintenance != null && maintenance.TempResetSent, status != null && !string.IsNullOrEmpty(status.SerialRaw), padFull, DryRun || (maintenance != null && maintenance.TempResetCleared(status)));
             tempResetBtn.Enabled = !busy && tempLock == null;
             // Dauerhafter Reset und Wiederherstellen: echt nur mit Freigabe aus dem Probelauf
@@ -1225,7 +1225,7 @@ namespace InkReset
         {
             var m = maintenance;
             if (busy || m == null || status == null || m.TempResetSent) return;
-            if (!WriteGuard.TempResetNeeded(status))
+            if (!MaintenanceService.TempResetNeeded(status))
             {
                 ShowHint(true, Lang.T("Temporärer Reset nicht nötig", "Temporary reset not needed"), Messages.TempResetLocked(true, false, true, false));
                 return;

@@ -14,9 +14,13 @@ namespace InkReset.Maintenance
 {
     public enum WriteKind { FullReset, Restore }
 
-    public class WriteClearance
+    // Entsteht nur im Probelauf (WriteGuard.DryRun) und wird beim Einloesen verbraucht. Von aussen nur lesbar: niemand
+    // ausserhalb von Maintenance kann eine Freigabe bauen oder veraendern.
+    public sealed class WriteClearance
     {
         public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+
+        internal WriteClearance() { }
 
         public WriteKind Kind { get; internal set; }
         public string Id { get; internal set; }
@@ -44,7 +48,7 @@ namespace InkReset.Maintenance
         }
     }
 
-    public static class WriteGuard
+    internal static class WriteGuard
     {
         static string Refuse(string de, string en) { throw new WriteRefusedException(Lang.T(de, en)); }
 

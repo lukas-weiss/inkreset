@@ -103,6 +103,9 @@ namespace InkReset.Maintenance
             return payload;
         }
 
+        // Meldet der Drucker ein volles Kissen? Nur dann gibt es den temporaeren Reset (sonst ist einer schon angekommen).
+        public static bool TempResetNeeded(PrinterStatus status) { return WriteGuard.TempResetNeeded(status); }
+
         // Gibt es fuer dieses Geraet einen gueltigen Probelauf des temporaeren Resets?
         public bool TempResetCleared(PrinterStatus status)
         {
