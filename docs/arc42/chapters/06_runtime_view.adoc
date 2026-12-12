@@ -73,6 +73,63 @@ end
 Why no retry: the firmware counts temporary resets and limits them. If only the answer got lost, an automatic retry
 would use up a second reset.
 
+On the wire (Wi-Fi/LAN): one SNMP v1 GET to UDP port 161, community `public`. The Epson command travels inside the OID:
+Epson's control prefix `1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1`, then `r`, `w`, the payload length (two bytes) and the
+payload `01 00` followed by the 20 bytes of SHA-1 over the serial number in ASCII. The printer answers with
+`rw:01:OK;` in the value of the OID. It needs no EEPROM key, so it works with firmware that locks the EEPROM.
+The status block afterwards shows the pad as "not full" and its reset count one higher; the EEPROM counters are unchanged.
+
+What is known about its effect, all on one ET-4800 with firmware XD13Q2:
+
+* Run on 2026-12-04. On 2026-12-12, 53 seconds after the printer had been switched on, the status block still
+  reported pad 1 "not full" with 1 temporary reset. epson_print_conf says the reset lasts until switched off; on this
+  printer it outlasted at least one power cycle.
+* Unknown: how long it lasts (an event, a number of pages, for good) and how many temporary resets the firmware
+  allows. Both are observations to repeat, not properties InkReset relies on; the user interface still advises to
+  leave the printer on.
+
+=== Reading the EEPROM over USB (ET-4800, via WSL)
+
+Measured on 2026-12-12 on an ET-4800 with firmware XD13Q2 (USB ID `04b8:1185`), read only.
+
+Precondition on the printer: "PC Connection via USB" must be enabled (Settings > Printer Setup). When it is
+disabled, the printer does not show up on the USB bus at all, not even as an unknown device.
+
+The printer has four interfaces in the default setting:
+
+[cols="1,2,3",options="header"]
+|===
+| Interface | Class | D4 answer
+| 0 | vendor specific (255/255/255) | none
+| 1 | printer, bidirectional (an alternate setting is IPP over USB) | yes, revision 0x10
+| 2 | vendor specific (255/170/1) | yes, revision 0x10
+| 3 | printer, bidirectional | none
+|===
+
+Windows path (InkReset today, <<adr-003>>): the `usbprint` interfaces `MI_01` and `MI_03` open and accept writes, but
+the printer sends nothing back to the D4 entry sequence, also with the print spooler stopped and after a power cycle.
+So InkReset reports "D4 Init failed" for this printer.
+
+libusb path (Linux in WSL): with interface 1 claimed directly, the D4 handshake succeeds (the printer asks for revision
+0x10, epson-usb retries with it), the EPSON-CTRL channel opens, and EEPROM reads with the ET-4800 read key are answered,
+for example `@BDC PS\r\nEE:002F01;` for address 47. Address 47 is the one the firmware refuses over Wi-Fi
+(`||:41:NA;`).
+
+Steps, as done:
+
+. Install usbipd-win on Windows (`winget install --interactive --exact dorssel.usbipd-win`).
+. As administrator: `usbipd list` (the printer is `04b8:1185`), then `usbipd bind --busid <BUSID> --force`. `--force`
+  is needed because the Windows printer driver holds the device; while bound, Windows cannot use the printer over USB.
+. `usbipd attach --wsl --busid <BUSID>`; in WSL, `lsusb` shows `04b8:1185`.
+. In WSL: `sudo apt install libusb-1.0-0 usbutils`, then `sudo python3 -I tools/usb_wsl_read.py`. The script has no
+  write key and cannot write.
+. Back to Windows: `usbipd detach --busid <BUSID>` and `usbipd unbind --busid <BUSID>`.
+
+Values read: 48/49 = `D0 18` (6352, 100.1 % of the main pad), 50/51 = `00 00`, 252/253 = `2C 01` (300, 23.1 %),
+47 = `01`, 254 = `01`. epson_print_conf and InkReset used to read 47 and 254 as the most significant byte of a
+three-byte counter, which gives 1132 % and 5064 %. Since then both read two-byte counters for the ET-4800 and treat 47
+and 254 as flags (one observation; the reset values still write them).
+
 === Start and connect
 
 . `Main` shows the disclaimer; without confirmation the app exits (<<adr-007>>).

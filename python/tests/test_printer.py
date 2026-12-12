@@ -84,6 +84,17 @@ def test_zaehler_gleich_wie_bibliothek(printer, fake):
     assert printer.waste_levels()["main_waste"] == round(0x002710 / 63.46, 2)
 
 
+def test_zaehler_et4800_ohne_merker_byte():
+    # Werte wie am echten ET-4800 (XD13Q2) über USB gelesen: 47 und 254 stehen auf 01
+    cells = {48: 0xD0, 49: 0x18, 47: 0x01, 50: 0x00, 51: 0x00, 252: 0x2C, 253: 0x01, 254: 0x01}
+    f = NetFake(MockPrinter(et4800_config(eeprom={**ET4800_EEPROM, **cells})))
+    p = Printer(f, "network", "fake").connect()
+    levels = p.waste_levels()
+    assert levels["main_waste"] == round(6352 / 63.46, 2)          # 100,1 %, nicht 1132 %
+    assert levels["borderless_waste"] == 0.0
+    assert levels["third_waste"] == round(300 / 13.0, 2)
+
+
 def test_gesperrter_speicher(locked_printer):
     assert locked_printer.eeprom_access() == ACCESS_LOCKED
     with pytest.raises(LockedError):

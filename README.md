@@ -31,6 +31,11 @@ Python tool `inkreset-epc` stays German.
   [epson-usb](https://pypi.org/project/epson-usb/) (MIT; version and SHA-256 in `usb/requirements.txt`) and `usb/host.py` are embedded
   as resources in `InkReset.exe`. InkReset starts `python -I` and loads both directly into memory via stdin: nothing is
   extracted, installed or written to disk. `host.py` only relays the commands; all safety rules stay in InkReset.
+  The printer must allow USB connections ("PC Connection via USB" in its settings). The ET-4800 (XD13Q2) does not answer
+  D4 through the Windows printer driver (`usbprint`), so this path does not work for it yet. Through libusb on interface 1
+  it does, and its EEPROM is readable there although the firmware locks it over Wi-Fi (12 Dec 2026, Linux in WSL via
+  usbipd-win). How InkReset offers that to users is still open; the read-only test is `tools/usb_wsl_read.py`, the
+  procedure is in arc42 chapter 6.
 - **History and backups** live in the folder `InkReset-Daten` next to `InkReset.exe` (portable). If that folder is not
   writable (or `Documents\InkReset` already exists), they go to `Documents\InkReset`. Reading and writing always use the
   same folder. It is only created on the first real reset or backup, or when the language is switched. The history is

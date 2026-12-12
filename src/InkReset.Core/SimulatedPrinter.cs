@@ -33,6 +33,7 @@ namespace InkReset
             SetPercent(model.Counters[0], 100.4);
             SetPercent(model.Counters[1], 61.2);
             SetPercent(model.Counters[2], 12.5);
+            eeprom[47] = 1; eeprom[254] = 1;   // Merker, wie am echten ET-4800 gelesen (keine Zaehler-Bytes)
             foreach (var kv in model.ResetValues) if (!eeprom.ContainsKey(kv.Key)) eeprom[kv.Key] = (byte)(kv.Value + 7);
         }
 

@@ -100,14 +100,23 @@ btn:[Temporären Reset JETZT ausführen …].
 
 === Temporärer Reset
 
-Das ist eine Funktion, die Epson selbst in den Drucker eingebaut hat. Sie funktioniert auch dann, wenn der Drucker
-seinen Speicher über das WLAN sperrt.
+Das ist eine Funktion, die Epson selbst in den Drucker eingebaut hat. Sie funktioniert über das WLAN, auch wenn der
+Drucker seinen Speicher dort sperrt.
 
-* Sie hebt die Sperre auf. Laut epson_print_conf gilt das, bis du den Drucker das nächste Mal ausschaltest; danach
-  sperrt er wieder, und du kannst den Reset wiederholen. An einem getesteten ET-4800 hielt der Reset auch nach dem Aus-
-  und Einschalten. Das ist eine Beobachtung an einem einzigen Gerät, verlass dich nicht darauf.
-* Der Drucker zählt mit, wie oft du sie benutzt hast, und erlaubt sie nur begrenzt oft. InkReset zeigt die Zahl als
-  „bisher N temporäre Resets“.
+*So funktioniert sie:* InkReset schickt dem Drucker über das Netzwerk genau einen Befehl, Epsons Befehl `rw`. Darin
+steckt eine Prüfsumme der Seriennummer, deshalb nimmt nur dieser eine Drucker ihn an. Der Drucker antwortet mit „OK“,
+hebt die Sperre wegen der vollen Kissen auf und zählt den Reset mit. Die Zähler in seinem Speicher ändert der Befehl
+nicht, und die Kissen bleiben so voll, wie sie sind.
+
+*Was wir wissen und was nicht:*
+
+* Laut epson_print_conf gilt der Reset nur bis zum nächsten Ausschalten. Am getesteten ET-4800 (Firmware XD13Q2) hielt
+  er länger: Ausgeführt am 4.12.2026, meldete der Drucker am 12.12.2026 direkt nach dem Einschalten weiter „nicht
+  voll“ und „bisher 1 temporärer Reset“.
+* *Wie lange* der Reset hält, ist unklar. Ob bis zu einem bestimmten Ereignis, für eine Zahl von Seiten oder dauerhaft,
+  wissen wir nicht. Das ist eine Beobachtung an einem einzigen Gerät.
+* *Wie oft* er geht, ist ebenfalls unklar. Der Drucker zählt mit und begrenzt die Zahl wahrscheinlich; wo die Grenze
+  liegt, wissen wir nicht. InkReset zeigt die Zahl als „bisher N temporäre Resets“.
 
 So gehst du vor:
 
@@ -154,9 +163,19 @@ Backups vom selben Modell mit derselben Seriennummer und zeigt dir vorher jede �
 == Über das USB-Kabel
 
 Neuere Epson-Firmware lehnt die Befehle für den Speicher über das WLAN ab. Über das USB-Kabel nimmt manche Firmware sie
-noch an. Ob das bei deiner gilt, ist nicht sicher.
+noch an. Beim ET-4800 mit Firmware XD13Q2 ist das so: Über USB ließ sich sein Speicher lesen (getestet am 12.12.2026).
+
+*Aber:* Mit InkReset unter Windows klappt das beim ET-4800 im Moment nicht. InkReset spricht den Drucker über den
+normalen Windows-Druckertreiber an, und darüber antwortet dieser Drucker nicht. Gelesen haben wir seinen Speicher nur
+über einen technischen Umweg mit Linux in WSL (beschrieben in der Architektur-Doku, Kapitel 6). Wie InkReset das für dich
+einfacher macht, ist noch offen.
+
+Für andere Modelle kannst du es so ausprobieren:
 
 . Installiere Python ab Version 3.9, zum Beispiel aus dem Microsoft Store.
+. Schalte am Drucker die Verbindung zum PC über USB ein, falls sie aus ist. Im Handbuch heißt der Weg „Settings >
+  Printer Setup > PC Connection via USB > Enable“; danach startet der Drucker neu. Ist sie aus, erkennt Windows den
+  Drucker am Kabel gar nicht.
 . Schließe den Drucker per USB an. Der normale Windows-Druckertreiber reicht.
 . Starte InkReset neu. In der Druckerauswahl erscheint „Drucker am USB-Kabel“ (oder tippe `usb` ein).
 . Verbinden und zuerst schauen, ob der Speicher lesbar ist. Alle Schutzregeln gelten genauso wie über das WLAN.

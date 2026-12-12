@@ -42,11 +42,15 @@ namespace InkReset
                 Name = "ET-4800",
                 ReadKey = new byte[] { 74, 54 },
                 WriteKey = "Maribaya",
+                // Zaehler mit 2 Byte. epson_print_conf nimmt 47 bzw. 254 als hoechstes Byte dazu; am echten ET-4800
+                // (XD13Q2, ueber USB gelesen am 12.12.2026) standen dort 01, bei 48/49 = D0 18 (6352 = 100,1 %).
+                // Als drittes Byte waeren das 1132 %. 47 und 254 sind also eher Merker als Zaehler; sie stehen
+                // weiter in den Reset-Werten.
                 Counters = new[]
                 {
-                    new WasteCounter("Haupt-Tintenkissen", "Main ink pad", new[] { 48, 49, 47 }, 63.46),
-                    new WasteCounter("Randlos-Tintenkissen", "Borderless ink pad", new[] { 50, 51, 47 }, 34.16),
-                    new WasteCounter("Drittes Tintenkissen", "Third ink pad", new[] { 252, 253, 254 }, 13.0),
+                    new WasteCounter("Haupt-Tintenkissen", "Main ink pad", new[] { 48, 49 }, 63.46),
+                    new WasteCounter("Randlos-Tintenkissen", "Borderless ink pad", new[] { 50, 51 }, 34.16),
+                    new WasteCounter("Drittes Tintenkissen", "Third ink pad", new[] { 252, 253 }, 13.0),
                 },
                 ResetValues = new List<KeyValuePair<int, byte>>
                 {

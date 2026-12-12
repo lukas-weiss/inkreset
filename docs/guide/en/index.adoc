@@ -92,13 +92,23 @@ sends to the printer." The buttons then turn red and say *NOW*, for example btn:
 
 === Temporary reset
 
-This is a function Epson built into the printer itself. It also works when the printer locks its memory over Wi-Fi.
+This is a function Epson built into the printer itself. It works over Wi-Fi, even when the printer locks its memory
+there.
 
-* It lifts the lock. According to epson_print_conf this lasts until you next switch the printer off; then it locks
-  again and you can repeat the reset. On one tested ET-4800 the reset still held after switching it off and on. That
-  is an observation on a single printer, do not rely on it.
-* The printer counts how often you have used it and only allows it a limited number of times. InkReset shows the
-  number as "so far N temporary resets".
+*How it works:* InkReset sends exactly one command to the printer over the network, Epson's command `rw`. It contains a
+checksum of the serial number, so only this one printer accepts it. The printer answers "OK", lifts the lock caused by
+the full pads and counts the reset. The command does not change the counters in the printer's memory, and the pads stay
+as full as they are.
+
+*What we know and what we don't:*
+
+* According to epson_print_conf the reset only lasts until the printer is next switched off. On the tested ET-4800
+  (firmware XD13Q2) it lasted longer: run on 4 Dec 2026, the printer still reported "not full" and "so far 1 temporary
+  reset" right after being switched on on 12 Dec 2026.
+* *How long* the reset lasts is unclear. Whether until some event, for a number of pages or for good, we do not know.
+  This is an observation on a single printer.
+* *How often* it works is unclear too. The printer counts it and probably limits the number; we do not know where the
+  limit is. InkReset shows the number as "so far N temporary resets".
 
 How to do it:
 
@@ -142,10 +152,20 @@ with the same serial number and shows you every change beforehand.
 [[usb]]
 == Over the USB cable
 
-Newer Epson firmware rejects the memory commands over Wi-Fi. Over the USB cable some firmware still accepts them.
-Whether yours does is not certain.
+Newer Epson firmware rejects the memory commands over Wi-Fi. Over the USB cable some firmware still accepts them. The
+ET-4800 with firmware XD13Q2 does: its memory could be read over USB (tested on 12 Dec 2026).
+
+*But:* with InkReset on Windows this does not work for the ET-4800 at the moment. InkReset talks to the printer through
+the normal Windows printer driver, and this printer does not answer that way. We only read its memory through a
+technical detour with Linux in WSL (described in the architecture documentation, chapter 6). How InkReset will make this
+easier for you is still open.
+
+For other models you can try it like this:
 
 . Install Python 3.9 or later, for example from the Microsoft Store.
+. On the printer, switch on the connection to a PC via USB if it is off. The manual names the path "Settings >
+  Printer Setup > PC Connection via USB > Enable"; the printer then restarts. If it is off, Windows does not detect the
+  printer on the cable at all.
 . Connect the printer via USB. The normal Windows printer driver is enough.
 . Restart InkReset. The printer selection now offers "Printer on the USB cable", or type `usb`.
 . Connect and first check whether the memory is readable. All safety rules apply just as over Wi-Fi.
