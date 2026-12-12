@@ -1,5 +1,5 @@
 # CI für InkReset (ADR-017): Linux prüft schnell alles, was überall läuft; Windows führt alle Tests aus und baut die exe.
-# Nie gegen einen echten Drucker: Unit-Tests ohne Netzwerk, Python-Tests gegen den Fake-Drucker.
+# Nie gegen einen echten Drucker: Unit-Tests ohne Netzwerk und ohne Geräte.
 # Actions sind auf einen Commit festgelegt (Kommentar = Version); Dependabot hält sie aktuell.
 # GitHub setzt CI=true: Restore läuft damit gesperrt gegen die packages.lock.json (Directory.Build.props).
 name: CI
@@ -60,10 +60,7 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: "**/packages.lock.json"
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"   # für den USB-Ende-zu-Ende-Test gegen den Mock-Drucker von epson-usb
-      - name: build.sh (Build, alle Tests inklusive Oberfläche und USB, Publish)
+      - name: build.sh (Build, alle Tests inklusive Oberfläche, Publish)
         run: ./build.sh
         env:
           INKRESET_APP_DIR: "-"   # nicht nach %USERPROFILE%\InkReset kopieren
@@ -75,18 +72,6 @@ jobs:
             dist/InkResetProbe.exe
           if-no-files-found: error
 
-  python:
-    name: Python-Werkzeug (pytest, Fake-Drucker)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"   # wie die Lock-Datei python/requirements.txt
-      - name: python/test.sh (installiert nur aus der Lock-Datei mit Hashes)
-        run: python/test.sh
-
   shell:
     name: Shell-Skripte (shellcheck)
     runs-on: ubuntu-latest
@@ -94,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck build.sh tools/*.sh python/test.sh
+        run: shellcheck build.sh tools/*.sh
 
   docs:
     name: Doku (Anleitung, arc42, Asciidoctor)

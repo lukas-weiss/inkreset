@@ -93,7 +93,3 @@ dotnet_naming_rule.private_fields.severity = warning
 dotnet_naming_rule.locals.symbols = locals
 dotnet_naming_rule.locals.style = camel
 dotnet_naming_rule.locals.severity = warning
-
-# Der Vendor-Ordner in python/ wird nicht geprüft
-[python/inkreset_epc/_vendor/**]
-generated_code = true

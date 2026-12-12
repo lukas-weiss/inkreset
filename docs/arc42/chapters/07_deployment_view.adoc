@@ -17,17 +17,13 @@ Deployment_Node(pc, "Windows PC", "Windows 10/11") {
       Container(backups, "Backups", "*.txt")
     }
   }
-  Deployment_Node(py, "Python 3.9+", "optional") {
-    Container(host, "USB host", "epson-usb + host.py, in memory only")
-  }
 }
 Deployment_Node(device, "Epson printer", "ET-4800") {
   System_Ext(fw, "Firmware", "SNMP agent, remote commands")
 }
 
 Rel(gui, fw, "SNMP", "Wi-Fi/LAN, UDP 161")
-Rel(gui, host, "stdin/stdout")
-Rel(host, fw, "USB")
+Rel(gui, fw, "USB", "WinUSB, D4")
 @enduml
 ....
 
@@ -39,9 +35,8 @@ Rel(host, fw, "USB")
 | Build and test | `./build.sh` in WSL (or Git Bash on Windows, as in CI): `dotnet build`, the core tests on Linux, all tests on Windows (published as self-contained test executables to the Windows temp folder), `dotnet publish` of both executables as single files to `dist/` (<<adr-009>>, <<adr-010>>).
 | Deliver | `build.sh` copies both executables to `%USERPROFILE%\InkReset` (`INKRESET_APP_DIR`); from `\\wsl.localhost` Windows asks for confirmation on every start.
 | Linting | Enforced by the build; `tools/lint.sh` checks formatting with `dotnet format` (<<adr-013>>).
-| Python part | `python/test.sh` against the fake printer.
 | Documentation | `tools/docs.sh`: Asciidoctor with asciidoctor-diagram in the Docker image, output `build/docs/`.
 | Shell scripts | shellcheck (in CI).
-| CI | `.github/workflows/ci.yml` on push to `main` and on pull requests (<<adr-017>>): on `ubuntu-latest` locked restore, build, core tests, code style, check for known vulnerabilities, Python tests, shellcheck and documentation; on `windows-latest` `./build.sh` with all tests. The executables and the documentation HTML are stored as artifacts.
-| Dependency updates | Dependabot (`.github/dependabot.yml`), weekly pull requests for NuGet, the SDK in `global.json`, pip and GitHub Actions (<<adr-017>>).
+| CI | `.github/workflows/ci.yml` on push to `main` and on pull requests (<<adr-017>>): on `ubuntu-latest` locked restore, build, core tests, code style, check for known vulnerabilities, shellcheck and documentation; on `windows-latest` `./build.sh` with all tests. The executables and the documentation HTML are stored as artifacts.
+| Dependency updates | Dependabot (`.github/dependabot.yml`), weekly pull requests for NuGet, the SDK in `global.json` and GitHub Actions (<<adr-017>>).
 |===

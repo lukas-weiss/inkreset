@@ -41,10 +41,12 @@ namespace InkReset
             h1(Lang.T("Hilfe zu InkReset", "InkReset help"));
             p(Lang.T("Epson-Drucker zählen mit, wie viel Tinte beim Reinigen der Druckköpfe in die Tintenkissen läuft. " +
                      "Das sind Schwämme im Gehäuse. Erreicht der Zähler einen Grenzwert, sperrt der Drucker und meldet, " +
-                     "die Nutzungsdauer der Tintenkissen sei abgelaufen. InkReset setzt diesen Zähler zurück.",
+                     "die Nutzungsdauer der Tintenkissen sei abgelaufen. InkReset setzt diesen Zähler zurück. Das geht nur bei " +
+                     "Epson-Druckern: InkReset benutzt Befehle, die andere Hersteller nicht kennen.",
                      "Epson printers count how much ink runs into the ink pads when the print heads are cleaned. " +
                      "The pads are sponges inside the case. When the counter reaches a limit, the printer locks and reports " +
-                     "that the ink pads have reached the end of their service life. InkReset resets this counter."));
+                     "that the ink pads have reached the end of their service life. InkReset resets this counter. This only works " +
+                     "with Epson printers: InkReset uses commands other makers do not know."));
             // Der Haftungsausschluss steht unten; oben nur der Hinweis darauf, damit die Anleitung gleich sichtbar ist
             note(Lang.T("⚠  Nutzung auf eigene Gefahr. Die Einzelheiten stehen ganz unten unter „" + Disclaimer.Title + "“.",
                         "⚠  Use at your own risk. The details are at the very bottom under “" + Disclaimer.Title + "”."));
@@ -100,26 +102,20 @@ namespace InkReset
                      "InkReset can do this too, see “Connecting over the USB cable”."));
 
             h2(Lang.T("Über das USB-Kabel verbinden", "Connecting over the USB cable"));
-            p(Lang.T("Ist Python ab Version 3.9 installiert (z.B. aus dem Microsoft Store), erscheint in der Druckerauswahl " +
-                     "„Drucker am USB-Kabel“ (oder „usb“ eintippen). Drucker per USB anschließen, verbinden und zuerst schauen, ob der " +
-                     "Speicher lesbar ist. Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, Prüfung der Seriennummer und " +
-                     "Zurücklesen.",
-                     "If Python 3.9 or later is installed (e.g. from the Microsoft Store), the printer list shows " +
-                     "“Printer on the USB cable” (or type “usb”). Connect the printer by USB, click Connect and first check whether the " +
-                     "memory is readable. All safety rules apply the same way: dry run, confirmation, backup, serial number check and " +
-                     "read-back."));
-            p(Lang.T("Dafür nutzt InkReset ein kleines freies Zusatzprogramm (epson-usb), das schon in InkReset.exe steckt. Es wird nichts " +
-                     "zusätzlich installiert. Der normale Windows-Druckertreiber reicht.",
-                     "For this InkReset uses a small free add-on (epson-usb) that is already inside InkReset.exe. Nothing extra " +
-                     "is installed. The normal Windows printer driver is enough."));
             p(Lang.T("Am Drucker muss die Verbindung zum PC über USB eingeschaltet sein (im Handbuch: Settings > Printer Setup > " +
-                     "PC Connection via USB), sonst erkennt Windows ihn am Kabel gar nicht. Beim ET-4800 mit Firmware XD13Q2 " +
-                     "klappt USB mit InkReset im Moment noch nicht: Über den Windows-Druckertreiber antwortet er nicht, obwohl sein " +
-                     "Speicher über USB lesbar ist. Daran arbeiten wir.",
-                     "The printer must allow the connection to a PC via USB (Settings > Printer Setup > PC Connection via USB), " +
-                     "otherwise Windows does not detect it on the cable at all. For the ET-4800 with firmware XD13Q2, USB does not " +
-                     "work with InkReset yet: it does not answer through the Windows printer driver, although its memory is " +
-                     "readable over USB. We are working on it."));
+                     "PC Connection via USB), sonst erkennt Windows ihn am Kabel gar nicht. Dann den Drucker per USB anschließen und " +
+                     "InkReset neu starten: In der Druckerauswahl erscheint „Drucker am USB-Kabel“ (oder „usb“ eintippen). Verbinden und " +
+                     "zuerst schauen, ob der Speicher lesbar ist. Alle Schutzregeln gelten genauso: Probelauf, Bestätigung, Backup, " +
+                     "Prüfung der Seriennummer und Zurücklesen.",
+                     "The printer must allow the connection to a PC via USB (in the manual: Settings > Printer Setup > PC Connection " +
+                     "via USB), otherwise Windows does not detect it on the cable at all. Then connect the printer by USB and restart " +
+                     "InkReset: the printer list shows “Printer on the USB cable” (or type “usb”). Click Connect and first check whether " +
+                     "the memory is readable. All safety rules apply the same way: dry run, confirmation, backup, serial number check " +
+                     "and read-back."));
+            p(Lang.T("Beim ET-4800 spricht InkReset den Drucker über eine Schnittstelle an, die Windows selbst bereitstellt (WinUSB). " +
+                     "Es wird nichts installiert. Andere Modelle haben die vielleicht nicht; dann geht nur das WLAN.",
+                     "For the ET-4800 InkReset talks to the printer through an interface Windows provides itself (WinUSB). Nothing is " +
+                     "installed. Other models may not have it; then only Wi-Fi works."));
 
             h2(Lang.T("Wichtig: Der Reset leert die Kissen nicht", "Important: the reset does not empty the pads"));
             p(Lang.T("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
@@ -165,9 +161,9 @@ namespace InkReset
 
             h2(Lang.T("Herkunft", "Origin"));
             note(Lang.T("Protokoll, Schlüssel und Speicheradressen stammen aus dem freien Projekt epson_print_conf von Ircama " +
-                        "(EUPL-1.2). InkReset ist kein Produkt von Epson.",
+                        "(EUPL-1.2), die USB-Anbindung (D4) aus epson-usb von Onur Kesim und Ircama (MIT). InkReset ist kein Produkt von Epson.",
                         "Protocol, keys and memory addresses come from the free project epson_print_conf by Ircama " +
-                        "(EUPL-1.2). InkReset is not an Epson product."));
+                        "(EUPL-1.2), the USB link (D4) from epson-usb by Onur Kesim and Ircama (MIT). InkReset is not an Epson product."));
 
             rtf.Append("}");
             box.Rtf = rtf.ToString();

@@ -9,7 +9,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | ADR | Decision | Status
 | <<adr-001>> | Build with the built-in `csc.exe` (C# 5) | Superseded by <<adr-009>>, <<adr-010>>, <<adr-012>>
 | <<adr-002>> | SNMP v1 encoded by hand | Superseded by <<adr-016>>
-| <<adr-003>> | USB via epson-usb in the installed Python, loaded from memory | Accepted; how the library is obtained: superseded by <<adr-014>>
+| <<adr-003>> | USB via epson-usb in the installed Python, loaded from memory | Superseded by <<adr-018>>, <<adr-019>>
 | <<adr-004>> | History in SQLite via `winsqlite3.dll` | Superseded by <<adr-015>>
 | <<adr-005>> | Data next to the executable, created only when needed | Accepted
 | <<adr-006>> | Linting with .NET SDK 10 in WSL, for checking only | Superseded by <<adr-010>>, <<adr-013>>
@@ -20,10 +20,12 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-011>> | NuGet with central versions, lock files and Dependabot | Accepted
 | <<adr-012>> | Tests with xUnit v3 on Microsoft.Testing.Platform | Accepted
 | <<adr-013>> | Code style enforced by the build | Accepted
-| <<adr-014>> | Python libraries from PyPI, pinned with SHA-256 | Accepted
+| <<adr-014>> | Python libraries from PyPI, pinned with SHA-256 | Superseded by <<adr-019>>
 | <<adr-015>> | History via Microsoft.Data.Sqlite, SQLite still from Windows | Accepted
 | <<adr-016>> | SNMP messages via SharpSnmpLib, transport stays our own | Accepted
 | <<adr-017>> | CI on Linux and Windows, Dependabot, actions pinned to commits | Accepted
+| <<adr-018>> | USB via WinUSB in C#, Python only as fallback | Accepted; the fallback superseded by <<adr-019>>
+| <<adr-019>> | No Python: USB only via WinUSB, model list from epson_print_conf as data | Accepted
 |===
 
 [[adr-001]]
@@ -47,7 +49,8 @@ Consequences:: Small, fully tested implementation; no SET, no v2c/v3 (the firmwa
 [[adr-003]]
 === ADR-003: USB via epson-usb in the installed Python, loaded from memory
 
-Status:: Accepted. The copy in the repository with checksums is superseded by <<adr-014>> (2026-12-11).
+Status:: Superseded by <<adr-018>> (2026-12-12, WinUSB first) and <<adr-019>> (2026-12-12, removed). The copy in the
+  repository with checksums had been superseded by <<adr-014>> (2026-12-11).
 Context:: Newer firmware blocks EEPROM commands over Wi-Fi; over USB some still work. A USB stack for the D4 protocol in
   C# would be large; epson-usb exists ready-made (MIT).
 Decision:: epson-usb (unmodified) and `host.py` as resources in the executable. InkReset starts `python -I` and sends
@@ -183,7 +186,8 @@ Consequences:: A style violation fails the normal build; no second project to ke
 [[adr-014]]
 === ADR-014: Python libraries from PyPI, pinned with SHA-256
 
-Status:: Accepted (2026-12-11). Replaces the copy of epson-usb in `usb/epson_usb/` from <<adr-003>>.
+Status:: Superseded by <<adr-019>> (2026-12-12): there are no Python libraries any more. Was accepted on 2026-12-11,
+  replacing the copy of epson-usb in `usb/epson_usb/` from <<adr-003>>.
 Context:: The GUI embedded a copy of epson-usb (18 files) whose checksums were listed by hand in `UPSTREAM.md`; updating
   meant copying files and rewriting checksums. The Python tool in `python/` pinned its versions in `pyproject.toml`, but
   their dependencies were not pinned and nothing was checked against a hash. Both use the same library.
@@ -265,3 +269,54 @@ Consequences:: Most failures show up on the fast Linux job; the Windows job prov
   and `python/requirements.txt` are updated as separate files; the version test from <<adr-014>> catches a mismatch
   for epson-usb. CI and Dependabot are only checked locally (actionlint, the official JSON schemas, the Linux job's
   commands with `CI=true`) until a GitHub repository exists; the Git Bash path of `build.sh` has not run yet.
+
+[[adr-018]]
+=== ADR-018: USB via WinUSB in C#, Python only as fallback
+
+Status:: Accepted (2026-12-12). The Python fallback named below was removed the same day by <<adr-019>>.
+Context:: On the ET-4800 with firmware XD13Q2 the EEPROM is locked over Wi-Fi but readable over USB. The path of
+  <<adr-003>> (epson-usb through the Windows printer driver `usbprint`) gets no D4 answer from this printer; through
+  libusb in WSL it does (<<runtime>>). The printer has a vendor-specific interface (interface 2, class 255/170/1,
+  "EPSON Utility") that Windows binds to its own WinUSB driver (`winusb.inf`) without any action by the user, and
+  this interface answers D4. Replacing a driver (Zadig) was ruled out by the user.
+Decision:: InkReset speaks to that interface itself: `UsbWinUsb.cs` in the core finds Epson interfaces with the
+  WinUSB service in the registry (`HKLM\SYSTEM\CurrentControlSet\Enum\USB\VID_04B8&...`, readable without
+  administrator rights), opens them with `CreateFile` and `winusb.dll` (P/Invoke, no package), and runs D4 and
+  EPSON-CTRL on channel 2. The D4 code is a port of `d4.py` from epson-usb 0.1.2 (MIT, attribution in the file; its
+  licence is already embedded), with the same bytes, order and timeouts. One addition: zero-length USB packets do not
+  count as a reply; the ET-4800 sends more than a thousand of them while it prepares an answer, and the first
+  experiment failed because it took them as "nothing arrived". `WinUsbSnmp` accepts the same OIDs as `UsbSnmp`, so
+  `EpsonPrinter` and all safety rules stay unchanged. "Printer on the USB cable" tries WinUSB first and falls back to
+  epson-usb in Python (`UsbConnection.Open`).
+Consequences:: For the ET-4800, USB needs no Python, no driver change and no administrator rights. Read-only check on
+  2026-12-12 with `InkResetProbe.exe usb --info`: model, firmware, status block and all three counters over WinUSB.
+  Writes and the temporary reset over WinUSB use the same code path but have not been run against the real printer
+  yet. Unit tests run the D4 handshake and EEPROM reads against a simulated D4 printer on every platform; the
+  WinUSB calls themselves are only exercised against real hardware. Two USB implementations exist side by side until
+  the Python path has no user left.
+
+[[adr-019]]
+=== ADR-019: No Python: USB only via WinUSB, model list from epson_print_conf as data
+
+Status:: Accepted (2026-12-12). Replaces <<adr-003>> and <<adr-014>>; removes the fallback of <<adr-018>>.
+Context:: After <<adr-018>> Python was left in three places: the USB fallback in the executable (epson-usb through the
+  Windows printer driver, which the only tested printer does not answer), the command-line tool `python/`
+  (inkreset-epc, a wrapper around epson_print_conf) and the WSL script `tools/usb_wsl_read.py`. None of them did
+  anything for the ET-4800 that the executable cannot do. The one thing of value in epson_print_conf for InkReset is
+  its model table (keys, counter addresses, reset values for 43 entries, 117 names with aliases).
+Decision:: Remove all Python: `UsbPython.cs`, `usb/` (host.py, pinned wheel, download in the build), `python/`,
+  `tools/usb_wsl_read.py`, the Python job in CI and the pip entries for Dependabot. USB is WinUSB only; a printer
+  without a WinUSB interface works over Wi-Fi only. The licence of epson-usb (MIT) stays, as
+  `src/InkReset.Core/Licenses/epson-usb.txt`, embedded in the executable, because the D4 code is ported from it.
+  The model table was extracted once from `PRINTER_CONFIG` of the vendored `epson_print_conf.py` (SHA-256
+  `cd66b8f2…c05d9`) into `src/InkReset.Core/Models/epson_print_conf.json`: aliases and `same-as` expanded as
+  `expand_printer_conf` does, only read key, write key, waste counters and reset values kept; three entries without
+  any of these were dropped. Its licence (EUPL-1.2) is embedded next to it. `ModelCatalog` loads it and discards an
+  entry as a whole if a value is out of range. Every entry has `Tested = false`; only `PrinterModel.Known` has
+  `Tested = true`, and only those may write.
+Consequences:: Building, testing and running need no Python; the first build no longer downloads from PyPI. The
+  history keeps showing entries written by earlier versions of inkreset-epc. Updating the model table means
+  extracting it again from a newer epson_print_conf; there is no script for it in the repository, the steps are
+  described here. The table is community data: for the ET-4800 it reads byte 47 as the third counter byte, which the
+  real printer contradicts (<<runtime>>); a test keeps this difference visible. How untested models are offered in
+  the user interface (read only, temporary reset) is decided together with the hardening of the write path.

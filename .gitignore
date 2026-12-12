@@ -1,11 +1,5 @@
 dist/
 
-# Python-Wrapper
-python/.venv/
-__pycache__/
-.pytest_cache/
-*.egg-info/
-
 # .NET (dotnet build)
 bin/
 obj/

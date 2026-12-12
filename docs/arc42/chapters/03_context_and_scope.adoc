@@ -14,15 +14,16 @@ Person(user, "User", "Non-technical person with their own Epson printer on Windo
 System(inkreset, "InkReset", "Reads and resets waste ink pad counters, with dry run, backup and history")
 System_Ext(printer, "Epson printer", "e.g. EcoTank ET-4800; firmware with SNMP agent and Epson remote commands")
 System_Ext(windows, "Windows", "Printer management (WMI), design settings, SQLite, file system")
-System_Ext(python, "Python 3.9+", "Optional, installed by the user; only for USB")
 
 Rel(user, inkreset, "Selects printer, reads, resets", "GUI")
 Rel(inkreset, printer, "Reads and writes EEPROM, temporary reset", "SNMP v1, UDP 161, Wi-Fi/LAN")
-Rel(inkreset, python, "Starts python -I, sends code via stdin", "Process, stdin/stdout")
-Rel(python, printer, "Same commands over USB", "USB, IEEE 1284.4 (D4)")
+Rel(inkreset, printer, "Same commands over USB", "WinUSB, IEEE 1284.4 (D4)")
 Rel(inkreset, windows, "Configured printers, design, history, backups", "WMI, registry, winsqlite3, files")
 @enduml
 ....
+
+Only Epson printers are in scope: every command InkReset sends beyond standard SNMP is Epson's EPSON-CTRL, and the
+printer search keeps only devices whose name contains "EPSON".
 
 === Interfaces
 
@@ -30,7 +31,7 @@ Rel(inkreset, windows, "Configured printers, design, history, backups", "WMI, re
 |===
 | Partner | Channel | Content
 | Printer (network) | SNMP v1 GET, UDP 161 | Standard OIDs (model, serial number, counters) and Epson remote commands in the OID: status block, EEPROM read/write, `rw` (temporary reset). 3 s timeout, 2 retries; the temporary reset without retry.
-| Printer (USB) | Python process with epson-usb | The same OIDs via `host.py`; the safety rules stay in InkReset.
+| Printer (USB) | WinUSB (`winusb.dll`), D4 | The same OIDs, their EPSON-CTRL commands sent on D4 channel 2 (<<adr-018>>); the safety rules stay in InkReset.
 | Windows | WMI | `Win32_Printer`, `Win32_TCPIPPrinterPort`: configured printers and their IP.
 | Windows | Registry, `SystemEvents` | Light/dark, accent colour, high contrast, changes at runtime.
 | Windows | `winsqlite3.dll` (via Microsoft.Data.Sqlite) | History `verlauf.db`.

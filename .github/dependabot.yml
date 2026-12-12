@@ -22,16 +22,6 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
-  # Python: epson-usb für die GUI (usb/requirements.txt) und das Kommandozeilen-Werkzeug (python/pyproject.toml,
-  # python/requirements.txt). epson-usb in einem PR für beide Ordner, ein Test prüft, dass die Versionen gleich sind.
-  - package-ecosystem: pip
-    directories: ["/usb", "/python"]
-    schedule:
-      interval: weekly
-    groups:
-      epson-usb:
-        patterns: ["epson-usb"]
-
   # GitHub Actions, auf Commits festgelegt
   - package-ecosystem: github-actions
     directory: "/"
