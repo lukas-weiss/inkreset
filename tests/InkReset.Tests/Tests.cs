@@ -732,6 +732,18 @@ namespace InkReset.Tests
         }
 
         [Fact]
+        public static void TestSimulatorNenntSichNirgendsEpson()
+        {
+            var p = Connected(new SimulatedPrinter { DelayMs = 0 });
+            Assert.True(PrinterModel.Find(SimulatedPrinter.Description) == null, "kein Name, den echte Drucker melden");
+            var values = p.CollectInfo().SelectMany(s => s.Items).Select(i => i.Value).ToList();
+            values.Add(p.Description);
+            values.Add(p.Snmp.Target);
+            foreach (string v in values)
+                Assert.True(v == null || v.IndexOf("epson", StringComparison.OrdinalIgnoreCase) < 0, "kein Epson in: " + v);
+        }
+
+        [Fact]
         public static void TestSimulatorVerhaeltSichWieEt4800()
         {
             var sim = new SimulatedPrinter { DelayMs = 0 };

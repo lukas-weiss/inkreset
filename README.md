@@ -73,7 +73,7 @@ reason (SQLite loaded from System32, USB via a Windows Python).
 Switches for tests: `--accept-risk` (skips the disclaimer on start), `InkReset.exe --autoconnect`, `--page-info`,
 `--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`, `--lang de|en`.
 
-`--fake-printer` replaces real printers with a simulated ET-4800 in memory (`src/InkReset.Core/SimulatedPrinter.cs`): pads full,
+`--fake-printer` replaces real printers with “Doppelgänger ET-4800”, a simulated ET-4800 in memory that never calls itself Epson (`src/InkReset.Core/SimulatedPrinter.cs`): pads full,
 counters readable, temporary and permanent reset work as on the real device, nothing goes over the network. With
 `--fake-printer locked` the memory is locked as with newer firmware over Wi-Fi. History and backups then go to
 `%TEMP%\InkReset-Simulator`, never to the real data folder. Only together with it, `--no-dry-run` unticks the dry run

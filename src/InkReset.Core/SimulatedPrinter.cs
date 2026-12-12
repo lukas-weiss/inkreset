@@ -1,6 +1,8 @@
-// InkReset: nachgebauter ET-4800 im Speicher, fuer Screenshots, UX-Reviews und Tests ohne echten Drucker.
-// Nur mit --fake-printer erreichbar. Er spricht dasselbe Protokoll wie der echte Drucker (Statusblock, EEPROM lesen und
-// schreiben, rw), schickt aber nichts ins Netz. Seriennummer und Adresse sind erfunden.
+// InkReset: „Doppelgänger ET-4800“, ein nachgebauter ET-4800 im Speicher, fuer Screenshots, UX-Reviews und Tests ohne
+// echten Drucker. Nur mit --fake-printer erreichbar. Er spricht dasselbe Protokoll wie der echte Drucker (Statusblock,
+// EEPROM lesen und schreiben, rw), schickt aber nichts ins Netz. Seriennummer und Adresse sind erfunden.
+// Nach aussen nennt er sich nirgends Epson: Das Modell (Adressen, Schluessel) kommt direkt aus PrinterModel.Known,
+// die Geraetetexte sind ASCII wie bei echten Druckern.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +13,8 @@ namespace InkReset
     public class SimulatedPrinter : Snmp
     {
         public const string Host = "simulator";
-        public const string Description = "EPSON ET-4800 Series";
+        public const string Description = "Doppelgänger ET-4800";
+        const string AsciiName = "Doppelgaenger ET-4800";
         public const string SerialNumber = "SIM0000001";
         public const string Firmware = "XD13Q2";
 
@@ -26,7 +29,7 @@ namespace InkReset
 
         public SimulatedPrinter()
         {
-            var model = PrinterModel.Find(Description);
+            var model = Et4800;
             SetPercent(model.Counters[0], 100.4);
             SetPercent(model.Counters[1], 61.2);
             SetPercent(model.Counters[2], 12.5);
@@ -35,6 +38,10 @@ namespace InkReset
 
         public override string Target { get { return Lang.T("Simulator (kein echter Drucker)", "Simulator (no real printer)"); } }
         public override string TargetLabel { get { return Lang.T("Anschluss", "Connection"); } }
+        public override string FixedDescription { get { return Description; } }
+        public override PrinterModel FixedModel { get { return Et4800; } }
+
+        static PrinterModel Et4800 { get { return PrinterModel.Known.Single(m => m.Name == "ET-4800"); } }
 
         void SetPercent(WasteCounter c, double percent)
         {
@@ -50,14 +57,14 @@ namespace InkReset
                 string dotted = string.Join(".", oid);
                 switch (dotted)
                 {
-                    case "1.3.6.1.2.1.25.3.2.1.3.1": return Text(Description);
-                    case "1.3.6.1.2.1.1.1.0": return Text("EPSON Built-in 11b/g/n Print Server (Simulator)");
-                    case "1.3.6.1.2.1.1.5.0": return Text("EPSON-SIMULATOR");
-                    case "1.3.6.1.4.1.1248.1.2.2.1.1.1.2.1": return Text("ET-4800 Series");
+                    case "1.3.6.1.2.1.25.3.2.1.3.1": return Text(AsciiName);
+                    case "1.3.6.1.2.1.1.1.0": return Text(AsciiName + " Print Server (Simulator)");
+                    case "1.3.6.1.2.1.1.5.0": return Text("DOPPELGAENGER-ET4800");
+                    case "1.3.6.1.4.1.1248.1.2.2.1.1.1.2.1": return Text(AsciiName);
                     case "1.3.6.1.2.1.2.2.1.6.1": return new SnmpValue { Tag = 0x04, Data = new byte[] { 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 } };
                     case "1.3.6.1.2.1.1.3.0": return new SnmpValue { Tag = 0x43, Data = new byte[] { 0x01, 0x6E, 0x36, 0x00 } };
                     case "1.3.6.1.2.1.43.10.2.1.4.1.1": return new SnmpValue { Tag = 0x41, Data = new byte[] { 0x0B, 0xB8 } };
-                    case "1.3.6.1.4.1.11.2.3.9.1.1.7.0": return Text("MFG:EPSON;CMD:ESCPL2,BDC,D4;MDL:ET-4800 Series;CLS:PRINTER;");
+                    case "1.3.6.1.4.1.11.2.3.9.1.1.7.0": return Text("MFG:InkReset;CMD:ESCPL2,BDC,D4;MDL:" + AsciiName + ";CLS:PRINTER;");
                 }
                 if (oid.Length < 17) return new SnmpValue { Tag = 0x80 };   // noSuchObject
                 byte[] cmd = oid.Skip(15).Select(x => (byte)x).ToArray();
@@ -97,8 +104,7 @@ namespace InkReset
 
         bool CountersEmpty()
         {
-            var model = PrinterModel.Find(Description);
-            return model.Counters.All(c => c.Addresses.All(a => eeprom[a] == 0));
+            return Et4800.Counters.All(c => c.Addresses.All(a => eeprom[a] == 0));
         }
 
         byte[] Status()

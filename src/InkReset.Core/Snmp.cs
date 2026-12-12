@@ -76,6 +76,11 @@ namespace InkReset
         public virtual string Target { get { return Address.ToString(); } }
         public virtual string TargetLabel { get { return Lang.T("IP-Adresse", "IP address"); } }
 
+        // Nur der Simulator: fester Anzeigename und festes Modell. Echte Drucker werden ueber ihren gemeldeten Namen
+        // erkannt (PrinterModel.Find); der Simulator meldet absichtlich keinen Epson-Namen.
+        public virtual string FixedDescription { get { return null; } }
+        public virtual PrinterModel FixedModel { get { return null; } }
+
         // Fuer Test-Doubles, die GetValue ueberschreiben und kein Netz brauchen
         protected Snmp() { community = "public"; }
 

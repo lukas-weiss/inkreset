@@ -94,10 +94,10 @@ namespace InkReset
 
         public string Connect()
         {
-            Description = Snmp.GetString(OidModel);
+            Description = Snmp.FixedDescription ?? Snmp.GetString(OidModel);
             if (string.IsNullOrEmpty(Description))
                 Description = Snmp.GetString("1.3.6.1.2.1.1.1.0");
-            Model = PrinterModel.Find(Description);
+            Model = Snmp.FixedModel ?? PrinterModel.Find(Description);
             return Description;
         }
 
