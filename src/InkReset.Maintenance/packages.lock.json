@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "inkreset.printers": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "InkReset.Transport": "[0.0.0-dev, )"
+        }
+      },
+      "inkreset.shared": {
+        "type": "Project"
+      },
+      "inkreset.transport": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "Lextm.SharpSnmpLib": "[12.5.9, )"
+        }
+      },
+      "Lextm.SharpSnmpLib": {
+        "type": "CentralTransitive",
+        "requested": "[12.5.9, )",
+        "resolved": "12.5.9",
+        "contentHash": "JymeXJ7mcuDLaeiIsAh2FyfUoeecrm5n/eMcK52aQcpDWrbxnStM6ZbInpTWTd7QRmNgLcTjr3KdM1NhY7ME4Q=="
+      }
+    },
+    "net10.0/win-x64": {}
+  }
+}

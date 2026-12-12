@@ -18,7 +18,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
-namespace InkReset
+namespace InkReset.Transport
 {
     // Der Befehl hat den Drucker sicher nicht erreicht (Verbindung schon beendet)
     public class NotSentException : IOException
@@ -34,18 +34,18 @@ namespace InkReset
     }
 
     // Eine Byte-Leitung zum Drucker (WinUSB oder ein Test-Double)
-    public interface IUsbPipe : IDisposable
+    internal interface IUsbPipe : IDisposable
     {
         void Write(byte[] data, int timeoutMs);
         byte[] Read(int maxLength, int timeoutMs);   // leer = in der Zeit nichts angekommen
     }
 
-    public class D4Exception : IOException
+    internal class D4Exception : IOException
     {
         public D4Exception(string message) : base(message) { }
     }
 
-    public class D4Packet
+    internal class D4Packet
     {
         public byte Psid, Ssid, Credit, Control;
         public int Length;
@@ -53,7 +53,7 @@ namespace InkReset
     }
 
     // Wartezeiten in ms, wie in epson-usb (Timeouts). Scale verkuerzt sie fuer Tests.
-    public class D4Timeouts
+    internal class D4Timeouts
     {
         public int StaleMs = 30, DrainMs = 300, EnterMs = 2500, InitMs = 2500, OpenMs = 2500, CreditMs = 1500, CreditAckMs = 1200,
             ReplyMs = 2000, WriteMs = 3000, ReadMax = 1024, Tries = 14, ServiceTries = 20, EnterPauseMs = 200;
@@ -70,7 +70,7 @@ namespace InkReset
     }
 
     // D4-Sitzung mit EPSON-CTRL auf Kanal 2 (Portierung aus epson-usb, d4.py)
-    public class D4Session
+    internal class D4Session
     {
         public const byte CtrlSocket = 0x02;
         public const byte InitialRevision = 0x20, Revision10 = 0x10;
@@ -246,7 +246,7 @@ namespace InkReset
     }
 
     // WinUSB-Leitung zu einer herstellereigenen Schnittstelle eines Epson-Druckers
-    public sealed class WinUsbPipe : IUsbPipe
+    internal sealed class WinUsbPipe : IUsbPipe
     {
         const uint GenericReadWrite = 0xC0000000, ShareReadWrite = 3, OpenExisting = 3, FlagsOverlappedNormal = 0x40000080;
         const uint PipeTransferTimeout = 0x03;
@@ -409,6 +409,9 @@ namespace InkReset
     // Einstieg fuer „Drucker am USB-Kabel“: nur WinUSB (ADR-018, ADR-019). Ohne WinUSB-Schnittstelle gibt es kein USB.
     public static class UsbConnection
     {
+        // Gibt es einen Epson-Drucker mit WinUSB-Schnittstelle? Nur lesen, oeffnet nichts.
+        public static bool AnyPresent() { return WinUsbPipe.AnyPresent(); }
+
         public static Snmp Open(Action<string> log)
         {
             var errors = new List<string>();
@@ -422,7 +425,7 @@ namespace InkReset
     }
 
     // USB ueber WinUSB: nimmt dieselben OIDs wie das Netz und schickt die EPSON-CTRL-Befehle darin ueber D4
-    public class WinUsbSnmp : Snmp, IUsbLink, ITransportHealth
+    internal class WinUsbSnmp : Snmp, IUsbLink, ITransportHealth
     {
         public const string HrDeviceDescr = "1.3.6.1.2.1.25.3.2.1.3.1", SysDescr = "1.3.6.1.2.1.1.1.0";
         static readonly uint[] CtrlPrefix = ParseOid("1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1");

@@ -9,9 +9,9 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace InkReset
+namespace InkReset.Printers
 {
-    public static class ModelCatalog
+    internal static class ModelCatalog
     {
         const string Resource = "Models/epson_print_conf.json";
         static IReadOnlyList<PrinterModel> all;

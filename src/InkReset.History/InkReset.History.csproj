@@ -1,0 +1,29 @@
+<!-- Modul History: Verlauf echter Aktionen in SQLite. Kennt die Wartung nicht; verbunden wird in der Oberfläche. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InkReset.History</RootNamespace>
+    <!-- Wird in die einzelne exe gebündelt -->
+    <IsTrimmable>false</IsTrimmable>
+    <!-- Nur die hier genannten Module sind sichtbar, keine über Umwege (ADR-021) -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <!-- Erlaubte Abhängigkeiten (ADR-021); der Test ModularityTests prüft genau diese Liste -->
+  <ItemGroup>
+    <ProjectReference Include="../InkReset.Shared/InkReset.Shared.csproj" />
+    <Using Include="InkReset.Shared" />
+  </ItemGroup>
+
+  <!-- Verlauf (ADR-015): SQLite aus Windows über Microsoft.Data.Sqlite, ohne mitgelieferte native DLL -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" />
+    <PackageReference Include="SQLitePCLRaw.core" />
+    <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" />
+  </ItemGroup>
+
+  <!-- Interna nur für die Tests (ADR-021) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="InkReset.Tests" />
+  </ItemGroup>
+</Project>

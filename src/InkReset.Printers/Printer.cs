@@ -11,7 +11,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace InkReset
+namespace InkReset.Printers
 {
     public class WasteCounter
     {
@@ -143,7 +143,7 @@ namespace InkReset
             if (string.IsNullOrEmpty(Description))
                 Description = Snmp.GetString("1.3.6.1.2.1.1.1.0");
             // Erst die getesteten Modelle, sonst die Community-Liste (nur lesen, ADR-019)
-            Model = Snmp.FixedModel ?? PrinterModel.Find(Description) ?? ModelCatalog.Find(Description);
+            Model = (Snmp is SimulatedPrinter sim ? sim.Model : null) ?? PrinterModel.Find(Description) ?? ModelCatalog.Find(Description);
             return Description;
         }
 
@@ -161,7 +161,7 @@ namespace InkReset
             return CtrlOid("||", new byte[] { Model.ReadKey[0], Model.ReadKey[1], 65, 190, 160, (byte)(addr & 0xFF), (byte)(addr >> 8) });
         }
 
-        public uint[] WriteOid(int addr, byte value)
+        internal uint[] WriteOid(int addr, byte value)
         {
             var p = new List<byte> { Model.ReadKey[0], Model.ReadKey[1], 66, 189, 33, (byte)(addr & 0xFF), (byte)(addr >> 8), value };
             p.AddRange(Encoding.ASCII.GetBytes(Model.WriteKey).Select(b => (byte)(b == 0 ? 0 : b + 1)));
@@ -191,7 +191,7 @@ namespace InkReset
             return Printable(Encoding.ASCII.GetString(r)) + "\nHex: " + hex;
         }
 
-        public void WriteByte(int addr, byte value)
+        internal void WriteByte(int addr, byte value)
         {
             // Letzte Sperre vor der Leitung: nie ein ungetestetes Modell, nie eine Adresse ausserhalb der festen Liste
             if (Model == null || !Model.CanWriteTo(addr) || Model.Problem() != null)
@@ -245,7 +245,7 @@ namespace InkReset
         // Epsons eingebauter "temporaerer Reset" (rw). Braucht nur die Seriennummer, kein
         // EEPROM-Schluessel. Die Anzahl ist begrenzt; der Statusblock zaehlt die bereits ausgefuehrten (MaintenanceBox.ResetCount).
         // Die Seriennummer muss genau so gehasht werden, wie der Drucker sie meldet (PrinterStatus.SerialRaw).
-        public byte[] TempResetPayload(string serial)
+        internal byte[] TempResetPayload(string serial)
         {
             byte[] hash;
             using (var sha = System.Security.Cryptography.SHA1.Create())
@@ -255,7 +255,7 @@ namespace InkReset
             return payload.ToArray();
         }
 
-        public void TempReset(string serial)
+        internal void TempReset(string serial)
         {
             byte[] r;
             LastReply = null;
@@ -430,12 +430,6 @@ namespace InkReset
                 }
             }
         }
-    }
-
-    // Schreiben abgebrochen, ohne dass klar ist, ob das letzte Byte noch ankam (keine Antwort, Zuruecklesen gescheitert)
-    public class WriteUnclearException : IOException
-    {
-        public WriteUnclearException(string message, Exception inner) : base(message, inner) { }
     }
 
     public class PrinterStatus
@@ -621,81 +615,6 @@ namespace InkReset
                 if (k == needle.Length) return i;
             }
             return -1;
-        }
-    }
-
-    // ---------------------------------------------------------------- Backup-Datei
-    // Dauerhafter Verlauf aller echten Aktionen (keine Probelaeufe), eine Zeile je Aktion
-    public static class Backup
-    {
-        const long MaxSize = 64 * 1024;
-
-        public class Data
-        {
-            public string Model, Serial, Device;
-            public Dictionary<int, byte> Values = new Dictionary<int, byte>();
-        }
-
-        // Format: Kopfzeilen mit "#", danach "adresse=wert" (dezimal).
-        public static string Save(string folder, EpsonPrinter p, string serial, Dictionary<int, byte> values, string reason)
-        {
-            Directory.CreateDirectory(folder);
-            var sb = new StringBuilder();
-            sb.AppendLine("# InkReset EEPROM-Backup");
-            sb.AppendLine("# Anlass: " + Header(reason));
-            sb.AppendLine("# Drucker: " + Header(p.Description));
-            sb.AppendLine("# Modell: " + Header(p.Model.Name));
-            sb.AppendLine("# Seriennummer: " + Header(serial));
-            sb.AppendLine("# Zeit: " + DateTime.Now.ToString("s"));
-            foreach (var kv in values) sb.AppendLine(kv.Key + "=" + kv.Value);
-            // Two backups within the same millisecond: append a counter instead of failing. Never overwrite a file.
-            string stamp = "inkreset-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
-            string file = null;
-            FileStream fs = null;
-            for (int n = 0; fs == null; n++)
-            {
-                file = Path.Combine(folder, stamp + (n == 0 ? "" : "-" + n) + ".txt");
-                try { fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write); }
-                catch (IOException) when (n < 99 && File.Exists(file)) { }
-            }
-            using (fs)
-            using (var w = new StreamWriter(fs, new UTF8Encoding(false)))
-                w.Write(sb.ToString());
-            return file;
-        }
-
-        // Kopfwerte stammen teils vom Geraet: keine Steuerzeichen, damit sie keine Datenzeilen erzeugen koennen.
-        static string Header(string s) { return Snmp.Clean(s ?? "?"); }
-
-        static string Once(string old, string value, string what)
-        {
-            if (old != null) throw new FormatException(Lang.T("Die Kopfzeile „", "The header line “") + what + Lang.T("“ steht mehrfach in der Datei.", "” appears more than once in the file."));
-            return value;
-        }
-
-        // allowed: nur diese Adressen duerfen in der Datei stehen (Schutz vor beliebigen EEPROM-Schreibzugriffen).
-        public static Data Load(string file, ICollection<int> allowed)
-        {
-            if (new FileInfo(file).Length > MaxSize) throw new FormatException(Lang.T("Die Datei ist zu groß für ein InkReset-Backup.", "The file is too large for an InkReset backup."));
-            var d = new Data();
-            foreach (string line in File.ReadAllLines(file))
-            {
-                string t = line.Trim();
-                if (t.StartsWith("# Modell: ", StringComparison.Ordinal)) d.Model = Once(d.Model, t.Substring(10).Trim(), "Modell");
-                else if (t.StartsWith("# Seriennummer: ", StringComparison.Ordinal)) d.Serial = Once(d.Serial, t.Substring(16).Trim(), "Seriennummer");
-                else if (t.StartsWith("# Drucker: ", StringComparison.Ordinal)) d.Device = Once(d.Device, t.Substring(11).Trim(), "Drucker");
-                if (t.Length == 0 || t.StartsWith("#", StringComparison.Ordinal)) continue;
-                string[] kv = t.Split('=');
-                int addr; byte val;
-                if (kv.Length != 2 || !int.TryParse(kv[0], out addr) || !byte.TryParse(kv[1], out val))
-                    throw new FormatException(Lang.T("Ungültige Zeile in der Backup-Datei: ", "Invalid line in the backup file: ") + Snmp.Clean(t));
-                if (!allowed.Contains(addr))
-                    throw new FormatException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" gehört nicht zu den Tintenkissen-Zählern dieses Modells. Die Datei wird nicht verwendet.", " does not belong to this model's ink pad counters. The file is not used."));
-                if (d.Values.ContainsKey(addr)) throw new FormatException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" steht doppelt in der Datei.", " appears twice in the file."));
-                d.Values[addr] = val;
-            }
-            if (d.Values.Count == 0) throw new FormatException(Lang.T("Die Datei enthält keine Werte.", "The file contains no values."));
-            return d;
         }
     }
 }

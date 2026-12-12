@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace InkReset
+namespace InkReset.Maintenance
 {
     public enum MaintenanceAction { TempReset, FullReset, Restore }
 

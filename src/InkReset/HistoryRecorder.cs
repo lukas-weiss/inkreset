@@ -18,10 +18,10 @@ namespace InkReset
             string err;
             try
             {
-                err = History.TryAdd(DataFolder.ForWriting(), ActionText(record.Action), ResultText(record.Result), record.Device, record.Address,
+                err = HistoryLog.TryAdd(DataFolder.ForWriting(), ActionText(record.Action), ResultText(record.Result), record.Device, record.Address,
                                      record.Serial, record.Details, record.Answer, record.Before, record.After);
             }
-            catch (Exception ex) { err = History.Explain(ex); }
+            catch (Exception ex) { err = HistoryLog.Explain(ex); }
             lock (gate) { last = record; lastError = err; pending = true; }
         }
 
@@ -40,14 +40,14 @@ namespace InkReset
             }
         }
 
-        // Aktion und Ergebnis stehen im Verlauf immer deutsch (History.TempReset usw.)
+        // Aktion und Ergebnis stehen im Verlauf immer deutsch (HistoryLog.TempReset usw.)
         public static string ActionText(MaintenanceAction a)
         {
             switch (a)
             {
-                case MaintenanceAction.TempReset: return History.TempReset;
-                case MaintenanceAction.FullReset: return History.FullReset;
-                case MaintenanceAction.Restore: return History.Restored;
+                case MaintenanceAction.TempReset: return HistoryLog.TempReset;
+                case MaintenanceAction.FullReset: return HistoryLog.FullReset;
+                case MaintenanceAction.Restore: return HistoryLog.Restored;
                 default: throw new ArgumentOutOfRangeException(nameof(a));
             }
         }
@@ -56,10 +56,10 @@ namespace InkReset
         {
             switch (r)
             {
-                case MaintenanceResult.Confirmed: return History.Confirmed;
-                case MaintenanceResult.Done: return History.Done;
-                case MaintenanceResult.Failed: return History.Failed;
-                case MaintenanceResult.Unclear: return History.Unclear;
+                case MaintenanceResult.Confirmed: return HistoryLog.Confirmed;
+                case MaintenanceResult.Done: return HistoryLog.Done;
+                case MaintenanceResult.Failed: return HistoryLog.Failed;
+                case MaintenanceResult.Unclear: return HistoryLog.Unclear;
                 default: throw new ArgumentOutOfRangeException(nameof(r));
             }
         }

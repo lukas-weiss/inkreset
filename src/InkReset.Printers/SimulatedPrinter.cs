@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace InkReset
+namespace InkReset.Printers
 {
     public class SimulatedPrinter : Snmp
     {
@@ -40,7 +40,8 @@ namespace InkReset
         public override string Target { get { return Lang.T("Simulator (kein echter Drucker)", "Simulator (no real printer)"); } }
         public override string TargetLabel { get { return Lang.T("Anschluss", "Connection"); } }
         public override string FixedDescription { get { return Description; } }
-        public override PrinterModel FixedModel { get { return Et4800; } }
+        // Festes Modell: der Simulator ist ein ET-4800, obwohl er sich nicht so nennt
+        public PrinterModel Model { get { return Et4800; } }
 
         static PrinterModel Et4800 { get { return PrinterModel.Known.Single(m => m.Name == "ET-4800"); } }
 

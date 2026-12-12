@@ -11,72 +11,8 @@ using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 
-namespace InkReset
+namespace InkReset.History
 {
-    // Wo Verlauf und Backups liegen. Eine Entscheidung fuer Lesen und Schreiben:
-    // 1. InkReset-Daten neben der exe, wenn es den Ordner gibt und dort geschrieben werden darf
-    // 2. Dokumente\InkReset, wenn es den Ordner schon gibt (aeltere Version oder frueheres Ausweichen)
-    // 3. InkReset-Daten neben der exe, wenn dort geschrieben werden darf (portabel)
-    // 4. sonst Dokumente\InkReset (z.B. exe unter „Programme“ oder auf schreibgeschuetztem Laufwerk)
-    // Der Schreibtest hinterlaesst nichts; angelegt wird ein Ordner erst beim ersten echten Schreiben (Reset, Backup,
-    // Sprachwechsel).
-    public static class DataFolder
-    {
-        public const string PortableName = "InkReset-Daten";
-
-        public static string ExeFolder
-        {
-            // Ordner der exe; stimmt auch in der veroeffentlichten Einzeldatei (dort ist Assembly.Location leer)
-            get { return AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
-        }
-
-        public static string Documents
-        {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "InkReset"); }
-        }
-
-        // Fester Ordner statt der Suche unten, z.B. fuer den Simulator (echte Daten bleiben unberuehrt)
-        public static string Override;
-
-        public static string ForReading() { return Override ?? Resolve(ExeFolder, Documents); }
-
-        public static string ForWriting()
-        {
-            if (Override == null) return ForWriting(ExeFolder, Documents);
-            Directory.CreateDirectory(Override);
-            return Override;
-        }
-        public static string ForReading(string exeFolder, string documents) { return Resolve(exeFolder, documents); }
-
-        public static string Resolve(string exeFolder, string documents)
-        {
-            string portable = Path.Combine(exeFolder, PortableName);
-            if (Directory.Exists(portable)) return CanWrite(portable) ? portable : documents;
-            if (Directory.Exists(documents)) return documents;
-            return CanWrite(exeFolder) ? portable : documents;
-        }
-
-        public static string ForWriting(string exeFolder, string documents)
-        {
-            string folder = Resolve(exeFolder, documents);
-            try { Directory.CreateDirectory(folder); if (folder == documents || CanWrite(folder)) return folder; }
-            catch (Exception) { if (folder == documents) throw; }
-            Directory.CreateDirectory(documents);   // z.B. Rechte haben sich zwischen Pruefung und Anlegen geaendert
-            return documents;
-        }
-
-        static bool CanWrite(string folder)
-        {
-            string probe = Path.Combine(folder, ".inkreset-schreibtest-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
-                return true;
-            }
-            catch (Exception) { return false; }
-        }
-    }
-
     public class HistoryEntry
     {
         public long Id;
@@ -86,7 +22,7 @@ namespace InkReset
         public string Recorded;                // wann der Eintrag geschrieben wurde
     }
 
-    public static class History
+    public static class HistoryLog
     {
         public const string FileName = "verlauf.db";
         public const int SchemaVersion = 2;
@@ -255,7 +191,7 @@ namespace InkReset
     // Unter Windows kommt SQLite aus Windows selbst (winsqlite3.dll, ab Windows 10): nichts wird entpackt, und geladen
     // wird nur aus System32, eine gleichnamige DLL neben der exe wird nie benutzt. Andere Systeme (nur die Tests unter
     // Linux) nehmen den Provider, den Microsoft.Data.Sqlite selbst findet (dort e_sqlite3).
-    public sealed class Sqlite : IDisposable
+    internal sealed class Sqlite : IDisposable
     {
         static readonly string Missing = Lang.T("SQLite fehlt in diesem Windows (winsqlite3.dll gibt es ab Windows 10).", "SQLite is missing in this Windows (winsqlite3.dll exists from Windows 10 on).");
         static readonly bool Ready = UseWindowsSqlite();

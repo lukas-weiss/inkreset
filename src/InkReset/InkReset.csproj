@@ -23,7 +23,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../InkReset.Core/InkReset.Core.csproj" />
+    <ProjectReference Include="../InkReset.Shared/InkReset.Shared.csproj" />
+    <Using Include="InkReset.Shared" />
+    <ProjectReference Include="../InkReset.Transport/InkReset.Transport.csproj" />
+    <Using Include="InkReset.Transport" />
+    <ProjectReference Include="../InkReset.Printers/InkReset.Printers.csproj" />
+    <Using Include="InkReset.Printers" />
+    <ProjectReference Include="../InkReset.History/InkReset.History.csproj" />
+    <Using Include="InkReset.History" />
+    <ProjectReference Include="../InkReset.Maintenance/InkReset.Maintenance.csproj" />
+    <Using Include="InkReset.Maintenance" />
     <PackageReference Include="System.Management" />
     <InternalsVisibleTo Include="InkReset.Gui.Tests" />
   </ItemGroup>

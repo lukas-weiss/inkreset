@@ -1,0 +1,16 @@
+<!-- Modul Shared: Sprache (Lang) und Datenordner. Hängt von keinem anderen Modul ab. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InkReset.Shared</RootNamespace>
+    <!-- Wird in die einzelne exe gebündelt -->
+    <IsTrimmable>false</IsTrimmable>
+    <!-- Nur die hier genannten Module sind sichtbar, keine über Umwege (ADR-021) -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <!-- Interna nur für die Tests (ADR-021) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="InkReset.Tests" />
+  </ItemGroup>
+</Project>

@@ -22,13 +22,38 @@
         "resolved": "10.0.16",
         "contentHash": "h9R3zkggJXXxK5O4tR1Ile66oqBcGrK30HOF4dku4AflxJTU+suDFUIhBNAl39/w1z0868eRs5OOKZlQaIuZ/A=="
       },
-      "inkreset.core": {
+      "inkreset.history": {
         "type": "Project",
         "dependencies": {
-          "Lextm.SharpSnmpLib": "[12.5.9, )",
+          "InkReset.Shared": "[0.0.0-dev, )",
           "Microsoft.Data.Sqlite.Core": "[11.0.1, )",
           "SQLitePCLRaw.core": "[3.0.5, )",
           "SQLitePCLRaw.provider.winsqlite3": "[3.0.5, )"
+        }
+      },
+      "inkreset.maintenance": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Printers": "[0.0.0-dev, )",
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "InkReset.Transport": "[0.0.0-dev, )"
+        }
+      },
+      "inkreset.printers": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "InkReset.Transport": "[0.0.0-dev, )"
+        }
+      },
+      "inkreset.shared": {
+        "type": "Project"
+      },
+      "inkreset.transport": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "Lextm.SharpSnmpLib": "[12.5.9, )"
         }
       },
       "Lextm.SharpSnmpLib": {

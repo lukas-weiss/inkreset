@@ -1,0 +1,32 @@
+<!-- Modul Printers: Modelle, Epson-Befehle, Statusblock, Druckerinfos und der Simulator. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InkReset.Printers</RootNamespace>
+    <!-- Wird in die einzelne exe gebündelt -->
+    <IsTrimmable>false</IsTrimmable>
+    <!-- Nur die hier genannten Module sind sichtbar, keine über Umwege (ADR-021) -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <!-- Erlaubte Abhängigkeiten (ADR-021); der Test ModularityTests prüft genau diese Liste -->
+  <ItemGroup>
+    <ProjectReference Include="../InkReset.Shared/InkReset.Shared.csproj" />
+    <Using Include="InkReset.Shared" />
+    <ProjectReference Include="../InkReset.Transport/InkReset.Transport.csproj" />
+    <Using Include="InkReset.Transport" />
+  </ItemGroup>
+
+  <!-- Interna nur für die Tests (ADR-021). Ausnahme: Die Schreibbefehle (WriteByte, TempReset) sind internal und nur
+       für Maintenance sichtbar; schreiben kann nur, wer durch Probelauf und Freigabe geht (ADR-020). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="InkReset.Tests" />
+    <InternalsVisibleTo Include="InkReset.Maintenance" />
+  </ItemGroup>
+
+  <!-- Modell-Liste aus epson_print_conf (EUPL-1.2), ungeprüfte Community-Daten, nur lesen (ADR-019) -->
+  <ItemGroup>
+    <EmbeddedResource Include="Models/epson_print_conf.json" LogicalName="Models/epson_print_conf.json" />
+    <EmbeddedResource Include="Licenses/epson_print_conf.txt" LogicalName="Licenses/epson_print_conf.txt" />
+  </ItemGroup>
+</Project>

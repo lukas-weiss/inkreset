@@ -1,7 +1,11 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/InkReset.Core/InkReset.Core.csproj" />
+    <Project Path="src/InkReset.History/InkReset.History.csproj" />
+    <Project Path="src/InkReset.Maintenance/InkReset.Maintenance.csproj" />
+    <Project Path="src/InkReset.Printers/InkReset.Printers.csproj" />
     <Project Path="src/InkReset.Probe/InkReset.Probe.csproj" />
+    <Project Path="src/InkReset.Shared/InkReset.Shared.csproj" />
+    <Project Path="src/InkReset.Transport/InkReset.Transport.csproj" />
     <Project Path="src/InkReset/InkReset.csproj" />
   </Folder>
   <Folder Name="/tests/">

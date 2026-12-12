@@ -15,6 +15,11 @@
   <ItemGroup>
     <Compile Include="../TestSupport.cs" Link="TestSupport.cs" />
     <ProjectReference Include="../../src/InkReset/InkReset.csproj" />
+    <Using Include="InkReset.Shared" />
+    <Using Include="InkReset.Transport" />
+    <Using Include="InkReset.Printers" />
+    <Using Include="InkReset.History" />
+    <Using Include="InkReset.Maintenance" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
