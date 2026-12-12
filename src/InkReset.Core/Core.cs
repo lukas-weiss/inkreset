@@ -29,6 +29,8 @@ namespace InkReset
     public class PrinterModel
     {
         public string Name;
+        // Nur getestete Modelle (PrinterModel.Known) duerfen schreiben; Eintraege aus ModelCatalog nie
+        public bool Tested;
         public byte[] ReadKey;
         public string WriteKey;
         public WasteCounter[] Counters;
@@ -40,6 +42,7 @@ namespace InkReset
             new PrinterModel
             {
                 Name = "ET-4800",
+                Tested = true,
                 ReadKey = new byte[] { 74, 54 },
                 WriteKey = "Maribaya",
                 // Zaehler mit 2 Byte. epson_print_conf nimmt 47 bzw. 254 als hoechstes Byte dazu; am echten ET-4800
@@ -68,10 +71,15 @@ namespace InkReset
             if (description == null) return null;
             string d = description.Trim();
             foreach (var m in Known)
-                if (d.Equals("EPSON " + m.Name + " Series", StringComparison.OrdinalIgnoreCase) ||
-                    d.Equals("EPSON " + m.Name, StringComparison.OrdinalIgnoreCase) ||
-                    d.Equals(m.Name, StringComparison.OrdinalIgnoreCase)) return m;
+                if (Matches(m.Name, d)) return m;
             return null;
+        }
+
+        internal static bool Matches(string name, string description)
+        {
+            return description.Equals("EPSON " + name + " Series", StringComparison.OrdinalIgnoreCase) ||
+                   description.Equals("EPSON " + name, StringComparison.OrdinalIgnoreCase) ||
+                   description.Equals(name, StringComparison.OrdinalIgnoreCase);
         }
 
         // Alle Adressen, die gesichert werden muessen, bevor geschrieben wird.
@@ -281,12 +289,13 @@ namespace InkReset
             acc.Add(Lang.T("Modell bekannt", "Model known"), Model != null ? Lang.T("ja (", "yes (") + Model.Name + ")" : Lang.T("nein", "no"));
             if (Model != null)
             {
+                string via = Snmp is IUsbLink ? Lang.T("EEPROM über USB", "EEPROM over USB") : Lang.T("EEPROM über Netzwerk", "EEPROM over the network");
                 try
                 {
                     foreach (var c in Model.Counters) acc.Add(c.Name + " (EEPROM)", ReadPercent(c).ToString("0.00") + " %");
-                    acc.Add(Lang.T("EEPROM über Netzwerk", "EEPROM over the network"), Lang.T("lesbar", "readable"));
+                    acc.Add(via, Lang.T("lesbar", "readable"));
                 }
-                catch (Exception e) { acc.Add(Lang.T("EEPROM über Netzwerk", "EEPROM over the network"), Lang.T("gesperrt (", "locked (") + e.Message + ")"); }
+                catch (Exception e) { acc.Add(via, Lang.T("gesperrt (", "locked (") + e.Message + ")"); }
             }
             list.Add(acc);
             return list;

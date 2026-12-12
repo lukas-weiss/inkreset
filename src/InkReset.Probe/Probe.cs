@@ -7,7 +7,13 @@ namespace InkReset
 {
     static class Probe
     {
-        static UsbSnmp OpenUsb() { return new UsbSnmp(PythonRuntime.Find()); }
+        static Snmp OpenUsb()
+        {
+            var s = UsbConnection.Open(m => Console.WriteLine(m));
+            var b = (IUsbLink)s;
+            Console.WriteLine("USB: " + b.Device + " über " + b.Backend);
+            return s;
+        }
 
         static int Main(string[] args)
         {
@@ -37,7 +43,7 @@ namespace InkReset
                     Console.Write(InfoSection.ToText(q.CollectInfo()));
                     return 0;
                 }
-                // "usb": ueber epson-usb im installierten Python, nur lesen
+                // "usb": ueber WinUSB, nur lesen
                 var p = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
                 Console.WriteLine("Beschreibung: " + p.Connect());
                 Console.WriteLine("Firmware: " + p.ReadFirmware());

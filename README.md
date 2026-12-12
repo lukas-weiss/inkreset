@@ -14,10 +14,13 @@
 Windows program (C# / WinForms, .NET 10) that reads and resets the waste ink pad counters of Epson
 printers over the network (SNMP) or over USB. Tested with an EcoTank ET-4800 (firmware XD13Q2).
 
+**Epson only.** InkReset uses Epson's own remote commands (EPSON-CTRL); printers from other makers (HP, Canon,
+Brother, …) do not understand them and are not listed. Among Epson printers, only the ET-4800 has been tested; other
+models get the printer info and the temporary reset, but no permanent reset.
+
 The user interface and the in-app help are in **German and English**. The app starts in the language of Windows
 (German on a German Windows, English otherwise); the button at the top right (and in the disclaimer) switches it, and
-`--lang de|en` forces it. The choice is stored in `einstellungen.txt` in the data folder, never in the registry. The
-Python tool `inkreset-epc` stays German.
+`--lang de|en` forces it. The choice is stored in `einstellungen.txt` in the data folder, never in the registry.
 
 - **Printer selection**: picks up the Epson printers set up in Windows. "Search network" queries every address of the
   local IPv4 networks via SNMP. An IP address can also be entered by hand.
@@ -27,15 +30,16 @@ Python tool `inkreset-epc` stays German.
   locks the EEPROM, but it does not change the EEPROM. According to epson_print_conf it only lasts until the printer is
   switched off. Successfully run on the ET-4800 (XD13Q2) on 04 Dec 2026; on that one printer it was still in effect after
   switching it off and on (seen on 12 Dec 2026). One observation, not a promise for other printers or firmware.
-- **USB**: if Python 3.9 or later is installed, the printer selection offers "Printer on the USB cable". The library
-  [epson-usb](https://pypi.org/project/epson-usb/) (MIT; version and SHA-256 in `usb/requirements.txt`) and `usb/host.py` are embedded
-  as resources in `InkReset.exe`. InkReset starts `python -I` and loads both directly into memory via stdin: nothing is
-  extracted, installed or written to disk. `host.py` only relays the commands; all safety rules stay in InkReset.
-  The printer must allow USB connections ("PC Connection via USB" in its settings). The ET-4800 (XD13Q2) does not answer
-  D4 through the Windows printer driver (`usbprint`), so this path does not work for it yet. Through libusb on interface 1
-  it does, and its EEPROM is readable there although the firmware locks it over Wi-Fi (12 Dec 2026, Linux in WSL via
-  usbipd-win). How InkReset offers that to users is still open; the read-only test is `tools/usb_wsl_read.py`, the
-  procedure is in arc42 chapter 6.
+- **USB**: "Printer on the USB cable" looks for an Epson interface that Windows has bound to its own WinUSB driver
+  (the ET-4800 has one) and speaks D4 to it directly from C# (`UsbWinUsb.cs`, ADR-018, ADR-019): no driver change, no
+  administrator rights, no other software. The printer must allow USB connections ("PC Connection via USB" in its
+  settings). On the ET-4800 (XD13Q2) the EEPROM is readable this way although the firmware locks it over Wi-Fi (read on
+  12 Dec 2026). Printers without such an interface work over Wi-Fi only. The D4 code is ported from
+  [epson-usb](https://pypi.org/project/epson-usb/) (MIT, licence embedded in the executable). Measurements are in
+  arc42 chapter 6.
+- **Model list**: the model table of epson_print_conf (114 model names including aliases) is embedded as data
+  (`src/InkReset.Core/Models/`, ADR-019). These are community values that InkReset has not checked; they are never used
+  for writing. Writing uses only the models in `PrinterModel.Known` that were checked on a real printer.
 - **History and backups** live in the folder `InkReset-Daten` next to `InkReset.exe` (portable). If that folder is not
   writable (or `Documents\InkReset` already exists), they go to `Documents\InkReset`. Reading and writing always use the
   same folder. It is only created on the first real reset or backup, or when the language is switched. The history is
@@ -50,15 +54,11 @@ Needs the .NET SDK 10 (`global.json` pins it; see "Why .NET SDK 10?" below). Pro
 
 | Project | Target | What |
 |---|---|---|
-| `src/InkReset.Core` | `net10.0` | Core without UI: SNMP, Epson commands, USB via Python, history, backups, language, simulator |
+| `src/InkReset.Core` | `net10.0` | Core without UI: SNMP, Epson commands, USB via WinUSB, model list, history, backups, language, simulator |
 | `src/InkReset` | `net10.0-windows` | The WinForms user interface (`InkReset.exe`) |
 | `src/InkReset.Probe` | `net10.0` | Console tool, read-only (`InkResetProbe.exe`) |
 | `tests/InkReset.Tests` | `net10.0` | Unit tests of the core (xUnit v3), run on Linux and Windows |
 | `tests/InkReset.Gui.Tests` | `net10.0-windows` | Tests of disclaimer and help content, Windows only |
-
-The build downloads the epson-usb wheel from PyPI once into `src/InkReset.Core/obj/` and checks its SHA-256 against
-`usb/requirements.txt`; it stops if the hash does not match. So the first build needs network access, like the NuGet
-restore.
 
 Everyday commands work anywhere, including WSL: `dotnet build InkReset.slnx`, `dotnet test --project
 tests/InkReset.Tests`. Coverage: add `--coverage`.
@@ -71,10 +71,9 @@ on the target PC), plus the icon.
 `\\wsl.localhost\…` Windows asks for confirmation on every start because it treats the path like a network drive.
 Different target: `INKRESET_APP_DIR=<path>`; turn it off with `INKRESET_APP_DIR=-`. The `InkReset-Daten` folder there
 is left untouched.
-The end-to-end test for USB runs through the installed Python and the mock printer of epson-usb (it is skipped without
-Python).
-The tests need no printer and no network; `build.sh` aborts if one fails. On Linux two tests skip themselves with a
-reason (SQLite loaded from System32, USB via a Windows Python).
+The USB tests over WinUSB run the D4 handshake and EEPROM reads against a simulated D4 printer, on Linux too.
+The tests need no printer and no network; `build.sh` aborts if one fails. On Linux one test skips itself with a
+reason (SQLite loaded from System32).
 
 Switches for tests: `--accept-risk` (skips the disclaimer on start), `InkReset.exe --autoconnect`, `--page-info`,
 `--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`, `--lang de|en`.
@@ -97,8 +96,7 @@ computer if you pass it on yourself.
 |---|---|---|
 | Build and tests | `./build.sh` (`dotnet build`, `test`, `publish`; .NET SDK 10) | WSL; Git Bash on Windows in CI |
 | Code style | enforced by the build; `tools/lint.sh` (`dotnet format`) also checks formatting | WSL, CI |
-| Python tool | `python/test.sh` (pytest against the fake printer) | WSL, CI |
-| Shell scripts | shellcheck | CI (locally e.g. `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable build.sh tools/*.sh python/test.sh`) |
+| Shell scripts | shellcheck | CI (locally e.g. `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable build.sh tools/*.sh`) |
 | Architecture docs | `tools/docs.sh` (Asciidoctor + C4-PlantUML in the Docker image) | WSL with Docker, CI |
 | User interface | `tools/screenshot.ps1` (app window only) | Windows, by hand or the `ulla-ux` agent |
 
@@ -107,14 +105,13 @@ computer if you pass it on yourself.
 | Job | Runner | What |
 |---|---|---|
 | .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, core tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones) |
-| Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content and USB end to end (with Python 3.12), the two executables as artifact |
-| Python tool | `ubuntu-latest` | `python/test.sh`, installs only from the lock file with hashes |
+| Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content, the two executables as artifact |
 | Shell scripts | `ubuntu-latest` | shellcheck |
 | Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact |
 
 Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
-as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), epson-usb
-and the Python dependencies with their hashes, and the actions. The repository is `lukas-weiss/inkreset` on GitHub
+as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), and the
+actions. The repository is `lukas-weiss/inkreset` on GitHub
 (private); the CI runs there on pull requests and pushes to `main`.
 
 Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The

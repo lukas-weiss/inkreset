@@ -9,7 +9,7 @@
 | Ink leaks because the pads stay full | medium | Help and disclaimer point this out.
 | Epson firmware updates block further commands | medium | Temporary reset as fallback; USB as a second path.
 | Duration and limit of the temporary reset unknown | medium | Observed on one ET-4800 to outlast a power cycle; how long it lasts and how often it may run is unknown. The interface still advises to leave the printer on and never repeats the command on its own (<<runtime>>).
-| USB through the Windows printer driver does not answer on the ET-4800 (XD13Q2) | medium | Open: how InkReset offers the working libusb path to users. Measured procedure via WSL in the runtime view.
+| USB on the ET-4800 (XD13Q2) | medium | The Windows printer driver path gets no answer; InkReset uses the WinUSB interface instead (<<adr-018>>). Reading verified on the real printer; writes and the temporary reset over WinUSB not yet run on it.
 | Counter layout of the ET-4800 inferred from one reading | medium | Two-byte counters, 47 and 254 treated as flags, based on one printer with the main pad at 100 %. Repeat the reading after a permanent reset.
 | Outcome of a command unclear (no answer) | medium | Own "unclear" state, no retry, history.
 | Legal: licences and liability | medium | Origin (EUPL-1.2, MIT) documented; EUPL-1.2 chosen for InkReset, the licence file is added before publication.
@@ -21,3 +21,5 @@
 * The user interface has no automated tests; screenshots only cover start states. A simulated printer
   (`--fake-printer`) would make the procedures testable.
 * No code signing: Windows SmartScreen warns when the executable is passed on.
+* The D4 code is a port of epson-usb; fixes there have to be carried over by hand (<<adr-019>>).
+* The model list from epson_print_conf is a one-time extract without a script; refreshing it is manual work (<<adr-019>>).

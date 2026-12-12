@@ -1,6 +1,4 @@
 # Text always with LF, also on Windows runners (core.autocrlf=true would break build.sh and checksums)
 * text=auto eol=lf
-# Vendored library byte for byte, as its checksums in UPSTREAM.md expect
-python/inkreset_epc/_vendor/** -text
 *.png binary
 *.ico binary

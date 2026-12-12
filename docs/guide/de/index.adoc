@@ -41,10 +41,13 @@ auslaufen und Drucker, Tisch oder Boden verschmutzen.
 
 === Was du brauchst
 
+* Einen Drucker von Epson. Drucker anderer Hersteller (HP, Canon, Brother …) gehen nicht: InkReset benutzt Befehle,
+  die es nur bei Epson gibt. Getestet ist der ET-4800; bei anderen Epson-Modellen zeigt InkReset die Druckerinfos und
+  bietet nur den temporären Reset an.
 * Einen Windows-PC mit Windows 10 oder 11. Weitere Software ist nicht nötig.
 * Den Drucker im selben WLAN oder Netzwerk wie den PC.
-* Für das USB-Kabel zusätzlich Python ab Version 3.9, zum Beispiel aus dem Microsoft Store. Das ist nur nötig, wenn
-  dein Drucker den Reset über das WLAN sperrt (siehe <<usb>>).
+* Für USB ein USB-Kabel (A auf B). Nötig ist USB nur, wenn dein Drucker den Speicher über das WLAN sperrt (siehe
+  <<usb>>).
 
 [[drucker]]
 === Welche Drucker gehen?
@@ -165,22 +168,19 @@ Backups vom selben Modell mit derselben Seriennummer und zeigt dir vorher jede �
 Neuere Epson-Firmware lehnt die Befehle für den Speicher über das WLAN ab. Über das USB-Kabel nimmt manche Firmware sie
 noch an. Beim ET-4800 mit Firmware XD13Q2 ist das so: Über USB ließ sich sein Speicher lesen (getestet am 12.12.2026).
 
-*Aber:* Mit InkReset unter Windows klappt das beim ET-4800 im Moment nicht. InkReset spricht den Drucker über den
-normalen Windows-Druckertreiber an, und darüber antwortet dieser Drucker nicht. Gelesen haben wir seinen Speicher nur
-über einen technischen Umweg mit Linux in WSL (beschrieben in der Architektur-Doku, Kapitel 6). Wie InkReset das für dich
-einfacher macht, ist noch offen.
+So gehst du vor:
 
-Für andere Modelle kannst du es so ausprobieren:
-
-. Installiere Python ab Version 3.9, zum Beispiel aus dem Microsoft Store.
 . Schalte am Drucker die Verbindung zum PC über USB ein, falls sie aus ist. Im Handbuch heißt der Weg „Settings >
   Printer Setup > PC Connection via USB > Enable“; danach startet der Drucker neu. Ist sie aus, erkennt Windows den
   Drucker am Kabel gar nicht.
-. Schließe den Drucker per USB an. Der normale Windows-Druckertreiber reicht.
+. Schließe den Drucker per USB an. Den Treiber richtet Windows selbst ein; du musst nichts installieren.
 . Starte InkReset neu. In der Druckerauswahl erscheint „Drucker am USB-Kabel“ (oder tippe `usb` ein).
 . Verbinden und zuerst schauen, ob der Speicher lesbar ist. Alle Schutzregeln gelten genauso wie über das WLAN.
 
-InkReset installiert dabei nichts: Das kleine Zusatzprogramm für USB steckt schon in `InkReset.exe`.
+Beim ET-4800 spricht InkReset den Drucker über eine eigene Schnittstelle an, die Windows dafür bereitstellt (WinUSB).
+Andere Modelle haben die vielleicht nicht; dann geht nur das WLAN.
+
+Bisher getestet: Lesen über USB am ET-4800. Den Reset über USB hat noch niemand an einem echten Drucker ausprobiert.
 
 == Druckerinfos und Verlauf
 
@@ -199,7 +199,7 @@ Daten:: Verlauf und Backups liegen im Ordner `InkReset-Daten` neben `InkReset.ex
 Verbindet sich InkReset mit dem Internet?::
   Nein. InkReset spricht nur mit deinem Drucker, im eigenen Netz oder über das USB-Kabel.
 Muss ich etwas installieren?::
-  Nein. Nur für USB brauchst du Python.
+  Nein. Auch für USB nicht.
 Schreibt InkReset in die Windows-Registrierung?::
   Nein. Alles, was InkReset speichert, liegt im oben genannten Datenordner.
 Kann ich den temporären Reset beliebig oft machen?::

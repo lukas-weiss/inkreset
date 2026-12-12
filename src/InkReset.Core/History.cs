@@ -1,8 +1,8 @@
 // InkReset: Verlauf echter Aktionen in einer SQLite-Datenbank (verlauf.db im Datenordner, siehe DataFolder).
 // Zugriff ueber Microsoft.Data.Sqlite; SQLite selbst kommt aus Windows (winsqlite3.dll aus System32, ab Windows 10).
 // Jeder Eintrag ist eine Transaktion: entweder ganz gespeichert oder gar nicht, auch bei Absturz oder Stromausfall.
-// Das Kommandozeilen-Werkzeug (python/inkreset_epc/history.py) nutzt dasselbe Schema; in dieselbe Datei schreibt es
-// mit --history-dir <Datenordner>. SQLite sperrt beim Schreiben, gleichzeitige Eintraege vermischen sich nicht.
+// Fruehere Fassungen des Kommandozeilen-Werkzeugs inkreset-epc schrieben mit demselben Schema in dieselbe Datei;
+// solche Eintraege werden weiter angezeigt. SQLite sperrt beim Schreiben, gleichzeitige Eintraege vermischen sich nicht.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -91,8 +91,6 @@ namespace InkReset
         public const string FileName = "verlauf.db";
         public const int SchemaVersion = 2;
 
-        // Gleiches Schema in python/inkreset_epc/history.py; ein Test dort vergleicht beide.
-        // SCHEMA-BEGIN
         public const string Schema =
             "CREATE TABLE IF NOT EXISTS verlauf (" +
             " id INTEGER PRIMARY KEY," +
@@ -119,7 +117,6 @@ namespace InkReset
             new[] { "nachgetragen", "INTEGER NOT NULL DEFAULT 0 CHECK (nachgetragen IN (0, 1))" },
             new[] { "eingetragen", "TEXT NOT NULL DEFAULT ''" },
         };
-        // SCHEMA-END
 
         const int MaxField = 300, MaxDetails = 2000, MaxLongField = 8000;
 
@@ -226,7 +223,7 @@ namespace InkReset
             return m;
         }
 
-        // Aktion und Ergebnis stehen immer deutsch in der Datenbank (wie bei inkreset-epc, die Spalte ergebnis prueft
+        // Aktion und Ergebnis stehen immer deutsch in der Datenbank (die Spalte ergebnis prueft
         // die Werte); angezeigt werden sie in der gewaehlten Sprache.
         public const string TempReset = "Temporärer Reset", FullReset = "Dauerhafter Reset", Restored = "Backup wiederhergestellt";
         public const string Confirmed = "bestätigt", Done = "erledigt", Failed = "fehlgeschlagen", Unclear = "unklar";
@@ -291,8 +288,8 @@ namespace InkReset
             {
                 DataSource = file,
                 Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
-                Pooling = false,     // Datei nach jedem Zugriff freigeben (Python-Wrapper, OneDrive, Loeschen)
-                DefaultTimeout = 5,  // wartet bis 5 s, wenn gerade der Python-Wrapper schreibt
+                Pooling = false,     // Datei nach jedem Zugriff freigeben (OneDrive, Loeschen)
+                DefaultTimeout = 5,  // wartet bis 5 s, wenn gerade eine zweite Instanz schreibt
             };
             var c = new SqliteConnection(settings.ToString());
             try { c.Open(); }

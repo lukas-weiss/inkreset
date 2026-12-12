@@ -34,10 +34,12 @@ desk or floor.
 
 === What you need
 
+* A printer made by Epson. Printers from other makers (HP, Canon, Brother, …) do not work: InkReset uses commands that
+  only Epson printers know. The ET-4800 is tested; for other Epson models InkReset shows the printer info and offers
+  only the temporary reset.
 * A Windows PC with Windows 10 or 11. No other software is needed.
 * The printer on the same Wi-Fi or network as the PC.
-* For the USB cable, Python 3.9 or later as well, for example from the Microsoft Store. You only need this if your
-  printer blocks the reset over Wi-Fi (see <<usb>>).
+* For USB, a USB cable (A to B). You only need USB if your printer locks its memory over Wi-Fi (see <<usb>>).
 
 [[printers]]
 === Which printers work?
@@ -155,22 +157,19 @@ with the same serial number and shows you every change beforehand.
 Newer Epson firmware rejects the memory commands over Wi-Fi. Over the USB cable some firmware still accepts them. The
 ET-4800 with firmware XD13Q2 does: its memory could be read over USB (tested on 12 Dec 2026).
 
-*But:* with InkReset on Windows this does not work for the ET-4800 at the moment. InkReset talks to the printer through
-the normal Windows printer driver, and this printer does not answer that way. We only read its memory through a
-technical detour with Linux in WSL (described in the architecture documentation, chapter 6). How InkReset will make this
-easier for you is still open.
+How to do it:
 
-For other models you can try it like this:
-
-. Install Python 3.9 or later, for example from the Microsoft Store.
 . On the printer, switch on the connection to a PC via USB if it is off. The manual names the path "Settings >
   Printer Setup > PC Connection via USB > Enable"; the printer then restarts. If it is off, Windows does not detect the
   printer on the cable at all.
-. Connect the printer via USB. The normal Windows printer driver is enough.
+. Connect the printer via USB. Windows sets up the driver itself; you do not need to install anything.
 . Restart InkReset. The printer selection now offers "Printer on the USB cable", or type `usb`.
 . Connect and first check whether the memory is readable. All safety rules apply just as over Wi-Fi.
 
-InkReset installs nothing for this: the small helper program for USB is already inside `InkReset.exe`.
+For the ET-4800, InkReset talks to the printer through an interface of its own that Windows provides for it (WinUSB).
+Other models may not have it; then only Wi-Fi works.
+
+Tested so far: reading over USB on the ET-4800. Nobody has tried the reset over USB on a real printer yet.
 
 == Printer info and history
 
@@ -190,7 +189,7 @@ Data:: History and backups are kept in the folder `InkReset-Daten` next to `InkR
 Does InkReset connect to the internet?::
   No. InkReset only talks to your printer, on your own network or over the USB cable.
 Do I have to install anything?::
-  No. Only for USB do you need Python.
+  No. Not for USB either.
 Does InkReset write to the Windows registry?::
   No. Everything it stores is in the data folder described above.
 Can I run the temporary reset as often as I like?::

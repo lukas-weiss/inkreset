@@ -92,7 +92,7 @@ namespace InkReset
         readonly FlatButton historyBtn = new FlatButton { Text = Lang.T("Zum Verlauf", "Go to history"), Glyph = "\uE81C" };
         string lastError;
         Exception lastException;
-        UsbSnmp usbLink;                  // offene USB-Verbindung, gehoert zum verbundenen Drucker
+        IUsbLink usbLink;                 // offene USB-Verbindung, gehoert zum verbundenen Drucker
         const string UsbHost = "usb";
         SimulatedPrinter simulator;       // nur mit --fake-printer
 
@@ -710,14 +710,14 @@ namespace InkReset
                 if (page == "info") SelectPage(navInfo);
                 if (page == "help") SelectPage(navHelp);
                 if (page == "history") SelectPage(navHistory);
-                var python = await Task.Run(() => PythonRuntime.Find());
+                bool winUsb = simulator == null && await Task.Run(() => WinUsbPipe.AnyPresent());
                 if (IsDisposed) return;
-                if (python != null)
+                if (winUsb)
                 {
-                    AddPrinter(UsbHost, Lang.T("Drucker am USB-Kabel", "Printer on the USB cable"), Lang.T("über Python ", "via Python ") + python.VersionText);
-                    Log(Lang.T("USB verfügbar über epson-usb in Python ", "USB available via epson-usb in Python ") + python.VersionText + " (" + python.Exe + ").");
+                    AddPrinter(UsbHost, Lang.T("Drucker am USB-Kabel", "Printer on the USB cable"), Lang.T("über WinUSB", "via WinUSB"));
+                    Log(Lang.T("USB verfügbar: Epson-Drucker mit WinUSB-Schnittstelle gefunden.", "USB available: Epson printer with a WinUSB interface found."));
                 }
-                else Log(Lang.T("USB nicht verfügbar: kein Python ab 3.9 gefunden. Über WLAN geht alles.", "USB not available: no Python 3.9 or later found. Everything works over Wi-Fi."));
+                else Log(Lang.T("USB nicht verfügbar: kein Epson-Drucker mit WinUSB-Schnittstelle gefunden. Über WLAN geht alles.", "USB not available: no Epson printer with a WinUSB interface found. Everything works over Wi-Fi."));
                 if (startArgs.Contains("--page-info")) SelectPage(navInfo);
                 if (startArgs.Contains("--page-help")) SelectPage(navHelp);
                 if (startArgs.Contains("--page-history")) SelectPage(navHistory);
@@ -889,15 +889,14 @@ namespace InkReset
         }
 
         // Startet die USB-Verbindung (im Hintergrund aufgerufen). Eine alte Verbindung wird vorher geschlossen.
-        UsbSnmp OpenUsb()
+        Snmp OpenUsb()
         {
             CloseUsb();
-            var python = PythonRuntime.Find();
-            Log(python == null ? Lang.T("Kein Python gefunden.", "No Python found.") : Lang.T("Starte USB-Verbindung über epson-usb in Python ", "Starting USB connection via epson-usb in Python ") + python.VersionText + " …");
-            var b = new UsbSnmp(python);
+            var s = UsbConnection.Open(Log);
+            var b = (IUsbLink)s;
             Log("USB: " + b.Device + Lang.T(" über ", " via ") + b.Backend);
             usbLink = b;
-            return b;
+            return s;
         }
 
         void CloseUsb()

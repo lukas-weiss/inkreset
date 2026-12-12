@@ -32,6 +32,6 @@
 | Protection | While writing, a different device takes over the IP (DHCP). Before the next byte InkReset aborts and reports it.
 | Protection | No answer arrives for the temporary reset. InkReset does not repeat it and reports "unclear" with instructions.
 | Understandability | The firmware locks the EEPROM. The overview explains this and only offers the temporary reset, with a link to the help.
-| No installation | On a fresh Windows 11 the executable starts without further software; USB is then missing with an understandable notice.
+| No installation | On a fresh Windows 11 the executable starts without further software. A printer with a WinUSB interface (ET-4800) also works over USB; for other printers USB is missing with an understandable notice.
 | Traceability | After a failed reset the history shows the state before/after and the printer's answer for each byte.
 |===

@@ -4,7 +4,7 @@
 [[concepts-safety]]
 === Safety rules for the printer
 
-These apply equally to the GUI, to USB and to the Python tool:
+These apply equally to the network and to USB:
 
 . *Dry run first.* The checkbox is ticked on start and ticked again for a different device. In a dry run InkReset only
   reads; the log shows what would be sent.
@@ -49,10 +49,10 @@ sent). The GUI shows a notice with the next step for every outcome; the history 
 |===
 | Level | Implementation
 | Unit tests | xUnit v3 (<<adr-012>>): `tests/InkReset.Tests` (core, Linux and Windows) and `tests/InkReset.Gui.Tests` (disclaimer and help, Windows only); without printer and network; run in every `build.sh`. Coverage with `dotnet test --coverage` (core: 62.6 % of lines on 2026-12-11, measured on Linux).
-| USB end to end | Against the mock printer of epson-usb in the installed Python; skipped without Python.
-| Python tool | `python/test.sh` (pytest) against the fake printer.
+| USB over WinUSB | `WinUsbTests`: D4 handshake, EEPROM reads and error cases against a simulated D4 printer with the bytes the ET-4800 sent; runs on Linux and Windows. The WinUSB calls themselves only against the real printer, read-only (`InkResetProbe.exe usb`).
+| Model list | `ModelCatalogTests`: loads, nothing in it counts as tested, invalid entries are dropped whole, the known ET-4800 difference stays visible.
 | Simulator | `SimulatedPrinter` („Doppelgänger ET-4800“: ET-4800 in memory under its own name, never “Epson”, optionally locked) with `EpsonPrinter` end to end; also the GUI with `--fake-printer`, data in a temp folder.
-| On the real printer | Read-only: `InkResetProbe.exe <ip> [--info]`, `--discover`. Only the user writes.
+| On the real printer | Read-only: `InkResetProbe.exe <ip>\|usb [--info]`, `--discover`. Only the user writes.
 | User interface | Screenshots of the app window only (`tools/screenshot.ps1`) with test switches, light and dark, German and English; connected states with `--fake-printer`. The `ulla-ux` agent does not operate the app.
 |===
 

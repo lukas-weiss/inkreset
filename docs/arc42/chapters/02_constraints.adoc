@@ -8,9 +8,9 @@
 | Constraint | Explanation
 | Windows 10 or later | Target platform; `winsqlite3.dll` (SQLite for the history, <<adr-015>>) ships with the system from Windows 10 on.
 | .NET 10, C# | Built with the .NET SDK 10 (`global.json`); released as one self-contained executable for `win-x64` (<<adr-009>>, <<adr-010>>). Warnings are errors.
-| Few, well-known dependencies | Only NuGet packages with central versions and lock files (<<adr-011>>). epson-usb and `host.py` are embedded resources, not DLLs.
+| Few, well-known dependencies | Only NuGet packages with central versions and lock files (<<adr-011>>). No Python; USB through Windows' own WinUSB (<<adr-019>>).
 | SNMP v1, community `public` | This is what the firmware speaks; GET only, the Epson commands are encoded in the OID.
-| USB only with Python 3.9 or later | Optional. Without Python everything works over Wi-Fi.
+| USB only with a WinUSB interface | The ET-4800 has one; other printers work over Wi-Fi only (<<adr-019>>).
 | Development in WSL | `dotnet` builds natively in WSL; `build.sh` runs the full test suite on Windows via interop.
 |===
 
@@ -18,6 +18,7 @@
 
 * Private project of a single author, no remote (as of 12/2026).
 * Protocol, keys and EEPROM addresses come from https://github.com/Ircama/epson_print_conf[epson_print_conf]
-  (EUPL-1.2); the library https://pypi.org/project/epson-usb/[epson-usb] (MIT) comes unmodified from PyPI, pinned with its SHA-256 (<<adr-014>>).
+  (EUPL-1.2), so does the model list embedded as data; the D4 code is ported from
+  https://pypi.org/project/epson-usb/[epson-usb] (MIT). Both licences are embedded in the executable (<<adr-019>>).
 * Only one model (ET-4800) is tested; further models need their own values and their own tests.
 * Disclaimer on every start (<<adr-007>>).

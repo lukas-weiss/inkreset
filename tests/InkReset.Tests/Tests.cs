@@ -442,49 +442,70 @@ namespace InkReset.Tests
         }
     }
 
-    // ------------------------------------------------------------------ USB ueber Python (Ende zu Ende)
-    // C# -> installiertes Python -> epson-usb aus dem Speicher (D4) -> Mock-Drucker von epson-usb. Laeuft nur, wenn
-    // ein Python ab 3.9 installiert ist; sonst wird der Test uebersprungen.
-    public class UsbTests
+    // ------------------------------------------------------------------ Lizenzen
+    public class LicenseTests
     {
         [Fact]
-        public static void TestUsbUeberPythonLesenSchreibenTemporaererReset()
+        public static void TestLizenzVonEpsonUsbStecktInDerExe()
         {
-            var python = PythonRuntime.Find();
-            Xunit.Assert.SkipWhen(python == null, "kein Python ab 3.9 installiert");
-            using (var b = new UsbSnmp(python, "mock"))
+            using (var s = typeof(WinUsbSnmp).Assembly.GetManifestResourceStream("Licenses/epson-usb.txt"))
             {
-                Assert.True(b.Device.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Gerätename über di");
-                Assert.Equal("USB (mock)", b.Target, "Ziel heißt USB");
-                var p = new EpsonPrinter(b);
-                string desc = p.Connect();
-                Assert.True(desc.StartsWith("EPSON", StringComparison.OrdinalIgnoreCase), "Beschreibung über hrDeviceDescr");
-                var st = p.ReadStatus();
-                Assert.Equal("MOCKSERIAL", st.Serial, "Statusblock über USB");
-                p.CheckSameDevice(st.SerialRaw);
-                p.Model = PrinterModel.Find("ET-4800");      // der Mock prüft keine Schlüssel
-                p.WriteByte(48, 42);                         // schreibt und liest zurück, alles über epson-usb
-                Assert.Equal((byte)42, p.ReadByte(48), "zurückgelesen");
-                p.TempReset(st.SerialRaw);                   // SHA-1 aus C#, geprüft vom Mock
-                Assert.True(b.GetValue(Snmp.ParseOid("1.3.6.1.2.1.1.5.0")).IsMissing, "Standard-MIB gibt es über USB nicht");
+                Assert.True(s != null, "Lizenztext eingebettet");
+                string text = new StreamReader(s).ReadToEnd();
+                Assert.True(text.Contains("MIT License") && text.Contains("Onur Kesim") && text.Contains("Ircama"), "MIT mit beiden Urhebern");
+            }
+            using (var s = typeof(WinUsbSnmp).Assembly.GetManifestResourceStream("Licenses/epson_print_conf.txt"))
+            {
+                Assert.True(s != null && new StreamReader(s).ReadToEnd().Contains("EUPL-1.2"), "EUPL der Modell-Liste eingebettet");
             }
         }
+    }
 
+    // ------------------------------------------------------------------ Modell-Liste aus epson_print_conf
+    public class ModelCatalogTests
+    {
         [Fact]
-        public static void TestUsbOhnePythonVerstaendlicheMeldung()
+        public static void TestKatalogLaedtUndIstNieGetestet()
         {
-            try { new UsbSnmp(null).Dispose(); throw new Exception("ohne Python: keine Ausnahme"); }
-            catch (IOException ex) { Assert.True(ex.Message.Contains("Python ab Version 3.9"), "Meldung nennt, was fehlt"); }
+            var all = ModelCatalog.All;
+            Assert.True(all.Count >= 100, "über 100 Modellnamen inklusive Aliase");
+            Assert.True(all.All(m => !m.Tested), "kein Eintrag aus der Community-Liste gilt als getestet");
+            Assert.True(all.All(m => m.Counters != null && m.ResetValues != null), "nie halb gefüllt");
+            Assert.True(PrinterModel.Known.All(m => m.Tested), "eigene Modelle sind getestet");
         }
 
         [Fact]
-        public static void TestUsbLibraryStecktInDerExe()
+        public static void TestKatalogFindetAliasUndExakt()
         {
-            var bundle = UsbSnmp.Bundle(null);
-            var modules = (Dictionary<string, object>)bundle["modules"];
-            Assert.True(modules.ContainsKey("epson_usb.d4") && modules.ContainsKey("epson_usb.backends.usbprint_win"), "Module eingebettet");
-            Assert.True(((List<string>)bundle["packages"]).Contains("epson_usb.backends"), "Pakete markiert");
-            Assert.True(((string)bundle["host"]).Contains("MemoryImporter"), "host.py eingebettet");
+            var m = ModelCatalog.Find("EPSON ET-2720 Series");
+            Assert.True(m != null && m.Name == "ET-2720", "über Beschreibung");
+            Assert.True(ModelCatalog.Find("EPSON ET-2721 Series") != null, "Alias aufgelöst");
+            Assert.True(ModelCatalog.Find("EPSON ET-27") == null, "kein Teilstring");
+            Assert.True(ModelCatalog.Find(null) == null, "null");
+        }
+
+        [Fact]
+        public static void TestKatalogEt4800ZeigtDieAbweichung()
+        {
+            // Die Community-Liste nimmt 47 als drittes Byte; die getestete Fassung nicht. Der Test haelt das fest.
+            var community = ModelCatalog.Find("ET-4800");
+            Assert.True(community.Counters[0].Addresses.SequenceEqual(new[] { 48, 49, 47 }), "Community: drei Bytes");
+            Assert.True(PrinterModel.Find("ET-4800").Counters[0].Addresses.SequenceEqual(new[] { 48, 49 }), "getestet: zwei Bytes");
+        }
+
+        [Fact]
+        public static void TestKatalogVerwirftUngueltigeEintraege()
+        {
+            string json = "{\"models\":[" +
+                "{\"name\":\"OK\",\"readKey\":[1,2],\"writeKey\":\"abc\",\"counters\":[{\"addresses\":[1,2],\"divider\":1.5,\"kind\":\"main\"}],\"resetValues\":[[1,0]]}," +
+                "{\"name\":\"Schluessel\",\"readKey\":[1,2,3]}," +
+                "{\"name\":\"Byte\",\"resetValues\":[[1,300]]}," +
+                "{\"name\":\"Adresse\",\"counters\":[{\"addresses\":[-1],\"divider\":1}]}," +
+                "{\"name\":\"Teiler\",\"counters\":[{\"addresses\":[1],\"divider\":0}]}," +
+                "{\"name\":\"\"}]}";
+            var list = ModelCatalog.Parse(json);
+            Assert.Equal(1, list.Count, "nur der gültige Eintrag");
+            Assert.Equal("OK", list[0].Name, "Name");
         }
     }
 

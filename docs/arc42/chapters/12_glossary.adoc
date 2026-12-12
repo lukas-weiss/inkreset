@@ -14,6 +14,8 @@
 | SNMP | Simple Network Management Protocol; here v1 GET over UDP 161, the Epson commands are encoded in the OID.
 | OID | Object identifier, the "address" of a value in SNMP.
 | D4 | IEEE 1284.4, Epson's packet protocol over USB.
+| WinUSB | Microsoft's generic USB driver; Windows binds it to interfaces that ask for it, here interface 2 of the ET-4800. Programs talk to it through `winusb.dll`.
+| Zero-length packet | A USB transfer without data. The ET-4800 sends many while preparing a D4 reply; they do not count as a reply.
 | Status block | Firmware answer with state, serial number, pads, ink and counters.
 | C4 | Model for architecture diagrams on four levels: context, container, component, code.
 |===
