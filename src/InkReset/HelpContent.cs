@@ -64,18 +64,20 @@ namespace InkReset
                  Lang.T("Haken entfernen, Schaltfläche erneut drücken und bestätigen. Die Schaltfläche ist dann rot.",
                         "Untick, press the button again and confirm. The button is red then."));
             item("5.", Lang.T("Danach:", "Afterwards:"),
-                 Lang.T("Nach einem dauerhaften Reset den Drucker aus- und wieder einschalten. Nach dem temporären Reset nicht: Er gilt nur bis zum nächsten Ausschalten.",
-                        "After a permanent reset, switch the printer off and on again. Not after the temporary reset: it only lasts until the printer is next switched off."));
+                 Lang.T("Nach einem dauerhaften Reset den Drucker aus- und wieder einschalten. Nach dem temporären Reset besser nicht: Laut epson_print_conf gilt er nur bis zum nächsten Ausschalten.",
+                        "After a permanent reset, switch the printer off and on again. Better not after the temporary reset: according to epson_print_conf it only lasts until the printer is next switched off."));
 
             h2(Lang.T("Die zwei Arten von Reset", "The two kinds of reset"));
             item("•", Lang.T("Temporärer Reset:", "Temporary reset:"),
                  Lang.T("Eine Funktion, die Epson selbst in die Firmware eingebaut hat. Sie braucht nur die Seriennummer " +
                         "und funktioniert auch, wenn der Speicher gesperrt ist. Sie ändert den Zähler im Speicher nicht, sondern hebt die Sperre auf, " +
-                        "bis der Drucker das nächste Mal ausgeschaltet wird. Danach sperrt er wieder und der Reset lässt sich wiederholen. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
+                        "laut epson_print_conf bis der Drucker das nächste Mal ausgeschaltet wird. Danach sperrt er wieder und der Reset lässt sich wiederholen. " +
+                        "An einem getesteten ET-4800 hielt er auch nach dem Aus- und Einschalten; das ist aber nur eine Beobachtung an einem Gerät. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
                         "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt.",
                         "A function Epson built into the firmware itself. It only needs the serial number " +
                         "and works even when the memory is locked. It does not change the counter in memory but lifts the lock " +
-                        "until the printer is next switched off. Then it locks again and the reset can be repeated. The printer itself reports how often it has run; " +
+                        "according to epson_print_conf until the printer is next switched off. Then it locks again and the reset can be repeated. " +
+                        "On one tested ET-4800 it still held after switching off and on; that is only an observation on one printer. The printer itself reports how often it has run; " +
                         "InkReset shows that as “so far N temporary resets”. The command is sent exactly once and never repeated automatically."));
             item("•", Lang.T("Dauerhafter Reset:", "Permanent reset:"),
                  Lang.T("Setzt die Zähler direkt im Speicher des Druckers auf null. Vorher speichert " +

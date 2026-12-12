@@ -7,7 +7,7 @@
 | Waste ink pads | Sponges inside the printer that absorb ink from cleaning the print heads.
 | Counter | Value in the EEPROM that estimates the ink in the pads; at a limit the printer locks up.
 | EEPROM | Non-volatile memory of the printer with counters and settings.
-| Temporary reset | Epson's command `rw` with the SHA-1 of the serial number; lifts the lock until switched off, does not change the EEPROM, limited in number.
+| Temporary reset | Epson's command `rw` with the SHA-1 of the serial number; lifts the lock (according to epson_print_conf until switched off; on the tested ET-4800 it outlasted a power cycle), does not change the EEPROM, limited in number.
 | Permanent reset | Write the counters in the EEPROM to the values of a new pad.
 | Dry run („Probelauf“) | Mode in which InkReset only reads and shows what would be sent. Default.
 | Brick | A device that no longer starts or can no longer be used after an intervention.

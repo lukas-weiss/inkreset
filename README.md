@@ -24,8 +24,9 @@ Python tool `inkreset-epc` stays German.
 - **Dry run** is on by default: InkReset then only reads and shows what it would send. With the dry run off, the reset
   buttons turn red and say "NOW".
 - **Temporary reset**: Epson's built-in command `rw` (SHA-1 of the serial number). It works even with firmware that
-  locks the EEPROM, but it does not change the EEPROM and only lasts until the printer is switched off. Successfully
-  run on the ET-4800 (XD13Q2) on 04 Dec 2026.
+  locks the EEPROM, but it does not change the EEPROM. According to epson_print_conf it only lasts until the printer is
+  switched off. Successfully run on the ET-4800 (XD13Q2) on 04 Dec 2026; on that one printer it was still in effect after
+  switching it off and on (seen on 12 Dec 2026). One observation, not a promise for other printers or firmware.
 - **USB**: if Python 3.9 or later is installed, the printer selection offers "Printer on the USB cable". The library
   [epson-usb](https://pypi.org/project/epson-usb/) (MIT; version and SHA-256 in `usb/requirements.txt`) and `usb/host.py` are embedded
   as resources in `InkReset.exe`. InkReset starts `python -I` and loads both directly into memory via stdin: nothing is

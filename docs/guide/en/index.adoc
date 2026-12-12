@@ -94,7 +94,9 @@ sends to the printer." The buttons then turn red and say *NOW*, for example btn:
 
 This is a function Epson built into the printer itself. It also works when the printer locks its memory over Wi-Fi.
 
-* It lifts the lock until you next switch the printer off. Then it locks again and you can repeat the reset.
+* It lifts the lock. According to epson_print_conf this lasts until you next switch the printer off; then it locks
+  again and you can repeat the reset. On one tested ET-4800 the reset still held after switching it off and on. That
+  is an observation on a single printer, do not rely on it.
 * The printer counts how often you have used it and only allows it a limited number of times. InkReset shows the
   number as "so far N temporary resets".
 

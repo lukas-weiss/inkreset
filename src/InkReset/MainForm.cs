@@ -1233,7 +1233,7 @@ namespace InkReset
             }
             string untested = printer.Model == null ? Lang.T("Achtung: Dieses Modell ist mit InkReset nicht getestet.\n\n", "Caution: this model has not been tested with InkReset.\n\n") : "";
             if (!Confirm(untested + Lang.T("Epsons eingebauten temporären Reset jetzt ausführen?\n\n", "Run Epson's built-in temporary reset now?\n\n") + Messages.TargetText(printer, status, lastFirmware) + "\n\n" +
-                         Lang.T("Der Drucker druckt danach wieder, bis er ausgeschaltet wird. Epson begrenzt eventuell, wie oft das geht.\n\n", "The printer then prints again until it is switched off. Epson may limit how often this works.\n\n") +
+                         Lang.T("Der Drucker druckt danach wieder, laut epson_print_conf bis er ausgeschaltet wird. Epson begrenzt eventuell, wie oft das geht.\n\n", "The printer then prints again, according to epson_print_conf until it is switched off. Epson may limit how often this works.\n\n") +
                          Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."))) return;
             int before = status.Boxes.Sum(b => Math.Max(0, b.ResetCount));
             var target = printer;
@@ -1278,7 +1278,7 @@ namespace InkReset
                 if (now <= before) Log(Lang.T("Hinweis: Der Reset-Zähler hat sich nicht erhöht. Klicke später auf „Neu verbinden“, um den Zustand erneut zu lesen.", "Note: the reset counter has not gone up. Click “Reconnect” later to read the state again."));
             }
             ShowResult(Lang.T("Reset bestätigt – Drucker eingeschaltet lassen", "Reset confirmed – leave the printer switched on"), Lang.T("Der Drucker hat den temporären Reset bestätigt und sollte wieder drucken. ", "The printer confirmed the temporary reset and should print again. ") +
-                Lang.T("Laut epson_print_conf gilt er nur bis zum nächsten Ausschalten; danach sperrt der Drucker wieder und du kannst den Reset erneut ausführen. ", "According to epson_print_conf it only lasts until the printer is next switched off; then it locks again and you can run the reset again. ") +
+                Lang.T("Laut epson_print_conf gilt er nur bis zum nächsten Ausschalten; danach sperrt der Drucker wieder und du kannst den Reset erneut ausführen. An einem getesteten ET-4800 hielt er auch nach dem Aus- und Einschalten. ", "According to epson_print_conf it only lasts until the printer is next switched off; then it locks again and you can run the reset again. On one tested ET-4800 it still held after switching off and on. ") +
                 Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."));
         }
 

@@ -103,8 +103,9 @@ btn:[Temporären Reset JETZT ausführen …].
 Das ist eine Funktion, die Epson selbst in den Drucker eingebaut hat. Sie funktioniert auch dann, wenn der Drucker
 seinen Speicher über das WLAN sperrt.
 
-* Sie hebt die Sperre auf, bis du den Drucker das nächste Mal ausschaltest. Danach sperrt er wieder, und du kannst den
-  Reset wiederholen.
+* Sie hebt die Sperre auf. Laut epson_print_conf gilt das, bis du den Drucker das nächste Mal ausschaltest; danach
+  sperrt er wieder, und du kannst den Reset wiederholen. An einem getesteten ET-4800 hielt der Reset auch nach dem Aus-
+  und Einschalten. Das ist eine Beobachtung an einem einzigen Gerät, verlass dich nicht darauf.
 * Der Drucker zählt mit, wie oft du sie benutzt hast, und erlaubt sie nur begrenzt oft. InkReset zeigt die Zahl als
   „bisher N temporäre Resets“.
 

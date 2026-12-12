@@ -10,7 +10,8 @@ XD13Q2).
 
 * Find printers: take over the Epson printers set up in Windows, search the local network, enter an IP by hand.
 * Read the state: waste ink pads, ink, page counters, warnings, all printer information (read-only).
-* *Temporary reset*: Epson's built-in command `rw`, lifts the lock until the printer is next switched off.
+* *Temporary reset*: Epson's built-in command `rw`, lifts the lock, according to epson_print_conf until the printer is next
+  switched off (on the tested ET-4800 it outlasted a power cycle, see the README).
 * *Permanent reset*: write the counters in the EEPROM to zero, with a backup first.
 * *Restore* from a backup.
 * History of all real actions with the state before and after.
