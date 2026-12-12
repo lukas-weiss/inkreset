@@ -51,15 +51,12 @@ namespace InkReset
                     if (q.Model == null) { Console.WriteLine("Modell nicht unterstuetzt."); return 2; }
                     try
                     {
-                        // Liest nur: Firmware, Status, Kennbytes, Zaehler. Sendet keinen Schreibbefehl.
-                        var c = WriteGuard.DryRun(q, WriteKind.FullReset, q.Model.ResetValues.ToDictionary(kv => kv.Key, kv => kv.Value));
-                        Console.WriteLine("Probelauf bestanden. Firmware " + c.Firmware + ", Freigabe " + c.Id + " (verfaellt hier ungenutzt).");
-                        foreach (var kv in c.SignatureValues) Console.WriteLine("  Kennbyte " + kv.Key + ": " + kv.Value);
-                        foreach (var kv in c.Current)
-                        {
-                            var w = c.Plan.FirstOrDefault(t => t.Item1 == kv.Key);
-                            Console.WriteLine("  Adresse " + kv.Key + ": " + kv.Value + (w == null ? " (unveraendert)" : " -> wuerde " + w.Item2));
-                        }
+                        // Derselbe Probelauf wie in der Oberflaeche (MaintenanceService). Liest nur: Firmware, Status, Kennbytes,
+                        // Zaehler. Der Plan steht im Protokoll; ohne Backup-Ordner koennte der Dienst hier auch nicht schreiben.
+                        var m = new MaintenanceService(q, () => throw new InvalidOperationException("InkResetProbe schreibt nie."), Console.WriteLine, null);
+                        var c = m.DryRun(WriteKind.FullReset, m.FullResetTargets());
+                        Console.WriteLine(c.Plan.Count == 0 ? "Probelauf bestanden, nichts zu tun: die Zaehler stehen schon auf null."
+                            : "Probelauf bestanden. Firmware " + c.Firmware + ", Freigabe " + c.Id + " (verfaellt hier ungenutzt).");
                         return 0;
                     }
                     catch (WriteRefusedException e) { Console.WriteLine("Probelauf nicht bestanden: " + e.Message); return 3; }
