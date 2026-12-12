@@ -10,15 +10,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 
-namespace InkReset
+namespace InkReset.Maintenance
 {
     public enum WriteKind { FullReset, Restore }
-
-    // Eine Leitung, die nach einer Stoerung gesperrt ist (USB). Das Netz ist zustandslos und braucht das nicht.
-    public interface ITransportHealth
-    {
-        string BrokenReason { get; }   // null = in Ordnung
-    }
 
     public class WriteClearance
     {
@@ -171,7 +165,7 @@ namespace InkReset
     }
 
     // Backup schreiben, auf die Platte zwingen, neu laden und vergleichen. Erst dann darf geschrieben werden.
-    public static class VerifiedBackup
+    internal static class VerifiedBackup
     {
         public static string Save(string folder, EpsonPrinter p, string serial, Dictionary<int, byte> values, string reason)
         {
@@ -187,7 +181,7 @@ namespace InkReset
     }
 
     // Nur eine InkReset-Instanz schreibt gleichzeitig (Netz oder USB). Muss im selben Thread betreten und verlassen werden.
-    public sealed class WriteLock : IDisposable
+    internal sealed class WriteLock : IDisposable
     {
         public const string Name = "Local\\InkReset-Schreiben";
         Mutex mutex;

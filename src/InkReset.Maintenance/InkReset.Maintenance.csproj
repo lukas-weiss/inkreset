@@ -1,0 +1,26 @@
+<!-- Modul Maintenance: temporärer Reset, dauerhafter Reset und Wiederherstellen mit Probelauf, Freigabe, Sperre und Backup (ADR-020). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InkReset.Maintenance</RootNamespace>
+    <!-- Wird in die einzelne exe gebündelt -->
+    <IsTrimmable>false</IsTrimmable>
+    <!-- Nur die hier genannten Module sind sichtbar, keine über Umwege (ADR-021) -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <!-- Erlaubte Abhängigkeiten (ADR-021); der Test ModularityTests prüft genau diese Liste -->
+  <ItemGroup>
+    <ProjectReference Include="../InkReset.Shared/InkReset.Shared.csproj" />
+    <Using Include="InkReset.Shared" />
+    <ProjectReference Include="../InkReset.Transport/InkReset.Transport.csproj" />
+    <Using Include="InkReset.Transport" />
+    <ProjectReference Include="../InkReset.Printers/InkReset.Printers.csproj" />
+    <Using Include="InkReset.Printers" />
+  </ItemGroup>
+
+  <!-- Interna nur für die Tests (ADR-021) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="InkReset.Tests" />
+  </ItemGroup>
+</Project>

@@ -11,7 +11,16 @@
 
   <ItemGroup>
     <Compile Include="../TestSupport.cs" Link="TestSupport.cs" />
-    <ProjectReference Include="../../src/InkReset.Core/InkReset.Core.csproj" />
+    <ProjectReference Include="../../src/InkReset.Shared/InkReset.Shared.csproj" />
+    <Using Include="InkReset.Shared" />
+    <ProjectReference Include="../../src/InkReset.Transport/InkReset.Transport.csproj" />
+    <Using Include="InkReset.Transport" />
+    <ProjectReference Include="../../src/InkReset.Printers/InkReset.Printers.csproj" />
+    <Using Include="InkReset.Printers" />
+    <ProjectReference Include="../../src/InkReset.History/InkReset.History.csproj" />
+    <Using Include="InkReset.History" />
+    <ProjectReference Include="../../src/InkReset.Maintenance/InkReset.Maintenance.csproj" />
+    <Using Include="InkReset.Maintenance" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="xunit.v3" />
     <!-- SQLite für die Verlaufstests unter Linux; unter Windows nimmt der Kern trotzdem winsqlite3.dll -->

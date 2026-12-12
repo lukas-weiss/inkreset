@@ -1,0 +1,32 @@
+<!-- Modul Transport: SNMP über das Netz und über USB (WinUSB, D4), Zustand der Leitung. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>InkReset.Transport</RootNamespace>
+    <!-- Wird in die einzelne exe gebündelt -->
+    <IsTrimmable>false</IsTrimmable>
+    <!-- Nur die hier genannten Module sind sichtbar, keine über Umwege (ADR-021) -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+
+  <!-- Erlaubte Abhängigkeiten (ADR-021); der Test ModularityTests prüft genau diese Liste -->
+  <ItemGroup>
+    <ProjectReference Include="../InkReset.Shared/InkReset.Shared.csproj" />
+    <Using Include="InkReset.Shared" />
+  </ItemGroup>
+
+  <!-- SNMP (ADR-016): Nachrichten über SharpSnmpLib -->
+  <ItemGroup>
+    <PackageReference Include="Lextm.SharpSnmpLib" />
+  </ItemGroup>
+
+  <!-- Interna nur für die Tests (ADR-021) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="InkReset.Tests" />
+  </ItemGroup>
+
+  <!-- Lizenztext von epson-usb (MIT): Der D4-Teil in UsbWinUsb.cs ist daraus portiert (ADR-018, ADR-019). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Licenses/epson-usb.txt" LogicalName="Licenses/epson-usb.txt" />
+  </ItemGroup>
+</Project>

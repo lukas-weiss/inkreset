@@ -461,8 +461,8 @@ namespace InkReset
             string error = null;
             await Task.Run(() =>
             {
-                try { folder = DataFolder.ForReading(); entries = History.Load(folder, HistoryLimit); }
-                catch (Exception ex) { error = History.Explain(ex); }
+                try { folder = DataFolder.ForReading(); entries = HistoryLog.Load(folder, HistoryLimit); }
+                catch (Exception ex) { error = HistoryLog.Explain(ex); }
             });
             if (IsDisposed || version != historyLoads) return;   // inzwischen neu geladen
             if (folder != null) tips.SetToolTip(historyFolderBtn, Lang.T("Öffnet ", "Opens ") + folder);
@@ -470,7 +470,7 @@ namespace InkReset
             historyList.BeginUpdate();
             historyList.Items.Clear();
             foreach (var e in historyEntries)
-                historyList.Items.Add(new ListViewItem(new[] { e.Time, History.Show(e.Action) + (e.Backfilled ? Lang.T(" · nachgetragen", " · added later") : ""), History.Show(e.Result), e.Details })
+                historyList.Items.Add(new ListViewItem(new[] { e.Time, HistoryLog.Show(e.Action) + (e.Backfilled ? Lang.T(" · nachgetragen", " · added later") : ""), HistoryLog.Show(e.Result), e.Details })
                 { Tag = e, ToolTipText = e.Backfilled ? Lang.T("Nachgetragen am ", "Added later on ") + e.Recorded + ". " + e.Details : e.Details });
             FitHistoryColumns();
             historyList.EndUpdate();
@@ -535,7 +535,7 @@ namespace InkReset
             var size = new Size(Math.Min(Font.Height * 46, Math.Max(Font.Height * 30, Width - 40)), Math.Min(Font.Height * 36, Math.Max(Font.Height * 22, Height - 40)));
             using (var f = new Form
             {
-                Text = Lang.T("Verlaufseintrag – ", "History entry – ") + History.Show(e.Action) + ", " + e.Time, StartPosition = FormStartPosition.CenterParent,
+                Text = Lang.T("Verlaufseintrag – ", "History entry – ") + HistoryLog.Show(e.Action) + ", " + e.Time, StartPosition = FormStartPosition.CenterParent,
                 Size = size, MinimumSize = new Size(Font.Height * 26, Font.Height * 18), MinimizeBox = false, ShowIcon = false,
                 ShowInTaskbar = false, BackColor = t.Back, ForeColor = t.Text, Font = Font
             })
@@ -570,8 +570,8 @@ namespace InkReset
                 sb.Append(Lang.T("NACHGETRAGEN am ", "ADDED LATER on ") + e.Recorded + Lang.T(": Dieser Eintrag wurde später von Hand ergänzt,\r\n", ": This entry was added by hand later,\r\n") +
                           Lang.T("nicht von InkReset während der Aktion aufgezeichnet.\r\n\r\n", "not recorded by InkReset during the action.\r\n\r\n"));
             sb.Append(Lang.T("Zeit:               ", "Time:               ") + e.Time + "\r\n");
-            sb.Append(Lang.T("Aktion:             ", "Action:             ") + History.Show(e.Action) + "\r\n");
-            sb.Append(Lang.T("Ergebnis:           ", "Result:             ") + History.Show(e.Result) + "\r\n");
+            sb.Append(Lang.T("Aktion:             ", "Action:             ") + HistoryLog.Show(e.Action) + "\r\n");
+            sb.Append(Lang.T("Ergebnis:           ", "Result:             ") + HistoryLog.Show(e.Result) + "\r\n");
             sb.Append(Lang.T("Drucker:            ", "Printer:            ") + e.Device + "\r\n");
             sb.Append(Lang.T("Anschluss:          ", "Connection:         ") + e.Address + "\r\n");
             sb.Append(Lang.T("Seriennummer:       ", "Serial number:      ") + e.Serial + "\r\n");
@@ -592,8 +592,8 @@ namespace InkReset
             Color back = e.Item.Selected ? Theme.Blend(t.Surface, t.Accent, 0.25) : t.Surface;
             using (var b = new SolidBrush(back)) e.Graphics.FillRectangle(b, e.Bounds);
             var entry = e.Item.Tag as HistoryEntry;
-            bool failed = e.ColumnIndex == 2 && entry != null && entry.Result == History.Failed;
-            bool unclear = e.ColumnIndex == 2 && entry != null && entry.Result == History.Unclear;
+            bool failed = e.ColumnIndex == 2 && entry != null && entry.Result == HistoryLog.Failed;
+            bool unclear = e.ColumnIndex == 2 && entry != null && entry.Result == HistoryLog.Unclear;
             bool backfilled = e.ColumnIndex == 1 && entry != null && entry.Backfilled;
             Color fore = failed ? t.Bad : unclear ? t.Warn : backfilled ? t.SubText : t.Text;
             int dx = e.ColumnIndex == 0 ? 10 : 6;
@@ -618,7 +618,7 @@ namespace InkReset
                 : historyEntries;
             var sb = new StringBuilder(Lang.T("Zeit\tAktion\tErgebnis\tDrucker\tAnschluss\tSeriennummer\tDetails\tNachgetragen\r\n", "Time\tAction\tResult\tPrinter\tConnection\tSerial number\tDetails\tAdded later\r\n"));
             foreach (var e in rows)
-                sb.Append(string.Join("\t", new[] { e.Time, History.Show(e.Action), History.Show(e.Result), e.Device, e.Address, e.Serial, e.Details, e.Backfilled ? Lang.T("ja, am ", "yes, on ") + e.Recorded : "" })).Append("\r\n");
+                sb.Append(string.Join("\t", new[] { e.Time, HistoryLog.Show(e.Action), HistoryLog.Show(e.Result), e.Device, e.Address, e.Serial, e.Details, e.Backfilled ? Lang.T("ja, am ", "yes, on ") + e.Recorded : "" })).Append("\r\n");
             CopyText(sb.ToString(), historyList.SelectedItems.Count > 0 ? Lang.T("Ausgewählte Einträge kopiert", "Selected entries copied") : Lang.T("Verlauf kopiert", "History copied"));
         }
 
@@ -713,7 +713,7 @@ namespace InkReset
                 if (page == "info") SelectPage(navInfo);
                 if (page == "help") SelectPage(navHelp);
                 if (page == "history") SelectPage(navHistory);
-                bool winUsb = simulator == null && await Task.Run(() => WinUsbPipe.AnyPresent());
+                bool winUsb = simulator == null && await Task.Run(() => UsbConnection.AnyPresent());
                 if (IsDisposed) return;
                 if (winUsb)
                 {
@@ -859,7 +859,7 @@ namespace InkReset
             MaintenanceRecord r;
             string err;
             if (IsDisposed || !recorder.Take(out r, out err)) return;
-            Log(err == null ? Lang.T("Im Verlauf gespeichert: ", "Saved in history: ") + History.Show(HistoryRecorder.ActionText(r.Action)) + " – " + History.Show(HistoryRecorder.ResultText(r.Result))
+            Log(err == null ? Lang.T("Im Verlauf gespeichert: ", "Saved in history: ") + HistoryLog.Show(HistoryRecorder.ActionText(r.Action)) + " – " + HistoryLog.Show(HistoryRecorder.ResultText(r.Result))
                             : Lang.T("Verlauf nicht speicherbar: ", "History cannot be saved: ") + err);
             if (err != null)
             {

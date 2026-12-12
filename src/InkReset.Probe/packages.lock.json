@@ -8,13 +8,29 @@
         "resolved": "10.0.16",
         "contentHash": "Q9Ipt6b/cL2Kf6bxu432xjUUccvzBcsUq/4Ki8a+ZcDvs2Vz4U4jmVzt/iOKfFooEXmiLS4NQPgp/GmOny8y/Q=="
       },
-      "inkreset.core": {
+      "inkreset.maintenance": {
         "type": "Project",
         "dependencies": {
-          "Lextm.SharpSnmpLib": "[12.5.9, )",
-          "Microsoft.Data.Sqlite.Core": "[11.0.1, )",
-          "SQLitePCLRaw.core": "[3.0.5, )",
-          "SQLitePCLRaw.provider.winsqlite3": "[3.0.5, )"
+          "InkReset.Printers": "[0.0.0-dev, )",
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "InkReset.Transport": "[0.0.0-dev, )"
+        }
+      },
+      "inkreset.printers": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "InkReset.Transport": "[0.0.0-dev, )"
+        }
+      },
+      "inkreset.shared": {
+        "type": "Project"
+      },
+      "inkreset.transport": {
+        "type": "Project",
+        "dependencies": {
+          "InkReset.Shared": "[0.0.0-dev, )",
+          "Lextm.SharpSnmpLib": "[12.5.9, )"
         }
       },
       "Lextm.SharpSnmpLib": {
@@ -22,30 +38,6 @@
         "requested": "[12.5.9, )",
         "resolved": "12.5.9",
         "contentHash": "JymeXJ7mcuDLaeiIsAh2FyfUoeecrm5n/eMcK52aQcpDWrbxnStM6ZbInpTWTd7QRmNgLcTjr3KdM1NhY7ME4Q=="
-      },
-      "Microsoft.Data.Sqlite.Core": {
-        "type": "CentralTransitive",
-        "requested": "[11.0.1, )",
-        "resolved": "11.0.1",
-        "contentHash": "TqjPTtEYDg8y1MtKDZvCaKQCG5cj1t8QwHNPPqNxyQw/tS6waHPZ+an3nGAauQyMEWSmrn99+Q5ueUdVTKorwQ==",
-        "dependencies": {
-          "SQLitePCLRaw.core": "3.0.5"
-        }
-      },
-      "SQLitePCLRaw.core": {
-        "type": "CentralTransitive",
-        "requested": "[3.0.5, )",
-        "resolved": "3.0.5",
-        "contentHash": "k81AYXXRCw3Zj8rOhyBoCsx/U97KYDFI2CSKr/ijl5BwpsW/hX/4kBiDmerFaoust8nxBwa0IHQFw8MmSHRtnQ=="
-      },
-      "SQLitePCLRaw.provider.winsqlite3": {
-        "type": "CentralTransitive",
-        "requested": "[3.0.5, )",
-        "resolved": "3.0.5",
-        "contentHash": "V1Z/MmQMA8D0yCRnWEndX5x8TB5bh/W6m2aCgcamOAYEHkBISZApm5dUQh1A/7Z/fyrtr65kln+yh6vo+vKVkQ==",
-        "dependencies": {
-          "SQLitePCLRaw.core": "3.0.5"
-        }
       }
     },
     "net10.0/win-x64": {}

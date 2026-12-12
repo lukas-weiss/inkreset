@@ -1,7 +1,7 @@
 // InkReset: Texte, die aus dem Zustand berechnet werden. Ohne WinForms, damit die Unit-Tests sie pruefen koennen.
 using System;
 
-namespace InkReset
+namespace InkReset.Maintenance
 {
     public static class Messages
     {

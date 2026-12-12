@@ -11,7 +11,7 @@ using Lextm.SharpSnmpLib;
 using Lextm.SharpSnmpLib.Messaging;
 using Lextm.SharpSnmpLib.Security;
 
-namespace InkReset
+namespace InkReset.Transport
 {
     // Ein SNMP-Wert mit BER-Typ. Data ist der rohe Inhalt.
     public class SnmpValue
@@ -76,10 +76,9 @@ namespace InkReset
         public virtual string Target { get { return Address.ToString(); } }
         public virtual string TargetLabel { get { return Lang.T("IP-Adresse", "IP address"); } }
 
-        // Nur der Simulator: fester Anzeigename und festes Modell. Echte Drucker werden ueber ihren gemeldeten Namen
-        // erkannt (PrinterModel.Find); der Simulator meldet absichtlich keinen Epson-Namen.
+        // Nur der Simulator: fester Anzeigename. Echte Drucker werden ueber ihren gemeldeten Namen erkannt; der Simulator
+        // meldet absichtlich keinen Epson-Namen (sein Modell liefert er im Modul Printers selbst).
         public virtual string FixedDescription { get { return null; } }
-        public virtual PrinterModel FixedModel { get { return null; } }
 
         // Fuer Test-Doubles, die GetValue ueberschreiben und kein Netz brauchen
         protected Snmp() { community = "public"; }

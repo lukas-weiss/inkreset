@@ -458,7 +458,8 @@ namespace InkReset.Tests
                 string text = new StreamReader(s).ReadToEnd();
                 Assert.True(text.Contains("MIT License") && text.Contains("Onur Kesim") && text.Contains("Ircama"), "MIT mit beiden Urhebern");
             }
-            using (var s = typeof(WinUsbSnmp).Assembly.GetManifestResourceStream("Licenses/epson_print_conf.txt"))
+            // Jede Lizenz liegt im Modul, das den Code oder die Daten enthält: Transport (D4) und Printers (Modell-Liste)
+            using (var s = typeof(PrinterModel).Assembly.GetManifestResourceStream("Licenses/epson_print_conf.txt"))
             {
                 Assert.True(s != null && new StreamReader(s).ReadToEnd().Contains("EUPL-1.2"), "EUPL der Modell-Liste eingebettet");
             }
@@ -583,30 +584,30 @@ namespace InkReset.Tests
         public static void TestVerlaufInSqlite()
         {
             string dir = Dir();
-            Assert.Equal(0, History.Load(dir, 10).Count, "ohne Datenbank leer, nichts angelegt");
-            Assert.True(!File.Exists(History.PathIn(dir)), "Lesen legt keine Datei an");
-            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.50", "TEST000001", "Reset-Zähler vorher 0, danach 1");
-            History.Add(dir, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S'); DROP TABLE verlauf; --", null);
-            var all = History.Load(dir, 10);
+            Assert.Equal(0, HistoryLog.Load(dir, 10).Count, "ohne Datenbank leer, nichts angelegt");
+            Assert.True(!File.Exists(HistoryLog.PathIn(dir)), "Lesen legt keine Datei an");
+            HistoryLog.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.50", "TEST000001", "Reset-Zähler vorher 0, danach 1");
+            HistoryLog.Add(dir, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S'); DROP TABLE verlauf; --", null);
+            var all = HistoryLog.Load(dir, 10);
             Assert.Equal(2, all.Count, "zwei Einträge");
             Assert.Equal("fehlgeschlagen", all[0].Result, "neueste zuerst");
             Assert.Equal("S'); DROP TABLE verlauf; --", all[0].Serial, "Werte nur gebunden, nie als SQL");
             Assert.True(all[0].Device.IndexOf('\n') < 0 && all[0].Device.IndexOf('\t') < 0, "keine Steuerzeichen aus dem Gerät");
             Assert.Equal("Reset-Zähler vorher 0, danach 1", all[1].Details, "Umlaute bleiben erhalten");
             Assert.Equal("InkReset", all[1].Program, "Programm");
-            Assert.Equal(1, History.Load(dir, 1).Count, "Limit");
-            Assert.True(History.TryAdd(dir, "x", "erfunden", "", "", "", "") != null, "unbekanntes Ergebnis lehnt die Datenbank ab");
-            Assert.Equal(2, History.Load(dir, 10).Count, "abgelehnter Eintrag hinterlässt nichts");
+            Assert.Equal(1, HistoryLog.Load(dir, 1).Count, "Limit");
+            Assert.True(HistoryLog.TryAdd(dir, "x", "erfunden", "", "", "", "") != null, "unbekanntes Ergebnis lehnt die Datenbank ab");
+            Assert.Equal(2, HistoryLog.Load(dir, 10).Count, "abgelehnter Eintrag hinterlässt nichts");
             string longText = new string('x', 600) + " Datei inkreset-backup-1.txt";
-            History.Add(dir, "Dauerhafter Reset", "unklar", "d", "a", "s", longText);
-            Assert.Equal(longText, History.Load(dir, 1)[0].Details, "lange Details bleiben vollständig (Backup-Name am Ende)");
-            History.Add(dir, "Nachtrag-Test", "erledigt", "d", "a", "s", "alt");
-            using (var db = Sqlite.Open(History.PathIn(dir), false))
+            HistoryLog.Add(dir, "Dauerhafter Reset", "unklar", "d", "a", "s", longText);
+            Assert.Equal(longText, HistoryLog.Load(dir, 1)[0].Details, "lange Details bleiben vollständig (Backup-Name am Ende)");
+            HistoryLog.Add(dir, "Nachtrag-Test", "erledigt", "d", "a", "s", "alt");
+            using (var db = Sqlite.Open(HistoryLog.PathIn(dir), false))
                 db.Run("UPDATE verlauf SET zeit = '2000-01-01 00:00:00' WHERE aktion = 'Nachtrag-Test'");
-            Assert.True(History.Load(dir, 10)[0].Action != "Nachtrag-Test", "sortiert nach Zeit, nicht nach Einfügen");
-            Assert.True(History.TryAdd("\0ungültig", "a", "erledigt", "c", "d", "e", "f") != null, "Fehler beim Speichern wird gemeldet, nicht geworfen");
-            using (var db = Sqlite.Open(History.PathIn(dir), false)) db.Exec("PRAGMA user_version = 99");
-            Assert.True(History.TryAdd(dir, "a", "erledigt", "", "", "", "") != null, "neuere Datenbank wird nicht verändert");
+            Assert.True(HistoryLog.Load(dir, 10)[0].Action != "Nachtrag-Test", "sortiert nach Zeit, nicht nach Einfügen");
+            Assert.True(HistoryLog.TryAdd("\0ungültig", "a", "erledigt", "c", "d", "e", "f") != null, "Fehler beim Speichern wird gemeldet, nicht geworfen");
+            using (var db = Sqlite.Open(HistoryLog.PathIn(dir), false)) db.Exec("PRAGMA user_version = 99");
+            Assert.True(HistoryLog.TryAdd(dir, "a", "erledigt", "", "", "", "") != null, "neuere Datenbank wird nicht verändert");
             Directory.Delete(dir, true);
         }
 
@@ -615,7 +616,7 @@ namespace InkReset.Tests
         {
             Xunit.Assert.SkipUnless(OperatingSystem.IsWindows(), "winsqlite3.dll gibt es nur unter Windows");
             string dir = Dir();
-            History.Add(dir, "Temporärer Reset", "bestätigt", "d", "a", "s", "x");
+            HistoryLog.Add(dir, "Temporärer Reset", "bestätigt", "d", "a", "s", "x");
             Assert.Equal("winsqlite3", SQLitePCL.raw.GetNativeLibraryName(), "SQLite aus Windows, nicht das mitgelieferte e_sqlite3");
             string loaded = null;
             foreach (System.Diagnostics.ProcessModule m in System.Diagnostics.Process.GetCurrentProcess().Modules)
@@ -630,18 +631,18 @@ namespace InkReset.Tests
         {
             string dir = Dir();
             // Datenbank wie aus Version 1, mit einem Eintrag
-            using (var db = Sqlite.Open(History.PathIn(dir), false))
+            using (var db = Sqlite.Open(HistoryLog.PathIn(dir), false))
             {
                 db.Exec("CREATE TABLE verlauf (id INTEGER PRIMARY KEY, zeit TEXT NOT NULL, aktion TEXT NOT NULL, ergebnis TEXT NOT NULL CHECK (ergebnis IN ('bestätigt', 'unklar', 'fehlgeschlagen', 'erledigt')), drucker TEXT NOT NULL DEFAULT '', adresse TEXT NOT NULL DEFAULT '', seriennummer TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '', programm TEXT NOT NULL DEFAULT '')");
                 db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, programm) VALUES ($1, $2, $3, $4)", "2026-12-01 10:00:00", "Alt", "erledigt", "InkReset");
                 db.Exec("PRAGMA user_version = 1");
             }
-            var old = History.Load(dir, 10);
+            var old = HistoryLog.Load(dir, 10);
             Assert.Equal(1, old.Count, "Version 1 lesbar, ohne sie zu ändern");
             Assert.Equal("2026-12-01 10:00:00", old[0].Recorded, "eingetragen fällt auf die Zeit zurück");
-            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "USB (usbprint)", "TEST000001", "d",
+            HistoryLog.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "USB (usbprint)", "TEST000001", "d",
                         "rw:01:OK;\nHex: 72 77", "Zustand: Fehler\r\nTintenkissen 1: voll", "Zustand: Bereit\nTintenkissen 1: nicht voll\u0007");
-            var all = History.Load(dir, 10);
+            var all = HistoryLog.Load(dir, 10);
             Assert.Equal(2, all.Count, "alter Eintrag bleibt erhalten");
             Assert.Equal("Alt", all[1].Action, "alter Eintrag unverändert");
             Assert.Equal("2026-12-01 10:00:00", all[1].Recorded, "eingetragen für alte Einträge ergänzt");
@@ -649,7 +650,7 @@ namespace InkReset.Tests
             Assert.Equal("Zustand: Fehler\nTintenkissen 1: voll", all[0].Before, "Zustand vorher");
             Assert.Equal("Zustand: Bereit\nTintenkissen 1: nicht voll", all[0].After, "Steuerzeichen entfernt, Zeilen bleiben");
             Assert.True(!all[0].Backfilled && all[0].Recorded == all[0].Time, "nicht nachgetragen");
-            using (var db = Sqlite.Open(History.PathIn(dir), true))
+            using (var db = Sqlite.Open(HistoryLog.PathIn(dir), true))
                 Assert.Equal(2L, db.ScalarInt("PRAGMA user_version"), "auf Version 2 erweitert");
             Directory.Delete(dir, true);
         }
@@ -751,12 +752,12 @@ namespace InkReset.Tests
                 Assert.Equal("Ink pads full (counter overflow)", new PrinterStatus { ErrorCode = 0x10 }.ErrorName, "Fehlertext");
                 Assert.Equal("Ready", new PrinterStatus { StatusCode = 4 }.StatusText, "Zustand");
                 Assert.Equal("Main ink pad", PrinterModel.Known[0].Counters[0].Name, "Zählername");
-                Assert.Equal("failed", History.Show(History.Failed), "Ergebnis im Verlauf");
-                Assert.Equal("Temporary reset", History.Show(History.TempReset), "Aktion im Verlauf");
-                Assert.Equal("etwas Eigenes", History.Show("etwas Eigenes"), "unbekannte Werte bleiben");
+                Assert.Equal("failed", HistoryLog.Show(HistoryLog.Failed), "Ergebnis im Verlauf");
+                Assert.Equal("Temporary reset", HistoryLog.Show(HistoryLog.TempReset), "Aktion im Verlauf");
+                Assert.Equal("etwas Eigenes", HistoryLog.Show("etwas Eigenes"), "unbekannte Werte bleiben");
             }
             finally { Lang.English = false; }
-            Assert.Equal("fehlgeschlagen", History.Show(History.Failed), "auf Deutsch unverändert");
+            Assert.Equal("fehlgeschlagen", HistoryLog.Show(HistoryLog.Failed), "auf Deutsch unverändert");
             Assert.Equal("Haupt-Tintenkissen", PrinterModel.Known[0].Counters[0].Name, "Zählername wieder deutsch");
         }
     }

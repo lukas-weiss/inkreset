@@ -7,7 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace InkReset
+namespace InkReset.Shared
 {
     public static class Lang
     {
