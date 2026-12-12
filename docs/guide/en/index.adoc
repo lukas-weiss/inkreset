@@ -111,7 +111,7 @@ as full as they are.
 
 * According to epson_print_conf the reset only lasts until the printer is next switched off. On the tested ET-4800
   (firmware XD13Q2) it lasted longer: run on 4 Dec 2026, the printer still reported "not full" and "so far 1 temporary
-  reset" right after being switched on on 12 Dec 2026.
+  reset" right after being switched on on 12 Dec 2026, and it has been printing again since.
 * *How long* the reset lasts is unclear. Whether until some event, for a number of pages or for good, we do not know.
   This is an observation on a single printer.
 * *How often* it works is unclear too. The printer counts it and probably limits the number; we do not know where the

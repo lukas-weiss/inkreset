@@ -92,8 +92,9 @@ The status block afterwards shows the pad as "not full" and its reset count one 
 What is known about its effect, all on one ET-4800 with firmware XD13Q2:
 
 * Run on 2026-12-04. On 2026-12-12, 53 seconds after the printer had been switched on, the status block still
-  reported pad 1 "not full" with 1 temporary reset. epson_print_conf says the reset lasts until switched off; on this
-  printer it outlasted at least one power cycle.
+  reported pad 1 "not full" with 1 temporary reset, and the printer has been printing again since the reset (reported
+  by its owner). epson_print_conf says the reset lasts until switched off; on this printer it outlasted at least one
+  power cycle. No permanent reset has been run on it.
 * Unknown: how long it lasts (an event, a number of pages, for good) and how many temporary resets the firmware
   allows. Both are observations to repeat, not properties InkReset relies on; the user interface still advises to
   leave the printer on.

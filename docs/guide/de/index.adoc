@@ -120,7 +120,7 @@ nicht, und die Kissen bleiben so voll, wie sie sind.
 
 * Laut epson_print_conf gilt der Reset nur bis zum nächsten Ausschalten. Am getesteten ET-4800 (Firmware XD13Q2) hielt
   er länger: Ausgeführt am 4.12.2026, meldete der Drucker am 12.12.2026 direkt nach dem Einschalten weiter „nicht
-  voll“ und „bisher 1 temporärer Reset“.
+  voll“ und „bisher 1 temporärer Reset“, und er druckt seitdem wieder.
 * *Wie lange* der Reset hält, ist unklar. Ob bis zu einem bestimmten Ereignis, für eine Zahl von Seiten oder dauerhaft,
   wissen wir nicht. Das ist eine Beobachtung an einem einzigen Gerät.
 * *Wie oft* er geht, ist ebenfalls unklar. Der Drucker zählt mit und begrenzt die Zahl wahrscheinlich; wo die Grenze
