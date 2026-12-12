@@ -27,6 +27,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-018>> | USB via WinUSB in C#, Python only as fallback | Accepted; the fallback superseded by <<adr-019>>
 | <<adr-019>> | No Python: USB only via WinUSB, model list from epson_print_conf as data | Accepted
 | <<adr-020>> | Hardening against a bricked printer: mandatory dry run as clearance, fixed writable addresses, strict USB | Accepted
+| <<adr-021>> | Modular monolith: five modules as projects, boundaries enforced by the compiler and a test | Accepted
 |===
 
 [[adr-001]]
@@ -371,3 +372,50 @@ Consequences:: Whether the ET-4800 prints again with only its counter bytes zero
   worked every time, and it would be a command never sent to the printer before, to be added only for a real problem
   and tested then); counting D4 credits (a write without reply already counts as "unclear" and locks the session;
   proper counting needs measurements of the printer while writing).
+
+[[adr-021]]
+=== ADR-021: Modular monolith: five modules as projects, boundaries enforced by the compiler and a test
+
+Status:: Accepted (2026-12-12).
+Context:: The core was one project (`InkReset.Core`) with almost every type public and everything in one namespace.
+  Nothing kept code from reaching across: the network transport knew the printer models (`Snmp.FixedModel`), and the
+  GUI could call `EpsonPrinter.WriteByte` directly. The safety-critical procedures (write lock, reading again, backup,
+  byte-by-byte writing, history entry) lived in `MainForm.cs`, so they could only be tested through the GUI and
+  `InkResetProbe` could not reuse them. The rules of <<adr-020>> were held by convention, not by structure.
+Decision:: InkReset stays one executable (a monolith), built from five modules. Each module is a project with its own
+  namespace `InkReset.<Module>`:
++
+[cols="1,3,2",options="header"]
+|===
+| Module | Content | May use
+| Shared | `Lang` (text pairs), `DataFolder` | –
+| Transport | `Snmp`, USB via WinUSB and D4 (`UsbConnection`), `ITransportHealth`, `NotSentException` | Shared
+| Printers | `PrinterModel`, `EpsonPrinter`, `PrinterStatus`, `InfoSection`, model list, `SimulatedPrinter` | Shared, Transport
+| History | `HistoryLog` (SQLite), `HistoryEntry` | Shared
+| Maintenance | `MaintenanceService`, `WriteGuard`, `WriteClearance`, backups, write lock, `Messages` | Shared, Transport, Printers
+|===
++
+  * *Boundaries by the compiler.* Each project lists the modules it may use as `ProjectReference`, with
+    `DisableTransitiveProjectReferences`, so nothing is reachable through a detour. Types are `internal` unless
+    another module needs them; `InternalsVisibleTo` only for `InkReset.Tests`. One deliberate exception: the write
+    commands of `EpsonPrinter` (`WriteByte`, `TempReset`) are `internal` and visible to Maintenance only, so the only
+    way to write is through the dry run and its clearance (<<adr-020>>).
+  * *Procedures in Maintenance.* `MaintenanceService` holds the procedures for one connection: temporary reset, dry
+    run, permanent reset and restore, with clearance, write lock, state before and after, verified backup and
+    byte-by-byte writing. The GUI asks the user and shows results; it no longer writes on its own. `WriteClearance` is
+    sealed without a public constructor: a clearance only comes from a dry run.
+  * *Events instead of reaching across.* Maintenance does not know History. It reports every real action as a
+    `MaintenanceRecord` to an `IMaintenanceListener`; the GUI is the composition root and connects the two
+    (`HistoryRecorder`). Synchronous and in process, no event bus library.
+  * *A test for the graph.* `ModularityTests` checks the built assemblies and the project files against the table
+    above, that only Maintenance writes publicly, and that clearance, write lock and backup stay closed. Changing the
+    table needs a reason in this ADR.
+  * No architecture test library (ArchUnitNET, NetArchTest): projects and `internal` already give compile errors,
+    and one more dependency would have to be justified under <<adr-011>>.
+Consequences:: Seven projects instead of three, five lock files more, one more step when adding a type (which module,
+  public or not). The procedures are unit-tested without the GUI (`MaintenanceServiceTests`, on the simulator and on
+  test doubles), and `InkResetProbe --plan` runs the same dry run as the GUI. `History` became `HistoryLog`, because
+  the namespace `InkReset.History` would otherwise hide the class. Licence texts moved with their code:
+  `src/InkReset.Transport/Licenses/epson-usb.txt` and `src/InkReset.Printers/Licenses/epson_print_conf.txt`; the
+  model list is in `src/InkReset.Printers/Models/`. The single executable stays the same; the modules are bundled
+  into it.

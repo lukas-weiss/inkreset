@@ -18,9 +18,10 @@
 
 === Technical debt
 
-* `MainForm.cs` is large at about 1,500 lines; procedures (reset, restore) and pages could be separated.
-* The user interface has no automated tests; screenshots only cover start states. A simulated printer
-  (`--fake-printer`) would make the procedures testable.
+* `MainForm.cs` is still large at about 1,500 lines; since <<adr-021>> it holds only pages, dialogs and display, the
+  procedures are in `MaintenanceService`. The pages could be split into their own classes.
+* The user interface has no automated tests; screenshots only cover start states. The procedures behind it are
+  unit-tested without the GUI (`MaintenanceServiceTests`).
 * No code signing: Windows SmartScreen warns when the executable is passed on.
 * Points of the safety review deliberately left out (<<adr-020>>, with reasons): no HMAC over backup files (a hand-edited file can still set the
   writable addresses to plausible values), the D4 channel is not closed on disconnect, D4 credits are not counted.

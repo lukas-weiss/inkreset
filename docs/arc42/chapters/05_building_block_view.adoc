@@ -33,50 +33,60 @@ Rel(gui, backups, "writes before reset, reads when restoring")
 |===
 | Container | Responsibility
 | InkReset.exe | The app for users. All safety rules and all texts.
-| InkResetProbe.exe | `<ip>\|usb`, `--info`, `--discover`: read-only testing without GUI. Uses the same core.
+| InkResetProbe.exe | `<ip>\|usb`, `--info`, `--plan`, `--discover`: read-only testing without GUI. Uses the same modules.
 | verlauf.db, backups | In the folder `InkReset-Daten` next to the executable, otherwise `Documents\InkReset`; only created on the first real reset or backup, or when the language is switched (`einstellungen.txt`).
 |===
 
-=== Components of InkReset.exe (C4, level 3)
+=== Modules (C4, level 3)
+
+InkReset is a modular monolith (<<adr-021>>): one executable built from five modules. Each module is a project with
+its own namespace; the arrows are the only allowed dependencies, enforced by the compiler and by `ModularityTests`.
 
 [plantuml,c4-components,svg]
 ....
 @startuml
 !include <C4/C4_Component>
 LAYOUT_WITH_LEGEND()
-title Components of InkReset.exe
+title Modules of InkReset.exe
 
 System_Ext(printer, "Epson printer")
 ContainerDb(db, "verlauf.db", "SQLite")
+Container(backups, "Backups", "Text files")
 
-Container_Boundary(gui, "InkReset.exe") {
-  Component(disclaimer, "Disclaimer", "Disclaimer.cs", "Disclaimer before the start")
-  Component(main, "MainForm", "MainForm.cs", "Pages, procedures (connect, reset, restore), dry run, confirmation, log")
-  Component(ui, "Controls, Theme, HelpContent", "Controls.cs, Theme.cs, HelpContent.cs", "Custom controls, system design, help text")
-  Component(lang, "Lang", "Lang.cs", "German/English text pairs, language choice")
-  Component(core, "Core", "Core.cs", "EpsonPrinter, PrinterModel, PrinterStatus, Backup: commands, counters, device check, read-back")
-  Component(snmp, "Snmp", "Snmp.cs", "SNMP v1 GET (messages via SharpSnmpLib), deadline and retries, search in the local network")
-  Component(winusb, "UsbWinUsb", "UsbWinUsb.cs", "WinUsbPipe, D4Session, WinUsbSnmp: same interface as Snmp, via WinUSB; UsbConnection picks the USB path")
-  Component(guard, "WriteGuard", "WriteGuard.cs", "Mandatory dry run as clearance, checks before the first byte, verified backup, write lock")
-  Component(catalog, "ModelCatalog", "ModelCatalog.cs", "Model list from epson_print_conf (embedded JSON), never tested, never for writing")
-  Component(history, "History", "History.cs", "DataFolder, history, SQLite via Microsoft.Data.Sqlite")
+Container_Boundary(exe, "InkReset.exe") {
+  Component(gui, "GUI (composition root)", "src/InkReset", "MainForm, Disclaimer, Controls, Theme, HelpContent; HistoryRecorder connects Maintenance and History")
+  Component(maint, "Maintenance", "src/InkReset.Maintenance", "MaintenanceService: dry run and clearance, temporary reset, permanent reset, restore, write lock, verified backup, Messages")
+  Component(printers, "Printers", "src/InkReset.Printers", "PrinterModel (fixed writable addresses), EpsonPrinter, PrinterStatus, InfoSection, model list, simulator")
+  Component(transport, "Transport", "src/InkReset.Transport", "Snmp (SharpSnmpLib messages, own sending), USB via WinUSB and D4, line health")
+  Component(history, "History", "src/InkReset.History", "HistoryLog: entries in SQLite via Microsoft.Data.Sqlite")
+  Component(shared, "Shared", "src/InkReset.Shared", "Lang (German/English), DataFolder")
 }
 
-Rel(disclaimer, main, "only after confirmation")
-Rel(main, ui, "uses")
-Rel(main, core, "calls")
-Rel(main, history, "writes entries")
-Rel(core, snmp, "OIDs")
-Rel(winusb, snmp, "inherits from")
-Rel(core, catalog, "looks up untested models")
-Rel(main, guard, "dry run, then redeem")
-Rel(guard, core, "reads, checks")
-Rel(snmp, printer, "UDP 161")
-Rel(winusb, printer, "D4", "WinUSB")
+Rel(gui, maint, "procedures, clearance")
+Rel(gui, printers, "connect, read, info")
+Rel(gui, history, "shows entries; records via HistoryRecorder")
+Rel(maint, printers, "reads, checks, writes (internal)")
+Rel(maint, transport, "line health")
+Rel(printers, transport, "OIDs")
+Rel(transport, printer, "SNMP UDP 161, USB D4")
+Rel(maint, backups, "writes before every write")
 Rel(history, db, "winsqlite3")
 @enduml
 ....
 
-`Core`, `Snmp`, `UsbWinUsb`, `WriteGuard`, `ModelCatalog` and `History` know nothing about the GUI. They form the project `src/InkReset.Core`
-(`net10.0`), which `InkResetProbe.exe` and the unit tests (`tests/InkReset.Tests`) use as well. The model values (counter addresses, reset values, keys) are in `PrinterModel.Known`;
+Every module uses Shared; those arrows are left out of the diagram.
+
+[cols="1,3,2",options="header"]
+|===
+| Module | Public interface | Hidden inside
+| Shared | `Lang`, `DataFolder` | –
+| Transport | `Snmp`, `SnmpValue`, `UsbConnection` (`Open`, `AnyPresent`), `IUsbLink`, `ITransportHealth`, `NotSentException` | WinUSB pipe, D4 session and packets, `WinUsbSnmp`, BER encoding
+| Printers | `PrinterModel`, `WasteCounter`, `EpsonPrinter` (read commands), `PrinterStatus`, `MaintenanceBox`, `InfoSection`, `SimulatedPrinter`, exceptions | write commands `WriteByte` and `TempReset` (visible to Maintenance only), `ModelCatalog`
+| History | `HistoryLog`, `HistoryEntry` | the SQLite wrapper
+| Maintenance | `MaintenanceService`, `MaintenanceRecord`, `IMaintenanceListener`, `WriteClearance` (read only), `RestoreSource`, `Messages`, exceptions | `WriteGuard`, `VerifiedBackup`, `WriteLock`, the backup file format
+|===
+
+Only the GUI (`net10.0-windows`) needs Windows; the five modules target `net10.0`, so their unit tests
+(`tests/InkReset.Tests`) also run on Linux. `InkResetProbe.exe` uses Shared, Transport, Printers and Maintenance (the dry
+run, read only), not History. The model values (counter addresses, reset values, keys) are in `PrinterModel.Known`;
 new models are added there.

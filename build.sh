@@ -2,7 +2,7 @@
 # Baut und testet InkReset mit dem .NET SDK (ADR-010) und legt die fertigen exe-Dateien nach dist/.
 # Läuft unter WSL (Entwicklung) und in Git Bash unter Windows (CI).
 #   1. dotnet build (Release), Warnungen und Code-Stil sind Fehler
-#   2. dotnet test: unter Windows alle Tests, unter WSL die Kern-Tests unter Linux und danach alle Tests unter Windows
+#   2. dotnet test: unter Windows alle Tests, unter WSL die Modul-Tests unter Linux und danach alle Tests unter Windows
 #   3. dotnet publish: InkReset.exe und InkResetProbe.exe als je eine Datei (self-contained, win-x64)
 #   4. nur WSL: Kopie nach %USERPROFILE%\InkReset zum Starten (Ziel änderbar mit INKRESET_APP_DIR, aus mit "-")
 set -euo pipefail

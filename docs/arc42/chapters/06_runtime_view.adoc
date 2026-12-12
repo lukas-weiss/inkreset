@@ -1,6 +1,9 @@
 [[runtime]]
 == Runtime View
 
+The GUI asks the user and shows results; the procedures run in `MaintenanceService` (module Maintenance, <<adr-021>>),
+in the background. Only Maintenance can call the write commands of `EpsonPrinter`.
+
 === Permanent reset
 
 [plantuml,flow-permanent-reset,svg]
@@ -9,37 +12,42 @@
 skinparam shadowing false
 actor User
 participant MainForm
+participant "MaintenanceService\n(Maintenance)" as Service
 participant WriteGuard
-participant "EpsonPrinter\n(Core)" as Core
-participant Backup
-participant History
+participant "EpsonPrinter\n(Printers)" as Core
+participant HistoryRecorder
 participant Printer
 
 User -> MainForm : "Dauerhafter Reset" (permanent reset)
 alt dry run on (default)
-  MainForm -> WriteGuard : DryRun
+  MainForm -> Service : DryRun
+  Service -> WriteGuard : DryRun
   WriteGuard -> Printer : read firmware, status, marker bytes, writable addresses
-  WriteGuard --> MainForm : clearance (plan, values, 5 minutes, once)\nor refusal with reason
-  MainForm -> User : log: which bytes would change
+  WriteGuard --> Service : clearance (plan, values, 5 minutes, once)\nor refusal with reason
+  Service -> User : log: which bytes would change
+  note right of Service : the service keeps the clearance;\nnone if nothing would change
 else dry run off, without valid clearance
   MainForm -> User : "do a dry run first", dry run ticked again
 else dry run off, with clearance
   MainForm -> User : confirmation with target, serial number, changes, clearance
   User -> MainForm : yes
-  MainForm -> WriteGuard : Redeem (write lock taken)
+  MainForm -> Service : Write (clearance consumed)
+  Service -> Service : write lock, state before
+  Service -> WriteGuard : Redeem
   WriteGuard -> Printer : read everything again
   note right : any difference:\nnothing is written
-  MainForm -> Backup : save, read back, compare
+  Service -> Service : backup: save, read back, compare
   loop for each byte of the plan
-    MainForm -> Core : CheckSameDevice(serial number)
+    Service -> Core : CheckSameDevice(serial number)
     Core -> Printer : read status block
-    MainForm -> Core : WriteByte(address, value)
+    Service -> Core : WriteByte(address, value)
     Core -> Printer : write EEPROM
     Core -> Printer : read byte back
     note right : abort on rejection,\nwrong value or\nmissing answer ("unclear")
   end
-  MainForm -> Core : state after
-  MainForm -> History : entry (done / failed / unclear, with clearance)
+  Service -> Core : state after
+  Service -> HistoryRecorder : MaintenanceRecord (done / failed / unclear, with clearance)
+  HistoryRecorder -> HistoryRecorder : HistoryLog entry
   MainForm -> User : switch the printer off and on
   MainForm -> MainForm : dry run ticked again
 end
@@ -54,27 +62,31 @@ end
 skinparam shadowing false
 actor User
 participant MainForm
-participant "EpsonPrinter\n(Core)" as Core
-participant History
+participant "MaintenanceService\n(Maintenance)" as Service
+participant "EpsonPrinter\n(Printers)" as Core
+participant HistoryRecorder
 participant Printer
 
 User -> MainForm : „Temporären Reset ausführen“ (run temporary reset)
 note over MainForm : only while a pad reports "full"
 alt dry run on
-  MainForm -> User : log: command rw, SHA-1 of the serial number, nothing sent
+  MainForm -> Service : TempResetDryRun
+  Service -> User : log: command rw, SHA-1 of the serial number, nothing sent
+  note right of Service : cleared for this serial number,\n5 minutes, once
 else dry run off (within 5 minutes of the dry run)
   MainForm -> User : confirmation
-  MainForm -> Core : read status: still a full pad?
-  MainForm -> Core : CheckSameDevice
-  MainForm -> Core : TempReset(serial number)
+  MainForm -> Service : TempReset (clearance consumed)
+  Service -> Core : read status: still a full pad?
+  Service -> Core : CheckSameDevice
+  Service -> Core : TempReset(serial number)
   Core -> Printer : rw (exactly once, no retry)
   alt answer "OK"
-    Core --> MainForm : confirmed
+    Core --> Service : confirmed
   else no answer
-    Core --> MainForm : TempResetUnclearException
+    Core --> Service : TempResetUnclearException
     note right : do not repeat,\nreconnect and check the counter
   end
-  MainForm -> History : entry with raw answer
+  Service -> HistoryRecorder : MaintenanceRecord with raw answer
 end
 @enduml
 ....
