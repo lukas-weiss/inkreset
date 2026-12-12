@@ -39,7 +39,8 @@
   der Datei); nach einer Änderung an `pyproject.toml` neu erzeugen.
   `python/inkreset_epc/_vendor/` nie von Hand ändern (Prüfsummen in `UPSTREAM.md`). Auch hier am echten Drucker
   nur lesen: `status`, `info`, `levels`, Probeläufe ohne `--execute`.
-- Kein Remote einrichten, kein GitHub-Repo anlegen.
+- Remote `origin` ist `lukas-weiss/inkreset` auf GitHub (privat, seit 12.12.2026). Keine weiteren Remotes einrichten,
+  keine GitHub-Repos anlegen; GitHub Pages nur auf ausdrücklichen Wunsch (macht die Seite öffentlich).
 - Architektur: `docs/arc42/` (AsciiDoc, C4-PlantUML aus der PlantUML-Standardbibliothek, kein `!include` aus dem
   Netz). Bei Änderungen an Aufbau, Abläufen oder Entscheidungen das passende Kapitel bzw. einen ADR in Kapitel 9
   nachziehen; bauen und prüfen mit `tools/docs.sh` (Docker).
