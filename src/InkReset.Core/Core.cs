@@ -36,6 +36,15 @@ namespace InkReset
         public WasteCounter[] Counters;
         // Adresse -> Wert, in dieser Reihenfolge schreiben
         public List<KeyValuePair<int, byte>> ResetValues;
+        // Haertung (ADR-020): fest im Code, unabhaengig von jeder Datendatei. Nur diese Adressen darf InkReset schreiben.
+        public int[] WritableAddresses = new int[0];
+        // Kennbytes: werden nie geschrieben, nur gelesen. Liegt ein Wert ausserhalb der erlaubten Menge, passt das Modell
+        // nicht zum Geraet (oder die Firmware ist anders) und es wird nichts geschrieben.
+        public Dictionary<int, byte[]> Signature = new Dictionary<int, byte[]>();
+        // Firmware-Staende, mit denen das Modell am echten Geraet geprueft wurde. Andere: nur lesen und temporaerer Reset.
+        public string[] TestedFirmware = new string[0];
+        // Zaehler ueber diesem Wert gelten als unplausibel (falsches Modell oder falsche Adressen)
+        public double MaxPlausiblePercent = 150;
 
         public static readonly PrinterModel[] Known = new PrinterModel[]
         {
@@ -47,8 +56,11 @@ namespace InkReset
                 WriteKey = "Maribaya",
                 // Zaehler mit 2 Byte. epson_print_conf nimmt 47 bzw. 254 als hoechstes Byte dazu; am echten ET-4800
                 // (XD13Q2, ueber USB gelesen am 12.12.2026) standen dort 01, bei 48/49 = D0 18 (6352 = 100,1 %).
-                // Als drittes Byte waeren das 1132 %. 47 und 254 sind also eher Merker als Zaehler; sie stehen
-                // weiter in den Reset-Werten.
+                // Als drittes Byte waeren das 1132 %. 47 und 254 sind also eher Merker als Zaehler.
+                // Geschrieben werden nur die sechs Zaehler-Bytes (ADR-020). epson_print_conf setzt ausserdem 47, 52, 53,
+                // 254 und 28 auf 0 und 54, 55, 255 auf 94; was diese Bytes bedeuten, ist nicht belegt, deshalb bleiben
+                // sie unangetastet. Ob der Drucker mit genullten Zaehlern allein wieder druckt, ist am echten Geraet
+                // noch nicht geprueft.
                 Counters = new[]
                 {
                     new WasteCounter("Haupt-Tintenkissen", "Main ink pad", new[] { 48, 49 }, 63.46),
@@ -57,9 +69,11 @@ namespace InkReset
                 },
                 ResetValues = new List<KeyValuePair<int, byte>>
                 {
-                    P(48, 0), P(49, 0), P(47, 0), P(52, 0), P(53, 0), P(54, 94), P(50, 0),
-                    P(51, 0), P(55, 94), P(28, 0), P(252, 0), P(253, 0), P(254, 0), P(255, 94),
+                    P(48, 0), P(49, 0), P(50, 0), P(51, 0), P(252, 0), P(253, 0),
                 },
+                WritableAddresses = new[] { 48, 49, 50, 51, 252, 253 },
+                Signature = new Dictionary<int, byte[]> { { 47, new byte[] { 0, 1 } }, { 254, new byte[] { 0, 1 } } },
+                TestedFirmware = new[] { "XD13Q2" },
             },
         };
 
@@ -82,12 +96,31 @@ namespace InkReset
                    description.Equals(name, StringComparison.OrdinalIgnoreCase);
         }
 
-        // Alle Adressen, die gesichert werden muessen, bevor geschrieben wird.
+        // Alle Adressen, die gesichert werden muessen, bevor geschrieben wird: genau die schreibbaren.
         public int[] BackupAddresses()
         {
-            var set = new SortedSet<int>(ResetValues.Select(p => p.Key));
-            foreach (var c in Counters) foreach (var a in c.Addresses) set.Add(a);
-            return set.ToArray();
+            return new SortedSet<int>(WritableAddresses).ToArray();
+        }
+
+        public bool CanWriteTo(int addr)
+        {
+            return Tested && addr >= 0 && addr <= 0xFFFF && WritableAddresses.Contains(addr);
+        }
+
+        // Prueft die eigenen Werte: Reset-Werte und Zaehler nur auf schreibbaren Adressen, Kennbytes nie schreibbar,
+        // Schreibschluessel druckbares ASCII (sonst laeuft b + 1 ueber). null = in Ordnung.
+        public string Problem()
+        {
+            if (!Tested) return null;
+            if (ReadKey == null || ReadKey.Length != 2) return "ReadKey";
+            if (string.IsNullOrEmpty(WriteKey) || WriteKey.Any(c => c < 0x20 || c > 0x7E)) return "WriteKey";
+            if (WritableAddresses.Any(a => a < 0 || a > 0xFFFF) || WritableAddresses.Distinct().Count() != WritableAddresses.Length) return "WritableAddresses";
+            if (ResetValues.Any(p => !WritableAddresses.Contains(p.Key))) return "ResetValues ausserhalb";
+            if (ResetValues.Select(p => p.Key).Distinct().Count() != ResetValues.Count) return "ResetValues doppelt";
+            if (Counters.Any(c => c.Addresses.Any(a => !WritableAddresses.Contains(a)))) return "Counters ausserhalb";
+            if (Signature.Keys.Any(a => WritableAddresses.Contains(a))) return "Signature schreibbar";
+            if (TestedFirmware.Length == 0) return "TestedFirmware";
+            return null;
         }
     }
 
@@ -109,7 +142,8 @@ namespace InkReset
             Description = Snmp.FixedDescription ?? Snmp.GetString(OidModel);
             if (string.IsNullOrEmpty(Description))
                 Description = Snmp.GetString("1.3.6.1.2.1.1.1.0");
-            Model = Snmp.FixedModel ?? PrinterModel.Find(Description);
+            // Erst die getesteten Modelle, sonst die Community-Liste (nur lesen, ADR-019)
+            Model = Snmp.FixedModel ?? PrinterModel.Find(Description) ?? ModelCatalog.Find(Description);
             return Description;
         }
 
@@ -159,10 +193,15 @@ namespace InkReset
 
         public void WriteByte(int addr, byte value)
         {
-            byte[] r = Snmp.Get(WriteOid(addr, value));
+            // Letzte Sperre vor der Leitung: nie ein ungetestetes Modell, nie eine Adresse ausserhalb der festen Liste
+            if (Model == null || !Model.CanWriteTo(addr) || Model.Problem() != null)
+                throw new WriteRefusedException(Lang.T("Adresse ", "Address ") + addr + Lang.T(" darf bei diesem Modell nicht geschrieben werden. Es wurde nichts gesendet.", " must not be written for this model. Nothing was sent."));
+            byte[] r;
+            // Kein automatisches Wiederholen: eine verlorene Antwort ist „unklar“, nicht „nochmal senden“
+            r = Snmp.Get(WriteOid(addr, value), 0);
             LastReply = Reply(r);
             string txt = r == null ? "" : Encoding.ASCII.GetString(r);
-            if (!txt.Contains(":OK;"))
+            if (!Regex.IsMatch(txt, @"\|\|:42:OK;"))
                 throw new WriteNotAppliedException(Lang.T("Schreiben an Adresse ", "Write to address ") + addr + Lang.T(" abgelehnt (Antwort: ", " rejected (reply: ") + Printable(txt) + ").");
             byte back = ReadByte(addr);
             if (back != value)
@@ -319,6 +358,12 @@ namespace InkReset
             }
             return sb.Length == 0 ? "(leer)" : sb.ToString();
         }
+    }
+
+    // InkReset hat den Schreibbefehl nicht gesendet, weil eine Schutzregel greift (ADR-020)
+    public class WriteRefusedException : NotSentException
+    {
+        public WriteRefusedException(string message) : base(message) { }
     }
 
     // Der Drucker hat das Byte nachweislich nicht uebernommen (abgelehnt oder beim Zuruecklesen anders)

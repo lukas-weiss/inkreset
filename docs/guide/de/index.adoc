@@ -95,9 +95,14 @@ Der Haken bei „Probelauf – nichts an den Drucker senden“ ist immer gesetzt
 Drucker verbindest. Solange er gesetzt ist, schickt keine Schaltfläche etwas an den Drucker. InkReset schreibt nur ins
 Protokoll, was es senden würde. Das Protokoll klappst du mit btn:[Einblenden] auf.
 
-Probiere jede Aktion zuerst so aus. Erst wenn du den Haken entfernst, steht dort „Probelauf aus: Der nächste Klick
-sendet wirklich an den Drucker.“ Die Schaltflächen werden dann rot und sagen *JETZT*, zum Beispiel
-btn:[Temporären Reset JETZT ausführen …].
+Jede Aktion musst du zuerst so ausprobieren: Ohne bestandenen Probelauf bleiben die echten Schaltflächen gesperrt.
+Der Probelauf prüft Modell, Firmware, Seriennummer und ob die Zählerstände plausibel sind. Besteht er, ist die Aktion
+für *5 Minuten und genau einmal* freigegeben.
+
+Dann entfernst du den Haken. Dort steht „Probelauf aus: Der nächste Klick sendet wirklich an den Drucker.“ Die
+Schaltflächen werden rot und sagen *JETZT*, zum Beispiel btn:[Temporären Reset JETZT ausführen …]. Direkt vor dem
+Schreiben liest InkReset alles noch einmal. Hat sich seit dem Probelauf etwas geändert, schreibt es nichts. Nach jeder
+echten Aktion ist der Haken wieder gesetzt.
 
 == Die zwei Arten von Reset
 
@@ -128,8 +133,9 @@ So gehst du vor:
 . Meldet InkReset „Reset bestätigt – Drucker eingeschaltet lassen“, kannst du wieder drucken. *Schalte den Drucker
   nicht aus*, solange du ihn brauchst.
 
-Nach einem Versuch bleibt die Schaltfläche gesperrt, bis du auf btn:[Neu verbinden] klickst. So kann kein zweiter Reset
-aus Versehen passieren.
+Den temporären Reset gibt es nur, solange ein Tintenkissen „voll“ meldet. Ist der Reset angekommen, meldet der Drucker
+„nicht voll“, und die Schaltfläche bleibt gesperrt, auch nach btn:[Neu verbinden] oder einem Neustart von InkReset. So
+kann kein zweiter Reset aus Versehen passieren.
 
 === Dauerhafter Reset
 
@@ -140,14 +146,19 @@ den dauerhaften Reset und das Wiederherstellen aus.
 . Verbinden, Probelauf ausprobieren mit btn:[Dauerhafter Reset (Probelauf)]. Das Protokoll zeigt, welche Werte
   sich ändern würden.
 . Haken entfernen, auf das rote btn:[Dauerhaften Reset JETZT ausführen …] klicken und bestätigen.
-. InkReset speichert vorher ein Backup, prüft vor jedem Wert, ob noch derselbe Drucker antwortet, und liest jeden
-  geschriebenen Wert zur Kontrolle zurück. Schließe InkReset währenddessen nicht.
+. InkReset speichert vorher ein Backup und liest es zur Kontrolle zurück, prüft vor jedem Wert, ob noch derselbe Drucker
+  antwortet, und liest jeden geschriebenen Wert zurück. Schließe InkReset währenddessen nicht.
+
+Geschrieben werden nur die Zähler selbst, beim ET-4800 sechs Bytes. Andere Bytes, deren Bedeutung niemand kennt, lässt
+InkReset unangetastet. Ob der Drucker danach ohne weitere Änderungen wieder druckt, ist an einem echten Gerät noch nicht
+geprüft. Den dauerhaften Reset gibt es nur für getestete Modelle mit getesteter Firmware (bisher ET-4800 mit XD13Q2).
 . Bei „Dauerhafter Reset erledigt“: Schalte den Drucker aus und wieder ein und klicke danach auf btn:[Neu verbinden].
 
 === Backup wiederherstellen
 
 Mit btn:[Backup wiederherstellen …] schreibst du die Werte aus einem früheren Backup zurück. InkReset akzeptiert nur
-Backups vom selben Modell mit derselben Seriennummer und zeigt dir vorher jede Änderung.
+Backups vom selben Modell mit derselben Seriennummer und zeigt dir vorher jede Änderung. Auch hier zuerst der
+Probelauf, und zwar mit derselben Datei wie danach.
 
 == Wenn etwas nicht klappt
 

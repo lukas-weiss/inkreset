@@ -21,7 +21,7 @@ XD13Q2).
 [cols="1,2,5",options="header"]
 |===
 | Priority | Goal | Meaning
-| 1 | Protecting the printer | Nothing is sent unintentionally. Every writing action is first a dry run, is confirmed, backed up, checked against the serial number before every byte and read back.
+| 1 | Protecting the printer | Nothing is sent unintentionally. Every writing action needs a passed dry run first (<<adr-020>>), is confirmed, backed up and read back, checked against the serial number before every byte, and only touches fixed addresses of a tested model.
 | 2 | Understandability | German (informal "du") or English, no jargon; every state says what to do next.
 | 3 | No installation | One executable, only what Windows ships with; no third-party DLLs, no installer, nothing is extracted.
 | 4 | Traceability | Every real action is recorded in the history with the raw answer, including failed or unclear ones.

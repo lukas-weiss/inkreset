@@ -87,8 +87,13 @@ The box "Dry run – send nothing to the printer" is always ticked when you star
 printer. While it is ticked, no button sends anything to the printer. InkReset only writes to the log what it would
 send. Open the log with btn:[Show].
 
-Try every action like this first. Only when you untick the box does a line appear: "Dry run off: the next click really
-sends to the printer." The buttons then turn red and say *NOW*, for example btn:[Run temporary reset NOW …].
+You have to try every action like this first: without a passed dry run the real buttons stay locked. The dry run
+checks model, firmware, serial number and whether the counter values are plausible. If it passes, the action is
+unlocked for *5 minutes and exactly once*.
+
+Then untick the box. A line appears: "Dry run off: the next click really sends to the printer." The buttons turn red
+and say *NOW*, for example btn:[Run temporary reset NOW …]. Right before writing InkReset reads everything again. If
+anything has changed since the dry run, it writes nothing. After every real action the box is ticked again.
 
 == The two kinds of reset
 
@@ -119,7 +124,9 @@ How to do it:
 . If InkReset reports "Reset confirmed – leave the printer switched on", you can print again. *Do not switch the
   printer off* as long as you need it.
 
-After one attempt the button stays locked until you click btn:[Reconnect]. This prevents a second reset by accident.
+The temporary reset is only available while an ink pad reports "full". Once the reset has arrived, the printer reports
+"not full" and the button stays locked, also after btn:[Reconnect] or a restart of InkReset. This prevents a second
+reset by accident.
 
 === Permanent reset
 
@@ -129,14 +136,19 @@ reset and the restore.
 
 . Connect, try the dry run with btn:[Permanent reset (dry run)]. The log shows which values would change.
 . Untick the box, click the red btn:[Run permanent reset NOW …] and confirm.
-. InkReset saves a backup first, checks before every value that the same printer still answers, and reads every
-  written value back as a check. Do not close InkReset meanwhile.
+. InkReset saves a backup first and reads it back as a check, checks before every value that the same printer still
+  answers, and reads every written value back. Do not close InkReset meanwhile.
+
+Only the counters themselves are written, six bytes on the ET-4800. Other bytes whose meaning nobody knows stay
+untouched. Whether the printer prints again without further changes has not been checked on a real printer yet. The
+permanent reset is only available for tested models with tested firmware (so far the ET-4800 with XD13Q2).
 . On "Permanent reset done": switch the printer off and on again and then click btn:[Reconnect].
 
 === Restoring a backup
 
 btn:[Restore backup …] writes the values from an earlier backup back. InkReset only accepts backups from the same model
-with the same serial number and shows you every change beforehand.
+with the same serial number and shows you every change beforehand. Here too the dry run comes first, with the same
+file as afterwards.
 
 == If something goes wrong
 

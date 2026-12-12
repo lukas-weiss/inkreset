@@ -24,8 +24,11 @@ The user interface and the in-app help are in **German and English**. The app st
 
 - **Printer selection**: picks up the Epson printers set up in Windows. "Search network" queries every address of the
   local IPv4 networks via SNMP. An IP address can also be entered by hand.
-- **Dry run** is on by default: InkReset then only reads and shows what it would send. With the dry run off, the reset
-  buttons turn red and say "NOW".
+- **Dry run** is on by default: InkReset then only reads and shows what it would send. A real action needs a passed dry
+  run first (ADR-020): it checks model, firmware, serial number, marker bytes and plausible counters and unlocks the
+  real run for 5 minutes, once. Right before the first byte InkReset reads everything again and writes nothing if
+  anything changed. With the dry run off, the reset buttons turn red and say "NOW". Only fixed counter addresses of a
+  tested model are ever written (ET-4800: 48 to 51, 252, 253).
 - **Temporary reset**: Epson's built-in command `rw` (SHA-1 of the serial number). It works even with firmware that
   locks the EEPROM, but it does not change the EEPROM. According to epson_print_conf it only lasts until the printer is
   switched off. Successfully run on the ET-4800 (XD13Q2) on 04 Dec 2026; on that one printer it was still in effect after
@@ -84,7 +87,7 @@ counters readable, temporary and permanent reset work as on the real device, not
 `%TEMP%\InkReset-Simulator`, never to the real data folder. Only together with it, `--no-dry-run` unticks the dry run
 after `--autoconnect`, for screenshots of the red buttons. Example:
 `InkReset.exe --accept-risk --fake-printer --autoconnect --no-dry-run --theme dark`.
-`InkResetProbe.exe <ip>|usb`, `<ip>|usb --info` and `--discover`.
+`InkResetProbe.exe <ip>|usb`, `<ip>|usb --info`, `<ip>|usb --plan` (the mandatory dry run, read-only) and `--discover`.
 
 Device data (serial number, MAC, IP) appears in the log, in the clipboard and in saved info files. It only leaves the
 computer if you pass it on yourself.

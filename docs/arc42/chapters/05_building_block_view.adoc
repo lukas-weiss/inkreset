@@ -57,6 +57,7 @@ Container_Boundary(gui, "InkReset.exe") {
   Component(core, "Core", "Core.cs", "EpsonPrinter, PrinterModel, PrinterStatus, Backup: commands, counters, device check, read-back")
   Component(snmp, "Snmp", "Snmp.cs", "SNMP v1 GET (messages via SharpSnmpLib), deadline and retries, search in the local network")
   Component(winusb, "UsbWinUsb", "UsbWinUsb.cs", "WinUsbPipe, D4Session, WinUsbSnmp: same interface as Snmp, via WinUSB; UsbConnection picks the USB path")
+  Component(guard, "WriteGuard", "WriteGuard.cs", "Mandatory dry run as clearance, checks before the first byte, verified backup, write lock")
   Component(catalog, "ModelCatalog", "ModelCatalog.cs", "Model list from epson_print_conf (embedded JSON), never tested, never for writing")
   Component(history, "History", "History.cs", "DataFolder, history, SQLite via Microsoft.Data.Sqlite")
 }
@@ -68,12 +69,14 @@ Rel(main, history, "writes entries")
 Rel(core, snmp, "OIDs")
 Rel(winusb, snmp, "inherits from")
 Rel(core, catalog, "looks up untested models")
+Rel(main, guard, "dry run, then redeem")
+Rel(guard, core, "reads, checks")
 Rel(snmp, printer, "UDP 161")
 Rel(winusb, printer, "D4", "WinUSB")
 Rel(history, db, "winsqlite3")
 @enduml
 ....
 
-`Core`, `Snmp`, `UsbWinUsb`, `ModelCatalog` and `History` know nothing about the GUI. They form the project `src/InkReset.Core`
+`Core`, `Snmp`, `UsbWinUsb`, `WriteGuard`, `ModelCatalog` and `History` know nothing about the GUI. They form the project `src/InkReset.Core`
 (`net10.0`), which `InkResetProbe.exe` and the unit tests (`tests/InkReset.Tests`) use as well. The model values (counter addresses, reset values, keys) are in `PrinterModel.Known`;
 new models are added there.

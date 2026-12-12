@@ -920,6 +920,8 @@ namespace InkReset
             ShowCard(stateCard, false);
             ShowCard(lockedBanner, false);
             HideResult();
+            clearance = null;
+            tempDryRunSerial = null;
             dryRunBox.Checked = true;      // neues Gerät: wieder mit Probelauf beginnen
             actionText.Text = Messages.ActionText(false);
             ShowHint(false, Lang.T("Noch nicht verbunden", "Not connected yet"), Lang.T("Klicke auf „Verbinden“, um den Zustand dieses Druckers zu lesen.", "Click “Connect” to read the state of this printer."));
@@ -944,13 +946,18 @@ namespace InkReset
 
         void UpdateButtons()
         {
-            bool connected = printer != null && printer.Model != null;
+            bool connected = printer != null && printer.Model != null && printer.Model.Tested;
             connectBtn.Enabled = !busy;
             langBtn.Enabled = !busy && !writing;
             searchBtn.Enabled = !busy && !searching;
             // rw braucht kein bekanntes Modell, nur die Seriennummer. Nach einem Versuch gesperrt bis zum Neu-Verbinden.
-            tempResetBtn.Enabled = !busy && printer != null && status != null && !string.IsNullOrEmpty(status.SerialRaw) && !tempResetSent;
-            fullResetBtn.Enabled = restoreBtn.Enabled = !busy && connected && eepromOk;
+            // Temporaerer Reset nur bei vollem Kissen; echt nur nach Probelauf (ADR-020)
+            bool padFull = WriteGuard.TempResetNeeded(status);
+            string tempLock = Messages.TempResetLocked(printer != null, tempResetSent, status != null && !string.IsNullOrEmpty(status.SerialRaw), padFull, DryRun || TempDryRunValid());
+            tempResetBtn.Enabled = !busy && tempLock == null;
+            // Dauerhafter Reset und Wiederherstellen: echt nur mit Freigabe aus dem Probelauf
+            fullResetBtn.Enabled = !busy && connected && eepromOk && (DryRun || ClearanceFor(WriteKind.FullReset));
+            restoreBtn.Enabled = !busy && connected && eepromOk && (DryRun || ClearanceFor(WriteKind.Restore));
             // Ohne Speicherzugriff gibt es die beiden Aktionen nicht; der Hinweis oben erklaert warum.
             fullResetBtn.Visible = restoreBtn.Visible = connected && eepromOk;
             infoRefreshBtn.Enabled = !busy && printerBox.Text.Trim().Length > 0;
@@ -961,7 +968,10 @@ namespace InkReset
             tempResetBtn.Danger = !DryRun;
             fullResetBtn.Primary = fullResetBtn.Danger = !DryRun;
             dryRunWarn.Visible = !DryRun;
-            buttonsHint.Text = busy || tempResetBtn.Enabled ? "" : Messages.TempResetLocked(printer != null, tempResetSent);
+            var hints = new List<string>();
+            if (!busy && tempLock != null) hints.Add(tempLock);
+            if (!busy && connected && eepromOk && !DryRun && !fullResetBtn.Enabled && !restoreBtn.Enabled && !hints.Contains(Messages.NeedDryRun)) hints.Add(Messages.NeedDryRun);
+            buttonsHint.Text = string.Join("\n", hints);
             buttonsHint.Visible = buttonsHint.Text.Length > 0;
         }
 
@@ -1001,6 +1011,13 @@ namespace InkReset
 
         // IP aus der Auswahl oder aus dem eingetippten Text
         string SelectedHost()
+        {
+            string h = SelectedHostRaw();
+            // Im Simulator-Modus nie ein echter Drucker: Backups liegen dann im Temp-Ordner (ADR-020)
+            return simulator != null && h != SimulatedPrinter.Host ? null : h;
+        }
+
+        string SelectedHostRaw()
         {
             var e = printerBox.SelectedItem as PrinterEntry;
             if (e != null && printerBox.Text == e.ToString()) return e.Ip;
@@ -1139,7 +1156,9 @@ namespace InkReset
             printer = p;
             status = st;
             tempResetSent = false;
-            if (host != connectedHost) dryRunBox.Checked = true;
+            clearance = null;          // jede Freigabe gehoert zu genau einer Verbindung
+            tempDryRunSerial = null;
+            dryRunBox.Checked = true;  // nach jedem Verbinden wieder mit Probelauf beginnen
             connectedHost = host;
             HideResult();
             eepromOk = p.Model != null && eepromError == null;
@@ -1181,6 +1200,13 @@ namespace InkReset
             deviceSub.Text = string.Join("  ·  ", sub);
             ShowCard(stateCard, true);
 
+            if (printer.Model != null && !printer.Model.Tested)
+            {
+                ShowCard(lockedBanner, false);
+                ShowHint(true, Lang.T("Modell nicht getestet", "Model not tested"), Lang.T("Die Speicheradressen für ", "The memory addresses for ") + printer.Model.Name +
+                    Lang.T(" stammen aus der Modell-Liste von epson_print_conf und sind von InkReset nicht geprüft. Die Zähler werden nur angezeigt; geschrieben wird nichts. Getestet ist nur: ", " come from the model list of epson_print_conf and have not been checked by InkReset. The counters are only shown; nothing is written. Tested only: ") +
+                    string.Join(", ", PrinterModel.Known.Select(m => m.Name)) + Lang.T(". Der temporäre Reset ist Epsons eigene Funktion und braucht nur die Seriennummer; er ist hier aber ungetestet.", ". The temporary reset is Epson's own function and only needs the serial number, but it is untested here."));
+            }
             if (printer.Model == null)
             {
                 ShowCard(lockedBanner, false);
@@ -1192,10 +1218,12 @@ namespace InkReset
                     AddPadRow(Lang.T("Tintenkissen ", "Ink pad ") + b.Index, b.StateText, b.State >= 2 ? t.Bad : b.State == 1 ? t.Warn : t.Good,
                         b.ResetCount > 0 ? Lang.T("bisher ", "so far ") + MaintenanceBox.ResetsText(b.ResetCount) : "");
             foreach (var l in lastLevels)
-                AddPadRow(l.Item1, l.Item2.ToString("0.0") + " %", l.Item2 >= 100 ? t.Bad : l.Item2 >= 90 ? t.Warn : t.Good, Lang.T("laut Speicher", "according to memory"));
+                AddPadRow(l.Item1, l.Item2.ToString("0.0") + " %", l.Item2 >= 100 ? t.Bad : l.Item2 >= 90 ? t.Warn : t.Good,
+                          printer.Model != null && printer.Model.Tested ? Lang.T("laut Speicher", "according to memory") : Lang.T("laut Speicher, Adressen ungeprüft", "according to memory, addresses unchecked"));
             padsTable.ResumeLayout();
-            ShowCard(lockedBanner, printer.Model != null && !eepromOk);
-            actionText.Text = Messages.ActionText(printer.Model != null && eepromOk);
+            bool tested = printer.Model != null && printer.Model.Tested;
+            ShowCard(lockedBanner, tested && !eepromOk);
+            actionText.Text = Messages.ActionText(tested && eepromOk);
         }
 
         void AddPadRow(string name, string value, Color color, string extra)
@@ -1214,11 +1242,25 @@ namespace InkReset
 
         // ------------------------------------------------------------ Temporärer Reset (rw)
 
+        // Probelauf des temporaeren Resets: gilt fuer diese Seriennummer 5 Minuten (ADR-020)
+        string tempDryRunSerial;
+        DateTime tempDryRunUtc;
+
+        bool TempDryRunValid()
+        {
+            return status != null && tempDryRunSerial != null && tempDryRunSerial == status.SerialRaw && DateTime.UtcNow - tempDryRunUtc <= WriteClearance.Lifetime;
+        }
+
         async Task TempResetAsync()
         {
             if (busy || printer == null || status == null || tempResetSent) return;
             bool dry = DryRun;
             string serial = status.SerialRaw, shown = status.Serial;
+            if (!WriteGuard.TempResetNeeded(status))
+            {
+                ShowHint(true, Lang.T("Temporärer Reset nicht nötig", "Temporary reset not needed"), Messages.TempResetLocked(true, false, true, false));
+                return;
+            }
             if (dry)
             {
                 byte[] payload = printer.TempResetPayload(serial);
@@ -1226,37 +1268,55 @@ namespace InkReset
                 Log(Lang.T("  Befehl „rw“ mit Modus 01 00 und SHA-1 der Seriennummer ", "  Command “rw” with mode 01 00 and SHA-1 of serial number ") + shown);
                 Log(Lang.T("  Daten: ", "  Data: ") + BitConverter.ToString(payload).Replace("-", " "));
                 Log(Lang.T("  Es wurde nichts gesendet.", "  Nothing was sent."));
+                tempDryRunSerial = serial;
+                tempDryRunUtc = DateTime.UtcNow;
                 ShowResult(Lang.T("Probelauf beendet – nichts gesendet", "Dry run finished – nothing sent"), Lang.T("Der temporäre Reset würde den Befehl „rw“ mit der Seriennummer ", "The temporary reset would send the command “rw” with serial number ") + shown +
-                    Lang.T(" an ", " to ") + printer.Snmp.Target + Lang.T(" senden. Zum Ausführen den Haken bei „Probelauf“ entfernen und die Schaltfläche erneut drücken. Details stehen im Protokoll.", ". To run it, untick “Dry run” and press the button again. Details are in the log."));
+                    Lang.T(" an ", " to ") + printer.Snmp.Target + Lang.T(" senden. Zum Ausführen den Haken bei „Probelauf“ entfernen und die Schaltfläche erneut drücken; das geht in den nächsten 5 Minuten. Details stehen im Protokoll.", ". To run it, untick “Dry run” and press the button again within the next 5 minutes. Details are in the log."));
+                UpdateButtons();
                 return;
             }
-            string untested = printer.Model == null ? Lang.T("Achtung: Dieses Modell ist mit InkReset nicht getestet.\n\n", "Caution: this model has not been tested with InkReset.\n\n") : "";
+            if (!TempDryRunValid()) { AskForDryRun(); return; }
+            string untested = printer.Model == null || !printer.Model.Tested ? Lang.T("Achtung: Dieses Modell ist mit InkReset nicht getestet.\n\n", "Caution: this model has not been tested with InkReset.\n\n") : "";
             if (!Confirm(untested + Lang.T("Epsons eingebauten temporären Reset jetzt ausführen?\n\n", "Run Epson's built-in temporary reset now?\n\n") + Messages.TargetText(printer, status, lastFirmware) + "\n\n" +
                          Lang.T("Der Drucker druckt danach wieder, laut epson_print_conf bis er ausgeschaltet wird. Epson begrenzt eventuell, wie oft das geht.\n\n", "The printer then prints again, according to epson_print_conf until it is switched off. Epson may limit how often this works.\n\n") +
                          Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."))) return;
+            if (!TempDryRunValid()) { AskForDryRun(); return; }   // der Dialog kann lange offen gewesen sein
+            tempDryRunSerial = null;   // verbraucht
             int before = status.Boxes.Sum(b => Math.Max(0, b.ResetCount));
             var target = printer;
             PrinterStatus after = null, ignored;
             string beforeText = null, afterText = null;
             bool sent = false, withCounters = eepromOk;
             tempResetSent = true;   // auch bei Fehler oder unklarem Ausgang nicht direkt erneut senden
-            bool ok = await Run(Lang.T("Temporärer Reset", "Temporary reset"), () =>
+            writing = true;
+            bool ok;
+            try
             {
-                beforeText = Snapshot(target, withCounters, out ignored);   // vor der Geraetepruefung: kein Abstand zum Senden
-                target.CheckSameDevice(serial);
-                Log(Lang.T("Sende temporären Reset (einmalig, ohne Wiederholung) …", "Sending temporary reset (once, no retry) …"));
-                sent = true;
-                bool unclear = false;
-                try
+                ok = await Run(Lang.T("Temporärer Reset", "Temporary reset"), () =>
                 {
-                    target.TempReset(serial);
-                    Log(Lang.T("Der Drucker hat den Reset bestätigt.", "The printer confirmed the reset."));
-                }
-                catch (TempResetUnclearException) { unclear = true; throw; }
-                // Nach „keine Antwort“ nicht noch einmal warten: die Meldung „unklar, nicht wiederholen“ soll sofort kommen
-                finally { afterText = unclear ? Lang.T("Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand.", "Not read: the printer did not answer. After “Reconnect” the overview shows the current state.") : Snapshot(target, withCounters, out after); }
-                if (after == null) Log(Lang.T("Status danach nicht lesbar.", "Status afterwards not readable."));
-            });
+                    using (WriteLock.Enter())
+                    {
+                        beforeText = Snapshot(target, withCounters, out ignored);   // vor der Geraetepruefung: kein Abstand zum Senden
+                        // Unmittelbar vor dem Senden: noch ein volles Kissen? Sonst ist ein Reset schon angekommen.
+                        if (!WriteGuard.TempResetNeeded(target.ReadStatus()))
+                            throw new WriteRefusedException(Messages.TempResetLocked(true, false, true, false) + Lang.T(" Es wurde nichts gesendet.", " Nothing was sent."));
+                        target.CheckSameDevice(serial);
+                        Log(Lang.T("Sende temporären Reset (einmalig, ohne Wiederholung) …", "Sending temporary reset (once, no retry) …"));
+                        sent = true;
+                        bool unclear = false;
+                        try
+                        {
+                            target.TempReset(serial);
+                            Log(Lang.T("Der Drucker hat den Reset bestätigt.", "The printer confirmed the reset."));
+                        }
+                        catch (TempResetUnclearException) { unclear = true; throw; }
+                        // Nach „keine Antwort“ nicht noch einmal warten: die Meldung „unklar, nicht wiederholen“ soll sofort kommen
+                        finally { afterText = unclear ? Lang.T("Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand.", "Not read: the printer did not answer. After “Reconnect” the overview shows the current state.") : Snapshot(target, withCounters, out after); }
+                        if (after == null) Log(Lang.T("Status danach nicht lesbar.", "Status afterwards not readable."));
+                    }
+                });
+            }
+            finally { writing = false; dryRunBox.Checked = true; }
             UpdateButtons();
             string addr = target.Snmp.Target, dev = target.Description, answer = sent ? target.LastReply ?? Lang.T("(keine)", "(none)") : Lang.T("(nicht gesendet)", "(not sent)");
             if (!ok)
@@ -1281,65 +1341,128 @@ namespace InkReset
                 Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."));
         }
 
-        // ------------------------------------------------------------ Dauerhafter Reset (EEPROM)
+        // Echter Lauf ohne gueltigen Probelauf: Probelauf wieder einschalten und erklaeren
+        void AskForDryRun()
+        {
+            dryRunBox.Checked = true;
+            ShowHint(true, Lang.T("Zuerst Probelauf", "Dry run first"), Messages.NeedDryRun);
+            UpdateButtons();
+        }
+
+        // ------------------------------------------------------------ Dauerhafter Reset und Wiederherstellen (EEPROM)
+
+        // Freigabe aus dem letzten bestandenen Probelauf (ADR-020); null = keine
+        WriteClearance clearance;
+
+        bool ClearanceFor(WriteKind kind)
+        {
+            return clearance != null && clearance.Kind == kind && !clearance.Used && !clearance.Expired(DateTime.UtcNow) && printer != null && clearance.Matches(printer, kind, clearance.SourceHash, DateTime.UtcNow);
+        }
+
+        void LogPlan(string title, WriteClearance c)
+        {
+            Log(title + ", " + c.Plan.Count + Lang.T(" Bytes ändern sich:", " bytes change:"));
+            foreach (var kv in c.Current)
+            {
+                var w = c.Plan.FirstOrDefault(t => t.Item1 == kv.Key);
+                Log(w == null ? string.Format(Lang.T("  Adresse {0,4}: {1,3} (unverändert)", "  Address {0,4}: {1,3} (unchanged)"), kv.Key, kv.Value)
+                              : string.Format(Lang.T("  Adresse {0,4}: jetzt {1,3}, würde {2,3} schreiben", "  Address {0,4}: now {1,3}, would write {2,3}"), w.Item1, w.Item3, w.Item2));
+            }
+            foreach (var kv in c.SignatureValues) Log(string.Format(Lang.T("  Kennbyte {0,4}: {1,3} (wird nie geschrieben)", "  Marker byte {0,4}: {1,3} (never written)"), kv.Key, kv.Value));
+            Log(Lang.T("  Freigabe ", "  Clearance ") + c.Id + Lang.T(", gültig 5 Minuten. Es wurde nichts geschrieben.", ", valid for 5 minutes. Nothing was written."));
+        }
+
+        static string PlanText(WriteClearance c)
+        {
+            return string.Join("\n", c.Plan.Select(w => string.Format(Lang.T("  Adresse {0}: {1} → {2}", "  Address {0}: {1} → {2}"), w.Item1, w.Item3, w.Item2)));
+        }
+
+        // Probelauf fuer beide Aktionen: liest, prueft und haelt die Freigabe fest
+        async Task<bool> DryRunWrite(EpsonPrinter target, WriteKind kind, IDictionary<int, byte> targets, string file, string title)
+        {
+            WriteClearance c = null;
+            clearance = null;
+            bool ok = await Run(title, () => { c = WriteGuard.DryRun(target, kind, targets, file); });
+            if (!ok || c == null || target != printer) { UpdateButtons(); return false; }
+            LogPlan(title, c);
+            if (c.Plan.Count == 0)
+            {
+                ShowResult(Lang.T("Nichts zu tun", "Nothing to do"), kind == WriteKind.FullReset ? Lang.T("Die Zähler stehen schon auf null.", "The counters are already at zero.") : Lang.T("Der Speicher enthält bereits die Werte aus dem Backup.", "The memory already holds the values from the backup."));
+                UpdateButtons();
+                return false;
+            }
+            clearance = c;
+            ShowResult(Lang.T("Probelauf bestanden – nichts geschrieben", "Dry run passed – nothing written"), Messages.DryRunPassed(c.Plan.Count));
+            UpdateButtons();
+            return true;
+        }
+
+        // Echter Lauf mit Freigabe: Sperre, Zustand vorher, Freigabe einloesen (alles neu lesen), Backup mit Zuruecklesen,
+        // dann Byte fuer Byte. Liefert (ok, Backup-Datei).
+        async Task<Tuple<bool, string>> WriteWithClearance(EpsonPrinter target, WriteClearance c, WriteKind kind, string sourceHash, string serial, string reason,
+                                                           List<string> replies, Action<string, string> texts)
+        {
+            string beforeText = null, afterText = null, backupFile = null;
+            PrinterStatus ignored;
+            bool withCounters = eepromOk;
+            clearance = null;   // verbraucht, egal wie es ausgeht
+            writing = true;
+            bool ok;
+            try
+            {
+                ok = await Run(kind == WriteKind.FullReset ? Lang.T("Dauerhafter Reset", "Permanent reset") : Lang.T("Wiederherstellen", "Restore"), () =>
+                {
+                    using (WriteLock.Enter())
+                    {
+                        beforeText = Snapshot(target, withCounters, out ignored);
+                        WriteGuard.Redeem(target, c, kind, sourceHash, DateTime.UtcNow);
+                        backupFile = VerifiedBackup.Save(DataFolder.ForWriting(), target, serial, c.Current, reason);
+                        Log(Lang.T("Backup gespeichert und zurückgelesen: ", "Backup saved and read back: ") + backupFile);
+                        bool unclear = false;
+                        try { WriteAll(target, c.SerialRaw, c.Plan, backupFile, replies); }
+                        catch (WriteUnclearException) { unclear = true; throw; }
+                        finally { afterText = unclear ? Lang.T("Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand.", "Not read: the printer did not answer. After “Reconnect” the overview shows the current state.") : Snapshot(target, withCounters, out ignored); }
+                        Log(Lang.T("Fertig.", "Done."));
+                    }
+                });
+            }
+            finally { writing = false; dryRunBox.Checked = true; }
+            texts(beforeText, afterText);
+            return Tuple.Create(ok, backupFile);
+        }
 
         async Task FullResetAsync()
         {
-            if (busy || printer == null || printer.Model == null || status == null) return;
-            bool dry = DryRun;
-            string serial = status.Serial, serialRaw = status.SerialRaw;
+            if (busy || printer == null || printer.Model == null || !printer.Model.Tested || status == null) return;
             var target = printer;   // Ziel festhalten: ein Neu-Verbinden aendert es nicht mehr
-            if (!dry && !Confirm(Lang.T("Den dauerhaften Reset jetzt ausführen? Die Zähler im Speicher des Druckers werden auf null gesetzt.\n\n", "Run the permanent reset now? The counters in the printer's memory are set to zero.\n\n") + Messages.TargetText(printer, status, lastFirmware) + "\n\n" +
-                                 Lang.T("Vorher wird automatisch ein Backup in ", "A backup is saved automatically to ") + DataFolder.ForReading() + Lang.T(" gespeichert.\n\n", " first.\n\n") +
-                                 Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."))) return;
-            if (target != printer) return;
-            writing = !dry;
-            bool ok;
-            string beforeText = null, afterText = null, backupName = null;
-            PrinterStatus ignored;
-            bool withCounters = eepromOk;
+            var targets = target.Model.ResetValues.ToDictionary(kv => kv.Key, kv => kv.Value);
+            if (DryRun) { await DryRunWrite(target, WriteKind.FullReset, targets, null, Lang.T("PROBELAUF dauerhafter Reset", "DRY RUN permanent reset")); return; }
+            var c = clearance;
+            if (c == null || !c.Matches(target, WriteKind.FullReset, null, DateTime.UtcNow)) { AskForDryRun(); return; }
+            string serial = status.Serial;
+            if (!Confirm(Lang.T("Den dauerhaften Reset jetzt ausführen? Die Zähler im Speicher des Druckers werden auf null gesetzt.\n\n", "Run the permanent reset now? The counters in the printer's memory are set to zero.\n\n") + Messages.TargetText(printer, status, lastFirmware) +
+                         Lang.T("\n\nÄnderungen:\n", "\n\nChanges:\n") + PlanText(c) + Lang.T("\n\nFreigabe aus dem Probelauf: ", "\n\nClearance from the dry run: ") + c.Id + "\n\n" +
+                         Lang.T("Vorher wird automatisch ein Backup in ", "A backup is saved automatically to ") + DataFolder.ForReading() + Lang.T(" gespeichert und zurückgelesen.\n\n", " and read back first.\n\n") +
+                         Lang.T("Das Kissen bleibt voll: bitte tauschen oder einen externen Abfluss legen.", "The pad stays full: please replace it or fit an external drain."))) return;
+            if (target != printer || !c.Matches(target, WriteKind.FullReset, null, DateTime.UtcNow)) { AskForDryRun(); return; }
             var replies = new List<string>();
-            try
-            {
-                ok = await Run(Lang.T("Dauerhafter Reset", "Permanent reset"), () =>
-                {
-                    var model = target.Model;
-                    if (!dry) { beforeText = Snapshot(target, withCounters, out ignored); target.CheckSameDevice(serialRaw); }
-                    var current = new Dictionary<int, byte>();
-                    foreach (int a in model.BackupAddresses()) current[a] = target.ReadByte(a);
-                    if (dry)
-                    {
-                        Log(Lang.T("PROBELAUF dauerhafter Reset, ", "DRY RUN permanent reset, ") + model.ResetValues.Count + Lang.T(" Bytes:", " bytes:"));
-                        foreach (var kv in model.ResetValues)
-                            Log(string.Format(Lang.T("  Adresse {0,4}: jetzt {1,3}, würde {2,3} schreiben{3}", "  Address {0,4}: now {1,3}, would write {2,3}{3}"), kv.Key, current[kv.Key], kv.Value, current[kv.Key] == kv.Value ? Lang.T(" (unverändert)", " (unchanged)") : ""));
-                        Log(Lang.T("  Es wurde nichts geschrieben.", "  Nothing was written."));
-                        return;
-                    }
-                    string file = Backup.Save(DataFolder.ForWriting(), target, serial, current, Lang.T("vor dauerhaftem Reset", "before permanent reset"));
-                    backupName = Path.GetFileName(file);
-                    Log(Lang.T("Backup gespeichert: ", "Backup saved: ") + file);
-                    bool unclear = false;
-                    try { WriteAll(target, serialRaw, model.ResetValues.Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList(), file, replies); }
-                    catch (WriteUnclearException) { unclear = true; throw; }
-                    finally { afterText = unclear ? Lang.T("Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand.", "Not read: the printer did not answer. After “Reconnect” the overview shows the current state.") : Snapshot(target, withCounters, out ignored); }
-                    Log(Lang.T("Fertig.", "Done."));
-                });
-            }
-            finally { writing = false; }
-            if (ok && dry) ShowResult(Lang.T("Probelauf beendet – nichts geschrieben", "Dry run finished – nothing written"), Lang.T("Im Protokoll steht, welche Bytes der dauerhafte Reset ändern würde. Zum Ausführen den Haken bei „Probelauf“ entfernen.", "The log shows which bytes the permanent reset would change. To run it, untick “Dry run”."));
-            if (!dry) await RecordHistory(History.FullReset, ok ? History.Done : lastException is WriteUnclearException ? History.Unclear : History.Failed,
-                                    target.Description, target.Snmp.Target, serial,
-                                    ok ? target.Model.ResetValues.Count + Lang.T(" Bytes geschrieben und zurückgelesen, Backup vorher: ", " bytes written and read back, backup before: ") + backupName : lastError,
-                                    string.Join("\n", replies), beforeText, afterText);
-            if (!dry) await RefreshAfterWrite(target);
-            if (ok && !dry) ShowResult(Lang.T("Dauerhafter Reset erledigt", "Permanent reset done"), Lang.T("Schalte den Drucker jetzt aus und wieder ein und klicke danach auf „Neu verbinden“.", "Now switch the printer off and on again, then click “Reconnect”."));
+            string beforeText = null, afterText = null;
+            var r = await WriteWithClearance(target, c, WriteKind.FullReset, null, serial, Lang.T("vor dauerhaftem Reset", "before permanent reset"), replies, (b, a) => { beforeText = b; afterText = a; });
+            bool ok = r.Item1;
+            await RecordHistory(History.FullReset, ok ? History.Done : lastException is WriteUnclearException ? History.Unclear : History.Failed,
+                                target.Description, target.Snmp.Target, serial,
+                                (ok ? c.Plan.Count + Lang.T(" Bytes geschrieben und zurückgelesen, Backup vorher: ", " bytes written and read back, backup before: ") + Path.GetFileName(r.Item2) : lastError) +
+                                Lang.T(" (Freigabe ", " (clearance ") + c.Id + ")",
+                                string.Join("\n", replies), beforeText, afterText);
+            await RefreshAfterWrite(target);
+            if (ok) ShowResult(Lang.T("Dauerhafter Reset erledigt", "Permanent reset done"), Lang.T("Schalte den Drucker jetzt aus und wieder ein und klicke danach auf „Neu verbinden“.", "Now switch the printer off and on again, then click “Reconnect”."));
         }
 
         async Task RestoreAsync()
         {
-            if (busy || printer == null || printer.Model == null || status == null) return;
+            if (busy || printer == null || printer.Model == null || !printer.Model.Tested || status == null) return;
             var target = printer;
-            string serial = status.Serial, serialRaw = status.SerialRaw;
+            string serial = status.Serial;
             string file;
             using (var dlg = new OpenFileDialog { InitialDirectory = DataFolder.ForReading(), Filter = Lang.T("InkReset-Backup (*.txt)|*.txt", "InkReset backup (*.txt)|*.txt"), Title = Lang.T("Backup auswählen", "Choose backup") })
             {
@@ -1347,7 +1470,8 @@ namespace InkReset
                 file = dlg.FileName;
             }
             Backup.Data data;
-            try { data = Backup.Load(file, target.Model.BackupAddresses()); }
+            string hash;
+            try { data = Backup.Load(file, target.Model.BackupAddresses()); hash = WriteGuard.FileHash(file); }
             catch (Exception ex) { Log(Lang.T("Backup nicht verwendbar: ", "Backup not usable: ") + ex.Message); ShowHint(true, Lang.T("Backup nicht verwendbar", "Backup not usable"), ex.Message); return; }
             string problem = data.Model != target.Model.Name ? Lang.T("Das Backup gehört zu Modell ", "The backup belongs to model ") + (data.Model ?? "?") + Lang.T(", verbunden ist ", ", connected is ") + target.Model.Name + "."
                            : data.Serial != serial ? Lang.T("Das Backup stammt von einem anderen Gerät (Seriennummer ", "The backup comes from a different device (serial number ") + (data.Serial ?? "?") + Lang.T(", verbunden ist ", ", connected is ") + (serial ?? "?") + ")."
@@ -1358,51 +1482,35 @@ namespace InkReset
                 ShowHint(true, Lang.T("Backup passt nicht", "Backup does not match"), problem + Lang.T(" Es wurde nichts geschrieben.", " Nothing was written."));
                 return;
             }
-
-            // Erst lesen, was jetzt im Speicher steht, damit Bestaetigung und Probelauf die echten Aenderungen zeigen
-            var current = new Dictionary<int, byte>();
-            if (!await Run(Lang.T("Backup prüfen", "Check backup"), () => { foreach (var a in data.Values.Keys) current[a] = target.ReadByte(a); })) return;
-            var changes = data.Values.Where(kv => current[kv.Key] != kv.Value).Select(kv => Tuple.Create(kv.Key, kv.Value, current[kv.Key])).ToList();
-            bool dry = DryRun;
-            Log((dry ? Lang.T("PROBELAUF ", "DRY RUN ") : "") + Lang.T("Wiederherstellen aus ", "Restore from ") + Path.GetFileName(file) + ": " + changes.Count + Lang.T(" von ", " of ") + data.Values.Count + Lang.T(" Bytes ändern sich.", " bytes change."));
-            foreach (var c in changes) Log(string.Format(Lang.T("  Adresse {0,4}: jetzt {1,3}, Backup {2,3}", "  Address {0,4}: now {1,3}, backup {2,3}"), c.Item1, c.Item3, c.Item2));
-            if (changes.Count == 0) { Log(Lang.T("  Nichts zu tun.", "  Nothing to do.")); ShowResult(Lang.T("Nichts zu tun", "Nothing to do"), Lang.T("Der Speicher enthält bereits die Werte aus dem Backup.", "The memory already holds the values from the backup.")); return; }
-            if (dry) { Log(Lang.T("  Es wurde nichts geschrieben.", "  Nothing was written.")); ShowResult(Lang.T("Probelauf beendet – nichts geschrieben", "Dry run finished – nothing written"), changes.Count + Lang.T(" Bytes würden sich ändern, Details im Protokoll.", " bytes would change, details in the log.")); return; }
-            // Die Aenderungen stehen im Dialog selbst, nicht nur im eingeklappten Protokoll
-            string list = string.Join("\n", changes.Select(c => string.Format(Lang.T("  Adresse {0}: {1} → {2}", "  Address {0}: {1} → {2}"), c.Item1, c.Item3, c.Item2)));
-            if (!Confirm(Lang.T("Backup ", "Write backup ") + Path.GetFileName(file) + Lang.T(" zurückschreiben?\n\n", " back?\n\n") + Messages.TargetText(printer, status, lastFirmware) + Lang.T("\n\nÄnderungen:\n", "\n\nChanges:\n") + list +
-                         Lang.T("\n\nDer jetzige Stand wird vorher gesichert.", "\n\nThe current state is saved first."))) return;
-            if (target != printer) return;
-            writing = true;
-            bool ok;
-            string beforeText = null, afterText = null, snapName = null;
-            PrinterStatus ignored;
-            bool withCounters = eepromOk;
-            var replies = new List<string>();
-            try
+            if (DryRun)
             {
-                ok = await Run(Lang.T("Wiederherstellen", "Restore"), () =>
-                {
-                    beforeText = Snapshot(target, withCounters, out ignored);
-                    target.CheckSameDevice(serialRaw);
-                    // Hat sich seit der Bestaetigung etwas geaendert (z.B. durch Drucken), lieber abbrechen
-                    foreach (var a in current.Keys.ToList())
-                        if (target.ReadByte(a) != current[a])
-                            throw new IOException(Lang.T("Der Speicher hat sich seit der Prüfung geändert (Adresse ", "The memory has changed since the check (address ") + a + Lang.T("). Es wurde nichts geschrieben. Bitte erneut versuchen.", "). Nothing was written. Please try again."));
-                    string snap = Backup.Save(DataFolder.ForWriting(), target, serial, current, Lang.T("vor Wiederherstellung von ", "before restoring ") + Path.GetFileName(file));
-                    snapName = Path.GetFileName(snap);
-                    Log(Lang.T("Jetziger Stand gesichert: ", "Current state saved: ") + snap);
-                    bool unclear = false;
-                    try { WriteAll(target, serialRaw, changes, snap, replies); }
-                    catch (WriteUnclearException) { unclear = true; throw; }
-                    finally { afterText = unclear ? Lang.T("Nicht gelesen: Der Drucker hat nicht geantwortet. Nach „Neu verbinden“ zeigt die Übersicht den aktuellen Stand.", "Not read: the printer did not answer. After “Reconnect” the overview shows the current state.") : Snapshot(target, withCounters, out ignored); }
-                    Log(Lang.T("Backup wiederhergestellt.", "Backup restored."));
-                });
+                await DryRunWrite(target, WriteKind.Restore, data.Values, file, Lang.T("PROBELAUF Wiederherstellen aus ", "DRY RUN restore from ") + Path.GetFileName(file));
+                return;
             }
-            finally { writing = false; }
+            var c = clearance;
+            if (c == null || !c.Matches(target, WriteKind.Restore, hash, DateTime.UtcNow))
+            {
+                if (c != null && c.Kind == WriteKind.Restore && c.SourceHash != hash)
+                {
+                    dryRunBox.Checked = true;
+                    ShowHint(true, Lang.T("Andere Datei als im Probelauf", "Different file than in the dry run"), Lang.T("Der Probelauf wurde mit einer anderen Backup-Datei gemacht. Mach den Probelauf mit dieser Datei.", "The dry run was done with a different backup file. Do the dry run with this file."));
+                    UpdateButtons();
+                }
+                else AskForDryRun();
+                return;
+            }
+            // Die Aenderungen stehen im Dialog selbst, nicht nur im eingeklappten Protokoll
+            if (!Confirm(Lang.T("Backup ", "Write backup ") + Path.GetFileName(file) + Lang.T(" zurückschreiben?\n\n", " back?\n\n") + Messages.TargetText(printer, status, lastFirmware) + Lang.T("\n\nÄnderungen:\n", "\n\nChanges:\n") + PlanText(c) +
+                         Lang.T("\n\nFreigabe aus dem Probelauf: ", "\n\nClearance from the dry run: ") + c.Id + Lang.T("\n\nDer jetzige Stand wird vorher gesichert und zurückgelesen.", "\n\nThe current state is saved and read back first."))) return;
+            if (target != printer || !c.Matches(target, WriteKind.Restore, hash, DateTime.UtcNow)) { AskForDryRun(); return; }
+            var replies = new List<string>();
+            string beforeText = null, afterText = null;
+            var r = await WriteWithClearance(target, c, WriteKind.Restore, hash, serial, Lang.T("vor Wiederherstellung von ", "before restoring ") + Path.GetFileName(file), replies, (b, a) => { beforeText = b; afterText = a; });
+            bool ok = r.Item1;
             await RecordHistory(History.Restored, ok ? History.Done : lastException is WriteUnclearException ? History.Unclear : History.Failed,
                           target.Description, target.Snmp.Target, serial,
-                          ok ? changes.Count + Lang.T(" Bytes aus ", " bytes from ") + Path.GetFileName(file) + Lang.T(" geschrieben und zurückgelesen, Stand vorher: ", " written and read back, state before: ") + snapName : lastError,
+                          (ok ? c.Plan.Count + Lang.T(" Bytes aus ", " bytes from ") + Path.GetFileName(file) + Lang.T(" geschrieben und zurückgelesen, Stand vorher: ", " written and read back, state before: ") + Path.GetFileName(r.Item2) : lastError) +
+                          Lang.T(" (Freigabe ", " (clearance ") + c.Id + ")",
                           string.Join("\n", replies), beforeText, afterText);
             await RefreshAfterWrite(target);
             if (ok) ShowResult(Lang.T("Backup wiederhergestellt", "Backup restored"), Lang.T("Schalte den Drucker aus und wieder ein und klicke danach auf „Neu verbinden“.", "Switch the printer off and on again, then click “Reconnect”."));
@@ -1471,7 +1579,7 @@ namespace InkReset
                 }
                 string msg = ex.Message + Lang.T("\n\nAbgebrochen nach ", "\n\nCancelled after ") + done + Lang.T(" von ", " of ") + writes.Count + Lang.T(" Bytes.", " bytes.") + next +
                              Lang.T(" Den vorherigen Stand kannst du mit „Backup wiederherstellen“ und der Datei ", " You can write the previous state back with “Restore backup” and the file ") + Path.GetFileName(backupFile) + Lang.T(" zurückschreiben.", ".");
-                if (sending && !(ex is WriteNotAppliedException)) throw new WriteUnclearException(msg, ex);
+                if (sending && !(ex is WriteNotAppliedException) && !(ex is NotSentException)) throw new WriteUnclearException(msg, ex);
                 throw new IOException(msg, ex);
             }
         }

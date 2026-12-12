@@ -9,6 +9,7 @@
 skinparam shadowing false
 actor User
 participant MainForm
+participant WriteGuard
 participant "EpsonPrinter\n(Core)" as Core
 participant Backup
 participant History
@@ -16,15 +17,20 @@ participant Printer
 
 User -> MainForm : "Dauerhafter Reset" (permanent reset)
 alt dry run on (default)
-  MainForm -> Core : read current values
-  Core -> Printer : read EEPROM
+  MainForm -> WriteGuard : DryRun
+  WriteGuard -> Printer : read firmware, status, marker bytes, writable addresses
+  WriteGuard --> MainForm : clearance (plan, values, 5 minutes, once)\nor refusal with reason
   MainForm -> User : log: which bytes would change
-else dry run off
-  MainForm -> User : confirmation with target and serial number
+else dry run off, without valid clearance
+  MainForm -> User : "do a dry run first", dry run ticked again
+else dry run off, with clearance
+  MainForm -> User : confirmation with target, serial number, changes, clearance
   User -> MainForm : yes
-  MainForm -> Core : state before, device check
-  MainForm -> Backup : save values (file)
-  loop for each byte
+  MainForm -> WriteGuard : Redeem (write lock taken)
+  WriteGuard -> Printer : read everything again
+  note right : any difference:\nnothing is written
+  MainForm -> Backup : save, read back, compare
+  loop for each byte of the plan
     MainForm -> Core : CheckSameDevice(serial number)
     Core -> Printer : read status block
     MainForm -> Core : WriteByte(address, value)
@@ -33,8 +39,9 @@ else dry run off
     note right : abort on rejection,\nwrong value or\nmissing answer ("unclear")
   end
   MainForm -> Core : state after
-  MainForm -> History : entry (done / failed / unclear)
+  MainForm -> History : entry (done / failed / unclear, with clearance)
   MainForm -> User : switch the printer off and on
+  MainForm -> MainForm : dry run ticked again
 end
 @enduml
 ....
@@ -52,10 +59,12 @@ participant History
 participant Printer
 
 User -> MainForm : „Temporären Reset ausführen“ (run temporary reset)
+note over MainForm : only while a pad reports "full"
 alt dry run on
   MainForm -> User : log: command rw, SHA-1 of the serial number, nothing sent
-else dry run off
+else dry run off (within 5 minutes of the dry run)
   MainForm -> User : confirmation
+  MainForm -> Core : read status: still a full pad?
   MainForm -> Core : CheckSameDevice
   MainForm -> Core : TempReset(serial number)
   Core -> Printer : rw (exactly once, no retry)
@@ -71,7 +80,8 @@ end
 ....
 
 Why no retry: the firmware counts temporary resets and limits them. If only the answer got lost, an automatic retry
-would use up a second reset.
+would use up a second reset. Why only with a full pad: a reset that arrived turns the pad to "not full", so the button
+stays locked even after "Reconnect" or a restart of InkReset (<<adr-020>>).
 
 On the wire (Wi-Fi/LAN): one SNMP v1 GET to UDP port 161, community `public`. The Epson command travels inside the OID:
 Epson's control prefix `1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1`, then `r`, `w`, the payload length (two bytes) and the
