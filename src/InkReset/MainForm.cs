@@ -1099,7 +1099,7 @@ namespace InkReset
         {
             if (busy) return;
             string host = SelectedHost();
-            if (host == null) { ShowHint(true, Lang.T("Kein Drucker gewählt", "No printer chosen"), Lang.T("Bitte oben einen Drucker auswählen oder eine IP-Adresse eintragen, z. B. 192.168.178.37.", "Please choose a printer above or type an IP address, e.g. 192.168.178.37.")); return; }
+            if (host == null) { ShowHint(true, Lang.T("Kein Drucker gewählt", "No printer chosen"), Lang.T("Bitte oben einen Drucker auswählen oder eine IP-Adresse eintragen, z. B. 192.168.178.50.", "Please choose a printer above or type an IP address, e.g. 192.168.178.50.")); return; }
             printer = null; status = null; eepromOk = false;
             var levels = new List<Tuple<string, double>>();
             string firmware = null, eepromError = null;

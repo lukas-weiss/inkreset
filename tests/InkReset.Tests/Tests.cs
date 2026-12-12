@@ -163,7 +163,7 @@ namespace InkReset.Tests
         [Fact]
         public static void TestNurVollstaendigeIpAdressen()
         {
-            Assert.Equal("192.168.178.37", new Snmp("192.168.178.37").Address.ToString(), "gültige Adresse");
+            Assert.Equal("192.168.178.50", new Snmp("192.168.178.50").Address.ToString(), "gültige Adresse");
             Assert.Throws<ArgumentException>(() => new Snmp("10.1"), "Kurzform 10.1");
             Assert.Throws<ArgumentException>(() => new Snmp("1"), "Kurzform 1");
             Assert.Throws<ArgumentException>(() => new Snmp("999.1.1.1"), "Oktett über 255");
@@ -221,11 +221,11 @@ namespace InkReset.Tests
         [Fact]
         public static void TestTemporaererResetNutzlast()
         {
-            byte[] p = Et4800().TempResetPayload("X8GT011805");
+            byte[] p = Et4800().TempResetPayload("TEST000001");
             Assert.Equal(22, p.Length, "2 Bytes Modus + 20 Bytes SHA-1");
             Assert.Equal((byte)1, p[0], "Modus 1");
             byte[] sha;
-            using (var s = System.Security.Cryptography.SHA1.Create()) sha = s.ComputeHash(Encoding.ASCII.GetBytes("X8GT011805"));
+            using (var s = System.Security.Cryptography.SHA1.Create()) sha = s.ComputeHash(Encoding.ASCII.GetBytes("TEST000001"));
             Assert.Bytes(sha, p.Skip(2).ToArray(), "SHA-1 der Seriennummer");
         }
 
@@ -242,7 +242,7 @@ namespace InkReset.Tests
         [Fact]
         public static void TestStatusblockWieEt4800()
         {
-            byte[] serial = Encoding.ASCII.GetBytes("X8GT011805");
+            byte[] serial = Encoding.ASCII.GetBytes("TEST000001");
             var data = StatusBlock(
                 new byte[] { 0x01, 0x01, 0x00 },                               // Status: Fehler
                 new byte[] { 0x02, 0x01, 0x10 },                               // Fehler: Tintenkissen voll
@@ -253,7 +253,7 @@ namespace InkReset.Tests
             Assert.True(s.Valid, "gültig");
             Assert.Equal("Fehler", s.StatusText, "Zustand");
             Assert.Equal("Tintenkissen voll (Zähler übergelaufen)", s.ErrorName, "Fehler");
-            Assert.Equal("X8GT011805", s.Serial, "Seriennummer");
+            Assert.Equal("TEST000001", s.Serial, "Seriennummer");
             Assert.Equal(2, s.Boxes.Count, "zwei Kissen");
             Assert.Equal(2, s.Boxes[0].State, "Kissen 1 voll");
             Assert.Equal(0, s.Boxes[1].State, "Kissen 2 nicht voll");
@@ -306,7 +306,7 @@ namespace InkReset.Tests
     {
         public Dictionary<int, byte> Eeprom = new Dictionary<int, byte>();
         public bool Locked, IgnoreWrites, Timeout;
-        public string RwAnswer = "rw:01:OK;", Serial = "X8GT011805";
+        public string RwAnswer = "rw:01:OK;", Serial = "TEST000001";
         public int Calls, LastRetries = -1;
         public int AddressOffset;   // > 0: Drucker meldet eine falsche Adresse
 
@@ -408,11 +408,11 @@ namespace InkReset.Tests
         public static void TestTemporaererResetOhneWiederholung()
         {
             var f = new FakeSnmp();
-            Printer(f).TempReset("X8GT011805");
+            Printer(f).TempReset("TEST000001");
             Assert.Equal(1, f.Calls, "genau ein Aufruf");
             Assert.Equal(0, f.LastRetries, "keine Wiederholung");
             var t = new FakeSnmp { Timeout = true };
-            Assert.Throws<TempResetUnclearException>(() => Printer(t).TempReset("X8GT011805"), "Zeitüberschreitung ist unklar, nicht wiederholt");
+            Assert.Throws<TempResetUnclearException>(() => Printer(t).TempReset("TEST000001"), "Zeitüberschreitung ist unklar, nicht wiederholt");
             Assert.Equal(1, t.Calls, "auch bei Zeitüberschreitung nur ein Versuch");
             Assert.Throws<IOException>(() => Printer(new FakeSnmp { RwAnswer = "rw:01:NA;" }).TempReset("X"), "Ablehnung");
         }
@@ -421,7 +421,7 @@ namespace InkReset.Tests
         public static void TestGeraetewechselWirdErkannt()
         {
             var f = new FakeSnmp();
-            Printer(f).CheckSameDevice("X8GT011805");
+            Printer(f).CheckSameDevice("TEST000001");
             Assert.Throws<IOException>(() => Printer(f).CheckSameDevice("ANDERES"), "andere Seriennummer");
             Assert.Throws<IOException>(() => Printer(f).CheckSameDevice(null), "unbekannte Seriennummer");
         }
@@ -545,7 +545,7 @@ namespace InkReset.Tests
             string dir = Dir();
             Assert.Equal(0, History.Load(dir, 10).Count, "ohne Datenbank leer, nichts angelegt");
             Assert.True(!File.Exists(History.PathIn(dir)), "Lesen legt keine Datei an");
-            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.37", "X8GT011805", "Reset-Zähler vorher 0, danach 1");
+            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.50", "TEST000001", "Reset-Zähler vorher 0, danach 1");
             History.Add(dir, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S'); DROP TABLE verlauf; --", null);
             var all = History.Load(dir, 10);
             Assert.Equal(2, all.Count, "zwei Einträge");
@@ -599,7 +599,7 @@ namespace InkReset.Tests
             var old = History.Load(dir, 10);
             Assert.Equal(1, old.Count, "Version 1 lesbar, ohne sie zu ändern");
             Assert.Equal("2026-12-01 10:00:00", old[0].Recorded, "eingetragen fällt auf die Zeit zurück");
-            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "USB (usbprint)", "X8GT011805", "d",
+            History.Add(dir, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "USB (usbprint)", "TEST000001", "d",
                         "rw:01:OK;\nHex: 72 77", "Zustand: Fehler\r\nTintenkissen 1: voll", "Zustand: Bereit\nTintenkissen 1: nicht voll\u0007");
             var all = History.Load(dir, 10);
             Assert.Equal(2, all.Count, "alter Eintrag bleibt erhalten");
@@ -620,10 +620,10 @@ namespace InkReset.Tests
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
             var values = new Dictionary<int, byte> { { 47, 3 }, { 48, 200 }, { 255, 94 } };
-            string file = Backup.Save(dir, Printer("EPSON ET-4800 Series"), "X8GT011805", values, "Test");
+            string file = Backup.Save(dir, Printer("EPSON ET-4800 Series"), "TEST000001", values, "Test");
             var d = Backup.Load(file, allowed);
             Assert.Equal("ET-4800", d.Model, "Modell");
-            Assert.Equal("X8GT011805", d.Serial, "Seriennummer");
+            Assert.Equal("TEST000001", d.Serial, "Seriennummer");
             Assert.Equal(3, d.Values.Count, "Anzahl");
             Assert.Equal((byte)200, d.Values[48], "Wert");
             Directory.Delete(dir, true);
@@ -808,7 +808,7 @@ namespace InkReset.Tests
         [Fact]
         public static void TestFehlermeldungenFuerLaien()
         {
-            string net = Messages.Friendly(new IOException("Keine Antwort vom Drucker (192.168.178.37). Ist er eingeschaltet und im selben Netz?"));
+            string net = Messages.Friendly(new IOException("Keine Antwort vom Drucker (192.168.178.50). Ist er eingeschaltet und im selben Netz?"));
             Assert.True(net.Contains("WLAN"), "Netzwerk: Hinweis auf WLAN");
             Assert.True(Messages.Friendly(new IOException("Keine Antwort vom Drucker über USB.")).Contains("USB-Kabel"), "USB vor Netzwerk erkannt");
             Assert.True(Messages.Friendly(new IOException("USB: no Epson printer found")).Contains("Druckerwarteschlange"), "USB: kein Drucker");

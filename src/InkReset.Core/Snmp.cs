@@ -124,7 +124,7 @@ namespace InkReset
                 ip = Dns.GetHostAddresses(host).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
                 if (ip == null) throw new ArgumentException(Lang.T("Name nicht auflösbar: ", "Name cannot be resolved: ") + host);
             }
-            else throw new ArgumentException(Lang.T("Bitte eine vollständige IP-Adresse wie 192.168.178.37 angeben.", "Please enter a complete IP address such as 192.168.178.37."));
+            else throw new ArgumentException(Lang.T("Bitte eine vollständige IP-Adresse wie 192.168.178.50 angeben.", "Please enter a complete IP address such as 192.168.178.50."));
             endpoint = new IPEndPoint(ip, 161);
             this.community = community;
         }

@@ -11,8 +11,8 @@ Windows app. It additionally supports **USB**, which is the way to go when the f
 - Backups: JSON in `~/Documents/InkReset`. Backups of the Windows app (`.txt`) can be written back as well.
 
 ```
-inkreset-epc --host 192.168.178.37 status      # read only
-inkreset-epc --host 192.168.178.37 info --json
+inkreset-epc --host 192.168.178.50 status      # read only
+inkreset-epc --host 192.168.178.50 info --json
 inkreset-epc --usb info
 inkreset-epc --usb temp-reset                  # dry run
 inkreset-epc --usb reset --execute             # with backup, asks for the serial number

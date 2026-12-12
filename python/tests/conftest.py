@@ -18,7 +18,7 @@ from epson_usb.backends.mock import MockConfig, MockPrinter  # noqa: E402
 from inkreset_epc import _lib  # noqa: E402
 from inkreset_epc.printer import HR_DEVICE_DESCR, Printer  # noqa: E402
 
-SERIAL = "X8GT011805"
+SERIAL = "TEST000001"
 # Schreibschlüssel, wie er auf der Leitung steht: "Maribaya" mit jedem Byte +1
 WIRE_WRITE_KEY = bytes(c + 1 for c in b"Maribaya")
 

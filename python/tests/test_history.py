@@ -21,7 +21,7 @@ def test_schema_gleich_wie_in_der_app():
 def test_eintraege_und_reihenfolge(tmp_path):
     d = str(tmp_path)
     assert history.load(d) == [] and not os.listdir(d)
-    history.add(d, "Temporärer Reset", "bestätigt", "EPSON ET-4800", "USB (usbprint)", "X8GT011805", "vorher 0, danach 1")
+    history.add(d, "Temporärer Reset", "bestätigt", "EPSON ET-4800", "USB (usbprint)", "TEST000001", "vorher 0, danach 1")
     history.add(d, "Temporärer Reset", "fehlgeschlagen", "Gerät\nmit\tUmbruch", "1.2.3.4", "S'); DROP TABLE verlauf; --", None)
     rows = history.load(d)
     assert [r["ergebnis"] for r in rows] == ["fehlgeschlagen", "bestätigt"]
@@ -48,7 +48,7 @@ def test_fehler_wird_gemeldet_nicht_geworfen(tmp_path):
 
 def test_nachgetragen_und_zustand(tmp_path):
     d = str(tmp_path)
-    history.add(d, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.37", "X8GT011805",
+    history.add(d, "Temporärer Reset", "bestätigt", "EPSON ET-4800 Series", "192.168.178.50", "TEST000001",
                 "später ergänzt", before="Zustand: Fehler\r\nKissen 1: voll", after="Zustand: Bereit\nKissen 1: nicht voll\x07",
                 backfilled=True, time="2026-12-04, vor 20:56")
     row = history.load(d)[0]
