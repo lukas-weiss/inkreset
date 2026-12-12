@@ -1,26 +1,33 @@
 # InkReset – Regeln für Claude
 
-- Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Kern `src/InkReset.Core` (`net10.0`, läuft auch
-  unter Linux), Oberfläche `src/InkReset` (`net10.0-windows`, WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten
-  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 020.
+- Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Oberfläche `src/InkReset` (`net10.0-windows`,
+  WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten als Fehler. Bestehenden Code nicht auf Vorrat auf neue
+  Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 021.
+- Modularer Monolith (ADR-021): fünf Module als Projekte unter `src/` (`net10.0`, laufen auch unter Linux), je mit
+  Namespace `InkReset.<Modul>`: Shared (Lang, DataFolder), Transport (SNMP, USB), Printers (Modelle, `EpsonPrinter`,
+  Simulator), History (`HistoryLog`), Maintenance (`MaintenanceService`, `WriteGuard`, Backups). Abhängigkeiten nur wie
+  in der Tabelle in ADR-021 (`ModularityTests` prüft sie); keine neue ohne ADR. Neue Typen `internal`, solange kein
+  anderes Modul sie braucht. Schreiben nur über `MaintenanceService`; die Oberfläche fragt und zeigt an, Abläufe gehören
+  nach Maintenance. Maintenance kennt History nicht, verbunden wird in der Oberfläche (`HistoryRecorder`).
 - Pakete nur über `Directory.Packages.props` (zentrale Versionen); nach einer Änderung die `packages.lock.json`
   mitcommitten.
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,
   camelCase für Parameter, Lokale und private Felder, Allman-Klammern, 4 Leerzeichen). Abweichung: private Felder
   ohne `_`, wie der bestehende Code. Regeln in `.editorconfig`, geprüft beim Bauen und mit `tools/lint.sh`
   (beheben mit `--fix`).
-- Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash): `dotnet build`, Kern-Tests unter Linux, alle Tests
+- Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash): `dotnet build`, Modul-Tests unter Linux, alle Tests
   unter Windows, `dotnet publish` nach `dist/`. Schnell zwischendurch: `dotnet build InkReset.slnx` und
   `dotnet test --project tests/InkReset.Tests`. Tests mit xUnit v3 in `tests/`. CI in `.github/workflows/ci.yml`
-  (ADR-017; Linux: Build, Kern-Tests, Format, Schwachstellen, shellcheck, Doku; Windows: `build.sh`), Updates
+  (ADR-017; Linux: Build, Modul-Tests, Format, Schwachstellen, shellcheck, Doku; Windows: `build.sh`), Updates
   über `.github/dependabot.yml`; Übersicht im README. Actions nur mit Commit-SHA und Versionskommentar einbinden.
 - Jede Entscheidung zu Aufbau, Werkzeugen oder Abhängigkeiten als ADR in Kapitel 9, im selben PR wie die Umsetzung.
   Abgelöste ADRs bleiben stehen und bekommen den Status „Superseded by …“.
 - Kein Python (ADR-019). USB nur über WinUSB in C# (`UsbWinUsb.cs`, D4 portiert aus epson-usb, MIT, Lizenz in
-  `src/InkReset.Core/Licenses/`). Modell-Liste aus epson_print_conf als Daten in `src/InkReset.Core/Models/` (EUPL-1.2):
+  `src/InkReset.Transport/Licenses/`). Modell-Liste aus epson_print_conf als Daten in `src/InkReset.Printers/Models/`
+  (EUPL-1.2, Lizenz in `src/InkReset.Printers/Licenses/`):
   ungeprüfte Community-Werte, nie zum Schreiben; geschrieben wird nur mit `PrinterModel.Known` (`Tested = true`).
 - Schutz gegen einen kaputten Drucker (ADR-020) nicht aufweichen: schreibbare Adressen nur fest im Code
-  (`WritableAddresses`), Kennbytes nie schreiben, echter Lauf nur mit Freigabe aus dem Probelauf (`WriteGuard`),
+  (`WritableAddresses`), Kennbytes nie schreiben, echter Lauf nur mit Freigabe aus dem Probelauf (`WriteGuard`, `MaintenanceService`),
   gestörte USB-Sitzung bleibt gesperrt. Neue Reset-Werte nur aus einer Messung am echten Gerät, nie aus epson_print_conf.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer
   selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip>|usb [--info|--plan]` und `--discover` (`--plan` = Pflicht-Probelauf, nur lesend).
@@ -35,7 +42,7 @@
   ändern. Deutsch bleiben Hilfe in der App, `CLAUDE.md` und `.claude/agents/`; die Oberfläche ist zweisprachig.
 - Oberfläche auf Deutsch (Du-Form) und Englisch, für Laien verständlich. Jeder sichtbare Text als Paar
   `Lang.T("Deutsch", "English")`; nie nur eine Sprache. Aktion und Ergebnis im Verlauf bleiben deutsch gespeichert
-  (`History.TempReset` usw.), angezeigt über `History.Show`. Hell und Dunkel sowie beide Sprachen prüfen
+  (`HistoryLog.TempReset` usw.), angezeigt über `HistoryLog.Show`. Hell und Dunkel sowie beide Sprachen prüfen
   (`--theme dark|light`, `--lang de|en`).
 - Remote `origin` ist `lukas-weiss/inkreset` auf GitHub (privat, seit 12.12.2026). Keine weiteren Remotes einrichten,
   keine GitHub-Repos anlegen; GitHub Pages nur auf ausdrücklichen Wunsch (macht die Seite öffentlich).

@@ -15,15 +15,15 @@ Du suchst Fehler, nicht Bestätigung: Ein Test, der nie rot werden kann, ist wer
   Lesend am echten Drucker nur mit `dist/InkResetProbe.exe <ip>|usb [--info]` oder `--discover`, und nur wenn der Auftrag
   das ausdrücklich verlangt.
 - Ändere nur Testcode in `tests/`. Produktionscode in `src/` änderst du nicht. Findest du dort einen Fehler, schreib
-  einen Test, der ihn zeigt (rot), und melde ihn. `src/InkReset.Core/Models/` und `src/InkReset.Core/Licenses/` nie
+  einen Test, der ihn zeigt (rot), und melde ihn. `src/InkReset.Printers/Models/` und die Ordner `Licenses/` der Module nie
   anfassen.
 - Nichts committen, nichts pushen. Gestartete Programme danach beenden.
 
 ## Vorgehen
 
 1. Verstehe den Auftrag: eine bestimmte Änderung (`git diff`, `git status`) oder das ganze Projekt.
-2. Lies den betroffenen Code und die vorhandenen Tests. Tests nutzen xUnit v3: `tests/InkReset.Tests/Tests.cs` (Kern,
-   läuft auch unter Linux) und `tests/InkReset.Gui.Tests/` (nur Windows). Jeder Test ist eine Methode mit `[Fact]`.
+2. Lies den betroffenen Code und die vorhandenen Tests. Tests nutzen xUnit v3: `tests/InkReset.Tests/` (die fünf Module und
+   ihre Grenzen: `Tests.cs`, `HardeningTests.cs`, `MaintenanceServiceTests.cs`, `ModularityTests.cs` u.a.; läuft auch unter Linux) und `tests/InkReset.Gui.Tests/` (nur Windows). Jeder Test ist eine Methode mit `[Fact]`.
    Nutze die vorhandenen Helfer aus `tests/TestSupport.cs` (`Assert` mit deutschen Meldungen, `TempDirs`); was
    Windows braucht, überspringt sich mit `Xunit.Assert.SkipUnless`/`SkipWhen` und Grund.
 3. Suche Lücken, vor allem:

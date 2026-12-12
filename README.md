@@ -41,7 +41,7 @@ The user interface and the in-app help are in **German and English**. The app st
   [epson-usb](https://pypi.org/project/epson-usb/) (MIT, licence embedded in the executable). Measurements are in
   arc42 chapter 6.
 - **Model list**: the model table of epson_print_conf (114 model names including aliases) is embedded as data
-  (`src/InkReset.Core/Models/`, ADR-019). These are community values that InkReset has not checked; they are never used
+  (`src/InkReset.Printers/Models/`, ADR-019). These are community values that InkReset has not checked; they are never used
   for writing. Writing uses only the models in `PrinterModel.Known` that were checked on a real printer.
 - **History and backups** live in the folder `InkReset-Daten` next to `InkReset.exe` (portable). If that folder is not
   writable (or `Documents\InkReset` already exists), they go to `Documents\InkReset`. Reading and writing always use the
@@ -53,20 +53,26 @@ The user interface and the in-app help are in **German and English**. The app st
 
 ## Building
 
-Needs the .NET SDK 10 (`global.json` pins it; see "Why .NET SDK 10?" below). Projects:
+Needs the .NET SDK 10 (`global.json` pins it; see "Why .NET SDK 10?" below). InkReset is a modular monolith (ADR-021 in
+arc42 chapter 9): one executable built from five modules, each a project that may only use the modules listed here;
+`ModularityTests` checks this. Projects:
 
 | Project | Target | What |
 |---|---|---|
-| `src/InkReset.Core` | `net10.0` | Core without UI: SNMP, Epson commands, USB via WinUSB, model list, history, backups, language, simulator |
-| `src/InkReset` | `net10.0-windows` | The WinForms user interface (`InkReset.exe`) |
+| `src/InkReset.Shared` | `net10.0` | Module Shared: language (German/English), data folder. Uses no other module |
+| `src/InkReset.Transport` | `net10.0` | Module Transport: SNMP, USB via WinUSB and D4. Uses Shared |
+| `src/InkReset.Printers` | `net10.0` | Module Printers: models, Epson commands, status block, model list, simulator. Uses Shared, Transport |
+| `src/InkReset.History` | `net10.0` | Module History: history in SQLite. Uses Shared |
+| `src/InkReset.Maintenance` | `net10.0` | Module Maintenance: dry run and clearance, temporary reset, permanent reset, restore, backups. Uses Shared, Transport, Printers |
+| `src/InkReset` | `net10.0-windows` | The WinForms user interface (`InkReset.exe`); connects the modules (also Maintenance with History) |
 | `src/InkReset.Probe` | `net10.0` | Console tool, read-only (`InkResetProbe.exe`) |
-| `tests/InkReset.Tests` | `net10.0` | Unit tests of the core (xUnit v3), run on Linux and Windows |
+| `tests/InkReset.Tests` | `net10.0` | Unit tests of the five modules and their boundaries (xUnit v3), run on Linux and Windows |
 | `tests/InkReset.Gui.Tests` | `net10.0-windows` | Tests of disclaimer and help content, Windows only |
 
 Everyday commands work anywhere, including WSL: `dotnet build InkReset.slnx`, `dotnet test --project
 tests/InkReset.Tests`. Coverage: add `--coverage`.
 
-In WSL: `./build.sh` builds, runs the core tests on Linux, then runs all tests on Windows (as self-contained test
+In WSL: `./build.sh` builds, runs the module tests on Linux, then runs all tests on Windows (as self-contained test
 executables in the Windows temp folder) and publishes. Output in `dist/`: `InkReset.exe` (GUI) and
 `InkResetProbe.exe` (console, read-only), each a single self-contained file for `win-x64` (no .NET installation needed
 on the target PC), plus the icon.
@@ -81,7 +87,7 @@ reason (SQLite loaded from System32).
 Switches for tests: `--accept-risk` (skips the disclaimer on start), `InkReset.exe --autoconnect`, `--page-info`,
 `--page-history` (with `--open-latest`), `--page-help`, `--theme dark|light`, `--lang de|en`.
 
-`--fake-printer` replaces real printers with “Doppelgänger ET-4800”, a simulated ET-4800 in memory that never calls itself Epson (`src/InkReset.Core/SimulatedPrinter.cs`): pads full,
+`--fake-printer` replaces real printers with “Doppelgänger ET-4800”, a simulated ET-4800 in memory that never calls itself Epson (`src/InkReset.Printers/SimulatedPrinter.cs`): pads full,
 counters readable, temporary and permanent reset work as on the real device, nothing goes over the network. With
 `--fake-printer locked` the memory is locked as with newer firmware over Wi-Fi. History and backups then go to
 `%TEMP%\InkReset-Simulator`, never to the real data folder. Only together with it, `--no-dry-run` unticks the dry run
@@ -107,7 +113,7 @@ computer if you pass it on yourself.
 
 | Job | Runner | What |
 |---|---|---|
-| .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, core tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones) |
+| .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, module tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones) |
 | Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content, the two executables as artifact |
 | Shell scripts | `ubuntu-latest` | shellcheck |
 | Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact |
