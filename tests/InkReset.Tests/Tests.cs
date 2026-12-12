@@ -374,9 +374,24 @@ namespace InkReset.Tests
         public static void TestZaehlerProzentHoechstesByteZuletzt()
         {
             var f = new FakeSnmp();
-            f.Eeprom[48] = 0x10; f.Eeprom[49] = 0x27; f.Eeprom[47] = 0x00;   // 0x002710 = 10000
+            f.Eeprom[48] = 0x10; f.Eeprom[49] = 0x27; f.Eeprom[47] = 0x00;   // 0x2710 = 10000
             var c = PrinterModel.Find("ET-4800").Counters[0];
-            Assert.Equal(Math.Round(10000 / 63.46, 2), Printer(f).ReadPercent(c), "Prozent aus Adressen 48 (LSB), 49, 47 (MSB)");
+            Assert.Equal(Math.Round(10000 / 63.46, 2), Printer(f).ReadPercent(c), "Prozent aus Adressen 48 (LSB), 49 (MSB)");
+        }
+
+        [Fact]
+        public static void TestZaehlerProzentOhneMerkerByte()
+        {
+            // Werte wie am echten ET-4800 (XD13Q2) ueber USB gelesen: 47 und 254 stehen auf 01
+            var f = new FakeSnmp();
+            f.Eeprom[48] = 0xD0; f.Eeprom[49] = 0x18; f.Eeprom[47] = 0x01;
+            f.Eeprom[50] = 0x00; f.Eeprom[51] = 0x00;
+            f.Eeprom[252] = 0x2C; f.Eeprom[253] = 0x01; f.Eeprom[254] = 0x01;
+            var p = Printer(f);
+            var c = PrinterModel.Find("ET-4800").Counters;
+            Assert.Equal(Math.Round(6352 / 63.46, 2), p.ReadPercent(c[0]), "Hauptkissen 100,1 %, nicht 1132 %");
+            Assert.Equal(0.0, p.ReadPercent(c[1]), "Randloskissen 0 %");
+            Assert.Equal(Math.Round(300 / 13.0, 2), p.ReadPercent(c[2]), "drittes Kissen 23,1 %");
         }
 
         [Fact]

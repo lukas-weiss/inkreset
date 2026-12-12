@@ -30,6 +30,11 @@ ACCESS_UNKNOWN = "unbekannt"
 
 _WASTE_KEYS = ("main_waste", "borderless_waste", "first_waste", "second_waste", "third_waste")
 
+# Modelle, deren Zähler nur 2 Byte haben, obwohl epson_print_conf eine dritte Adresse als höchstes Byte führt.
+# ET-4800 (XD13Q2, über USB gelesen am 12.12.2026): 48/49 = D0 18 (6352 = 100,1 %), 47 = 01. Mit 47 als drittem
+# Byte wären das 1132 %; 47 und 254 sind eher Merker. Wie InkReset.Core (PrinterModel.Known).
+_TWO_BYTE_COUNTERS = {"ET-4800"}
+
 
 @dataclass
 class WriteStep:
@@ -262,12 +267,14 @@ class Printer:
         return {a: int(v, 16) for a, v in zip(addresses, values)}
 
     def waste_levels(self) -> Dict[str, float]:
-        """Füllstand der Zähler in Prozent, wie epson_print_conf ihn berechnet."""
+        """Füllstand der Zähler in Prozent, wie epson_print_conf ihn berechnet (beim ET-4800 nur 2 Byte)."""
         cells = self.read_cells(self.counter_addresses())
         out = {}
         for key in _WASTE_KEYS:
             if key in self.parm:
                 oids = [int(a) for a in self.parm[key]["oids"]]
+                if self.model in _TWO_BYTE_COUNTERS:
+                    oids = oids[:2]
                 value = 0
                 for a in reversed(oids):          # letzte Adresse ist das höchstwertige Byte
                     value = (value << 8) | cells[a]

@@ -112,6 +112,14 @@ namespace InkReset
                      "zusätzlich installiert. Der normale Windows-Druckertreiber reicht.",
                      "For this InkReset uses a small free add-on (epson-usb) that is already inside InkReset.exe. Nothing extra " +
                      "is installed. The normal Windows printer driver is enough."));
+            p(Lang.T("Am Drucker muss die Verbindung zum PC über USB eingeschaltet sein (im Handbuch: Settings > Printer Setup > " +
+                     "PC Connection via USB), sonst erkennt Windows ihn am Kabel gar nicht. Beim ET-4800 mit Firmware XD13Q2 " +
+                     "klappt USB mit InkReset im Moment noch nicht: Über den Windows-Druckertreiber antwortet er nicht, obwohl sein " +
+                     "Speicher über USB lesbar ist. Daran arbeiten wir.",
+                     "The printer must allow the connection to a PC via USB (Settings > Printer Setup > PC Connection via USB), " +
+                     "otherwise Windows does not detect it on the cable at all. For the ET-4800 with firmware XD13Q2, USB does not " +
+                     "work with InkReset yet: it does not answer through the Windows printer driver, although its memory is " +
+                     "readable over USB. We are working on it."));
 
             h2(Lang.T("Wichtig: Der Reset leert die Kissen nicht", "Important: the reset does not empty the pads"));
             p(Lang.T("Der Zähler schützt vor auslaufender Tinte. Nach einem Reset sind die Schwämme genauso voll wie vorher. " +
