@@ -28,6 +28,9 @@
 [cols="1,4",options="header"]
 |===
 | Goal | Scenario
+| Protection | The user unticks the dry run without having done one. The real buttons stay locked and say why; nothing is sent.
+| Protection | Between the dry run and the real run the printer cleans its heads and a counter changes. Before the first byte InkReset reads it again and writes nothing.
+| Protection | Over USB a late reply arrives after a timeout. The session is locked; it cannot confirm a later write.
 | Protection | Right after connecting, the user clicks „Dauerhaft zurücksetzen“ (reset permanently). Nothing is sent; the log shows the changes (dry run).
 | Protection | While writing, a different device takes over the IP (DHCP). Before the next byte InkReset aborts and reports it.
 | Protection | No answer arrives for the temporary reset. InkReset does not repeat it and reports "unclear" with instructions.

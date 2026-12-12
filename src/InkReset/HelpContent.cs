@@ -60,8 +60,12 @@ namespace InkReset
             item("2.", Lang.T("Verbinden:", "Connect:"),
                  Lang.T("Liest den Zustand der Tintenkissen aus. Dabei wird nichts verändert.", "Reads the state of the ink pads. Nothing is changed."));
             item("3.", Lang.T("Probelauf:", "Dry run:"),
-                 Lang.T("Mit Haken bei „Probelauf“ zeigt jede Schaltfläche nur im Protokoll, was sie senden würde.",
-                        "With “Dry run” ticked, every button only shows in the log what it would send."));
+                 Lang.T("Mit Haken bei „Probelauf“ zeigt jede Schaltfläche nur im Protokoll, was sie senden würde. Ohne bestandenen Probelauf " +
+                        "bleiben die echten Schaltflächen gesperrt. Er gibt die Aktion für 5 Minuten und genau einmal frei; direkt vor dem Schreiben " +
+                        "liest InkReset alles noch einmal und schreibt nichts, wenn sich etwas geändert hat.",
+                        "With “Dry run” ticked, every button only shows in the log what it would send. Without a passed dry run the real buttons " +
+                        "stay locked. It unlocks the action for 5 minutes and exactly once; right before writing InkReset reads everything again " +
+                        "and writes nothing if anything has changed."));
             item("4.", Lang.T("Ausführen:", "Run:"),
                  Lang.T("Haken entfernen, Schaltfläche erneut drücken und bestätigen. Die Schaltfläche ist dann rot.",
                         "Untick, press the button again and confirm. The button is red then."));
@@ -75,19 +79,23 @@ namespace InkReset
                         "und funktioniert auch, wenn der Speicher gesperrt ist. Sie ändert den Zähler im Speicher nicht, sondern hebt die Sperre auf, " +
                         "laut epson_print_conf bis der Drucker das nächste Mal ausgeschaltet wird. Danach sperrt er wieder und der Reset lässt sich wiederholen. " +
                         "An einem getesteten ET-4800 hielt er auch nach dem Aus- und Einschalten; das ist aber nur eine Beobachtung an einem Gerät. Wie oft er schon ausgeführt wurde, meldet der Drucker selbst; " +
-                        "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt.",
+                        "InkReset zeigt das als „bisher N temporäre Resets“. Der Befehl wird genau einmal gesendet und nie automatisch wiederholt. " +
+                        "Es gibt ihn nur, solange ein Kissen „voll“ meldet; so wird er nie doppelt gesendet.",
                         "A function Epson built into the firmware itself. It only needs the serial number " +
                         "and works even when the memory is locked. It does not change the counter in memory but lifts the lock " +
                         "according to epson_print_conf until the printer is next switched off. Then it locks again and the reset can be repeated. " +
                         "On one tested ET-4800 it still held after switching off and on; that is only an observation on one printer. The printer itself reports how often it has run; " +
-                        "InkReset shows that as “so far N temporary resets”. The command is sent exactly once and never repeated automatically."));
+                        "InkReset shows that as “so far N temporary resets”. The command is sent exactly once and never repeated automatically. " +
+                        "It is only available while a pad reports “full”; this way it is never sent twice."));
             item("•", Lang.T("Dauerhafter Reset:", "Permanent reset:"),
                  Lang.T("Setzt die Zähler direkt im Speicher des Druckers auf null. Vorher speichert " +
-                        "InkReset ein Backup, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
-                        "Geht nur, wenn die Firmware den Speicher über das Netzwerk freigibt.",
+                        "InkReset ein Backup und liest es zurück, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
+                        "Geschrieben werden nur die Zähler selbst, keine anderen Bytes. Geht nur bei getesteten Modellen mit getesteter Firmware " +
+                        "und nur, wenn der Drucker den Speicher freigibt (beim ET-4800 über USB).",
                         "Sets the counters directly in the printer's memory to zero. First " +
-                        "InkReset saves a backup, and every byte written is read again as a check. " +
-                        "Only works if the firmware allows access to the memory over the network."));
+                        "InkReset saves a backup and reads it back, and every byte written is read again as a check. " +
+                        "Only the counters themselves are written, no other bytes. Only for tested models with tested firmware " +
+                        "and only if the printer allows access to its memory (for the ET-4800 over USB)."));
 
             h2(Lang.T("Warum geht bei meinem Drucker nur der temporäre Reset?", "Why does only the temporary reset work on my printer?"));
             p(Lang.T("Neuere Epson-Firmware lehnt Lese- und Schreibbefehle für den Speicher über das Netzwerk ab. " +

@@ -9,7 +9,9 @@
 | EEPROM | Non-volatile memory of the printer with counters and settings.
 | Temporary reset | Epson's command `rw` with the SHA-1 of the serial number; lifts the lock (according to epson_print_conf until switched off; on the tested ET-4800 it outlasted a power cycle), does not change the EEPROM, limited in number.
 | Permanent reset | Write the counters in the EEPROM to the values of a new pad.
-| Dry run („Probelauf“) | Mode in which InkReset only reads and shows what would be sent. Default.
+| Dry run („Probelauf“) | Mode in which InkReset only reads and shows what would be sent. Default, and required before every real action.
+| Clearance („Freigabe“) | Result of a passed dry run: plan, values read, device and connection. Unlocks the real run for 5 minutes, once.
+| Marker byte („Kennbyte“) | EEPROM byte whose meaning is unknown and which InkReset never writes; it only checks that it has the expected value (ET-4800: 47 and 254, 0 or 1).
 | Brick | A device that no longer starts or can no longer be used after an intervention.
 | SNMP | Simple Network Management Protocol; here v1 GET over UDP 161, the Epson commands are encoded in the OID.
 | OID | Object identifier, the "address" of a value in SNMP.

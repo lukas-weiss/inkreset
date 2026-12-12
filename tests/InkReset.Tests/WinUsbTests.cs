@@ -56,6 +56,10 @@ namespace InkReset.Tests
         }
 
         public byte[] Read(int maxLength, int timeoutMs) { return outbox.Count > 0 ? outbox.Dequeue() : new byte[0]; }
+
+        // Fuer Stoerungen: ein Paket, das zu keiner Anfrage gehoert, oder rohe Bytes (z.B. ein halber Kopf)
+        public void Inject(byte socket, byte[] payload) { Reply(socket, payload); }
+        public void InjectRaw(byte[] raw) { outbox.Enqueue(raw); }
         public void Dispose() { Disposed = true; }
 
         // Ein ET-4800 mit den am 12.12.2026 ueber USB gelesenen Zellen

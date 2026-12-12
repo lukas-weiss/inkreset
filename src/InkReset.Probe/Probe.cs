@@ -1,5 +1,6 @@
 // Kleines Konsolenprogramm zum Testen: liest nur, schreibt nie.
-// Aufruf: InkResetProbe.exe <ip>
+// Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan] | --discover
+// --plan: der Pflicht-Probelauf des dauerhaften Resets (ADR-020), nur lesend; zeigt, ob er bestanden wuerde.
 using System;
 using System.Linq;
 
@@ -18,11 +19,11 @@ namespace InkReset
         static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info] | --discover";
-            bool info = args.Contains("--info"), discover = args.Contains("--discover");
+            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan] | --discover";
+            bool info = args.Contains("--info"), discover = args.Contains("--discover"), plan = args.Contains("--plan");
             var hosts = args.Where(a => !a.StartsWith("--")).ToList();
-            var unknown = args.Where(a => a.StartsWith("--") && a != "--info" && a != "--discover").ToList();
-            if (unknown.Count > 0 || (discover && (hosts.Count > 0 || info)) || (!discover && hosts.Count != 1))
+            var unknown = args.Where(a => a.StartsWith("--") && a != "--info" && a != "--discover" && a != "--plan").ToList();
+            if (unknown.Count > 0 || (discover && (hosts.Count > 0 || info || plan)) || (info && plan) || (!discover && hosts.Count != 1))
             {
                 if (unknown.Count > 0) Console.WriteLine("Unbekannte Option: " + unknown[0]);
                 Console.WriteLine(usage);
@@ -43,6 +44,26 @@ namespace InkReset
                     Console.Write(InfoSection.ToText(q.CollectInfo()));
                     return 0;
                 }
+                if (plan)
+                {
+                    var q = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
+                    Console.WriteLine("Beschreibung: " + q.Connect());
+                    if (q.Model == null) { Console.WriteLine("Modell nicht unterstuetzt."); return 2; }
+                    try
+                    {
+                        // Liest nur: Firmware, Status, Kennbytes, Zaehler. Sendet keinen Schreibbefehl.
+                        var c = WriteGuard.DryRun(q, WriteKind.FullReset, q.Model.ResetValues.ToDictionary(kv => kv.Key, kv => kv.Value));
+                        Console.WriteLine("Probelauf bestanden. Firmware " + c.Firmware + ", Freigabe " + c.Id + " (verfaellt hier ungenutzt).");
+                        foreach (var kv in c.SignatureValues) Console.WriteLine("  Kennbyte " + kv.Key + ": " + kv.Value);
+                        foreach (var kv in c.Current)
+                        {
+                            var w = c.Plan.FirstOrDefault(t => t.Item1 == kv.Key);
+                            Console.WriteLine("  Adresse " + kv.Key + ": " + kv.Value + (w == null ? " (unveraendert)" : " -> wuerde " + w.Item2));
+                        }
+                        return 0;
+                    }
+                    catch (WriteRefusedException e) { Console.WriteLine("Probelauf nicht bestanden: " + e.Message); return 3; }
+                }
                 // "usb": ueber WinUSB, nur lesen
                 var p = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
                 Console.WriteLine("Beschreibung: " + p.Connect());
@@ -52,6 +73,7 @@ namespace InkReset
                 foreach (var b in st.Boxes)
                     Console.WriteLine("Kissen " + b.Index + ": " + b.StateText + ", Reset-Zaehler: " + b.ResetCount);
                 if (p.Model == null) { Console.WriteLine("Modell nicht unterstuetzt."); return 2; }
+                if (!p.Model.Tested) Console.WriteLine("Modell " + p.Model.Name + " aus der Liste von epson_print_conf: Adressen ungeprueft, nur lesen.");
                 try
                 {
                     foreach (var c in p.Model.Counters)

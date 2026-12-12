@@ -26,6 +26,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-017>> | CI on Linux and Windows, Dependabot, actions pinned to commits | Accepted
 | <<adr-018>> | USB via WinUSB in C#, Python only as fallback | Accepted; the fallback superseded by <<adr-019>>
 | <<adr-019>> | No Python: USB only via WinUSB, model list from epson_print_conf as data | Accepted
+| <<adr-020>> | Hardening against a bricked printer: mandatory dry run as clearance, fixed writable addresses, strict USB | Accepted
 |===
 
 [[adr-001]]
@@ -320,3 +321,49 @@ Consequences:: Building, testing and running need no Python; the first build no 
   described here. The table is community data: for the ET-4800 it reads byte 47 as the third counter byte, which the
   real printer contradicts (<<runtime>>); a test keeps this difference visible. How untested models are offered in
   the user interface (read only, temporary reset) is decided together with the hardening of the write path.
+
+[[adr-020]]
+=== ADR-020: Hardening against a bricked printer: mandatory dry run as clearance, fixed writable addresses, strict USB
+
+Status:: Accepted (2026-12-12).
+Context:: An independent safety review of the write path (2026-12-12) found ways a real write could damage a printer:
+  the permanent reset of the ET-4800 also wrote bytes whose meaning nobody knows (47 and 254 read `01` on the real
+  printer, plus 28, 52 to 55 and 255, all taken unchecked from epson_print_conf); the addresses allowed for a restore
+  came from the same model data; the dry run was only a checkbox, and after a real action it stayed off; over USB the
+  first reply on channel 2 counted as the answer, whichever request it belonged to, and the session stayed usable after
+  an error; the temporary reset could be sent again after "Reconnect"; network writes were retried; with
+  `--fake-printer` a real printer could still be chosen, with backups going to the temp folder.
+Decision::
+  * *Fixed writable addresses* per tested model in code (`PrinterModel.WritableAddresses`), never from a data file.
+    The ET-4800 writes only its six counter bytes 48 to 51, 252 and 253; 47 and 254 are *marker bytes*
+    (`Signature`), only read and checked against the values seen (0 or 1). `EpsonPrinter.WriteByte` refuses, before
+    anything is sent, any address outside the list, any untested model and model values that fail `Problem()`.
+    Backups contain only writable addresses; a backup with any other address is rejected.
+  * *Mandatory dry run as clearance* (`WriteGuard`). The real permanent reset and the real restore need a
+    `WriteClearance` from a passed dry run on the same connection. The dry run reads firmware (must be in
+    `TestedFirmware`), status and serial number, the marker bytes and all writable addresses, and checks that every
+    counter is between 0 and 150 % now and after the write. The clearance holds the plan (address, now, new), the
+    values read, the firmware, the serial number, the connection and, for a restore, the SHA-256 of the backup file. It
+    is valid for 5 minutes and exactly once. Right before the first byte `Redeem` reads everything again; any
+    difference and nothing is written. The backup is then saved, read back and compared before writing. After every
+    real action and every connect the dry run is ticked again. The temporary reset also needs a dry run first.
+  * *Temporary reset only while a pad reports "full"*. After a reset that arrived the printer reports "not full",
+    so it cannot be sent twice, not even after "Reconnect" or a restart of InkReset. The check runs again right before
+    sending.
+  * *Strict USB*: a reply on channel 2 that arrives before a request, a truncated packet, a failed pipe timeout
+    setting, an error or a missing reply locks the session (`ITransportHealth`); after that nothing is sent until the
+    user reconnects. Control packets on channel 0 are harmless. With more than one Epson WinUSB printer attached none
+    is used. A write counts only with the reply `||:42:OK;`.
+  * Writes over the network are not retried. Only one InkReset instance writes at a time (named mutex
+    `Local\InkReset-Schreiben`). With `--fake-printer` only the simulator can be chosen.
+Consequences:: Whether the ET-4800 prints again with only its counter bytes zeroed is not proven on a real printer;
+  if it does not, the reset values have to be extended on the basis of a reading, not of epson_print_conf. Other
+  firmware versions of the ET-4800 get only reading and the temporary reset until checked. One more click for the
+  user (dry run, then the real run). `InkResetProbe.exe <ip>|usb --plan` runs the mandatory dry run read-only; on the
+  real ET-4800 it passed on 2026-12-12 (markers 1 and 1, four bytes would change). The strict USB transport was
+  checked read-only on the real printer. Deliberately not done from the review (<<risks>>): an HMAC over backup files
+  (a key bound to one PC would make backups useless after reinstalling Windows, while an edited file can already only
+  set plausible counter values after a dry run with that very file); closing the D4 channel on disconnect (reconnecting
+  worked every time, and it would be a command never sent to the printer before, to be added only for a real problem
+  and tested then); counting D4 credits (a write without reply already counts as "unclear" and locks the session;
+  proper counting needs measurements of the printer while writing).

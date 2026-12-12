@@ -307,7 +307,9 @@ namespace InkReset.Tests
         public Dictionary<int, byte> Eeprom = new Dictionary<int, byte>();
         public bool Locked, IgnoreWrites, Timeout;
         public string RwAnswer = "rw:01:OK;", Serial = "TEST000001";
-        public int Calls, LastRetries = -1;
+        public int Calls, LastRetries = -1, Writes, WriteRetries = -1;
+        public string WriteAnswer;   // null: wie der Drucker (||:42:OK;)
+        public string Firmware = "XD13Q2";
         public int AddressOffset;   // > 0: Drucker meldet eine falsche Adresse
 
         public override SnmpValue GetValue(uint[] oid, int retries)
@@ -326,10 +328,12 @@ namespace InkReset.Tests
             else if (name == "||" && cmd[6] == 66)     // EEPROM schreiben
             {
                 int addr = cmd[9] | (cmd[10] << 8);
+                Writes++; WriteRetries = retries;
                 if (!Locked && !IgnoreWrites) Eeprom[addr] = cmd[11];
-                answer = Locked ? "||:42:NA;" : "||:42:OK;";
+                answer = WriteAnswer ?? (Locked ? "||:42:NA;" : "||:42:OK;");
             }
             else if (name == "rw") answer = RwAnswer;
+            else if (name == "vi") answer = "vi:00:" + Firmware + ";";
             else if (name == "st")
             {
                 var body = new List<byte> { 0x01, 0x01, 0x04, 0x40, (byte)Serial.Length };
@@ -655,7 +659,7 @@ namespace InkReset.Tests
         {
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
-            var values = new Dictionary<int, byte> { { 47, 3 }, { 48, 200 }, { 255, 94 } };
+            var values = new Dictionary<int, byte> { { 49, 3 }, { 48, 200 }, { 253, 94 } };
             string file = Backup.Save(dir, Printer("EPSON ET-4800 Series"), "TEST000001", values, "Test");
             var d = Backup.Load(file, allowed);
             Assert.Equal("ET-4800", d.Model, "Modell");
@@ -682,7 +686,7 @@ namespace InkReset.Tests
         {
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
-            string file = Backup.Save(dir, Printer("EPSON\r\n48=0\r\n# Seriennummer: FREMD"), "S1", new Dictionary<int, byte> { { 47, 9 } }, "Test");
+            string file = Backup.Save(dir, Printer("EPSON\r\n48=0\r\n# Seriennummer: FREMD"), "S1", new Dictionary<int, byte> { { 49, 9 } }, "Test");
             var d = Backup.Load(file, allowed);
             Assert.Equal(1, d.Values.Count, "nur der echte Wert");
             Assert.Equal("S1", d.Serial, "Seriennummer nicht überschrieben");
@@ -695,9 +699,10 @@ namespace InkReset.Tests
             string dir = Dir();
             var allowed = PrinterModel.Known[0].BackupAddresses();
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# Modell: ET-4800\n1000=0\n"), allowed), "fremde Adresse");
-            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47=1\n47=2\n"), allowed), "doppelte Adresse");
-            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47=300\n"), allowed), "Wert über 255");
-            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47\n"), allowed), "Zeile ohne =");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "48=1\n48=2\n"), allowed), "doppelte Adresse");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "48=300\n"), allowed), "Wert über 255");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "48\n"), allowed), "Zeile ohne =");
+            Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "47=0\n"), allowed), "Kennbyte 47 ist nie schreibbar");
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# nur Kommentar\n"), allowed), "keine Werte");
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, "# Seriennummer: A\n# Seriennummer: B\n47=1\n"), allowed), "doppelte Kopfzeile");
             Assert.Throws<FormatException>(() => Backup.Load(Write(dir, new string('#', 70 * 1024)), allowed), "zu groß");

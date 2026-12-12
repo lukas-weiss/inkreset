@@ -6,21 +6,31 @@
 
 These apply equally to the network and to USB:
 
-. *Dry run first.* The checkbox is ticked on start and ticked again for a different device. In a dry run InkReset only
-  reads; the log shows what would be sent.
-. *Confirmation* showing target, serial number and (when restoring) every change in the dialog itself.
-. *Backup* before the permanent reset; restoring only with the same model and the same serial number.
+. *Dry run first, and it must pass* (<<adr-020>>). The checkbox is ticked on start, after every connect and after
+  every real action. A real write needs the clearance of a passed dry run on the same connection: tested model and
+  firmware, valid status and serial number, marker bytes as expected, counters plausible (0 to 150 %). The clearance
+  is valid for 5 minutes and once.
+. *Only fixed addresses are written*: the writable addresses of each tested model are in code; untested models (also
+  those from the model list of epson_print_conf) never write.
+. *Everything read again right before the first byte*: firmware, serial number, marker bytes, all values of the plan.
+  Any difference and nothing is written.
+. *Confirmation* showing target, serial number and every change in the dialog itself.
+. *Backup* before the permanent reset and before a restore, read back and compared before writing; restoring only
+  with the same model, the same serial number and the same file as in the dry run.
 . *Device check before every byte*: if a different device answers at the address, InkReset aborts.
-. *Read-back* of every written byte; if the firmware discards the value, that is an error.
-. *Temporary reset exactly once*, without automatic retry.
-. *"Unclear" as an outcome of its own* when the answer is missing: do not repeat, reconnect first and check.
-. *No abort halfway*: the window cannot be closed while writing.
+. *Read-back* of every written byte; only the reply `||:42:OK;` and the value read back count.
+. *Temporary reset only while a pad reports "full"*, exactly once, without automatic retry.
+. *No retries for writes*, also over the network; *"unclear"* is an outcome of its own: do not repeat, reconnect
+  first and check.
+. *A disturbed USB session is locked* until the user reconnects (stale or truncated packets, errors, no reply).
+. *One writer*: only one InkReset instance writes at a time. *No abort halfway*: the window cannot be closed while
+  writing.
 
 === Error handling
 
 Custom exceptions separate the outcomes: `WriteNotAppliedException` (rejected or discarded, certainly not written),
-`WriteUnclearException` and `TempResetUnclearException` (outcome unknown), `NotSentException` (USB: certainly not
-sent). The GUI shows a notice with the next step for every outcome; the history stores the outcome as „erledigt“ (done),
+`WriteUnclearException` and `TempResetUnclearException` (outcome unknown), `NotSentException` (certainly not
+sent), with `WriteRefusedException` when a safety rule refused before sending. The GUI shows a notice with the next step for every outcome; the history stores the outcome as „erledigt“ (done),
 „fehlgeschlagen“ (failed) or „unklar“ (unclear).
 
 === Data storage
@@ -50,9 +60,10 @@ sent). The GUI shows a notice with the next step for every outcome; the history 
 | Level | Implementation
 | Unit tests | xUnit v3 (<<adr-012>>): `tests/InkReset.Tests` (core, Linux and Windows) and `tests/InkReset.Gui.Tests` (disclaimer and help, Windows only); without printer and network; run in every `build.sh`. Coverage with `dotnet test --coverage` (core: 62.6 % of lines on 2026-12-11, measured on Linux).
 | USB over WinUSB | `WinUsbTests`: D4 handshake, EEPROM reads and error cases against a simulated D4 printer with the bytes the ET-4800 sent; runs on Linux and Windows. The WinUSB calls themselves only against the real printer, read-only (`InkResetProbe.exe usb`).
+| Hardening | `HardeningTests` (<<adr-020>>): fixed addresses, untested models never write, the clearance (once, 5 minutes, same connection, same file, values unchanged), firmware, marker bytes, plausibility, backup read back, one writer, strict USB (stale reply, truncated packet, no reply, several printers).
 | Model list | `ModelCatalogTests`: loads, nothing in it counts as tested, invalid entries are dropped whole, the known ET-4800 difference stays visible.
 | Simulator | `SimulatedPrinter` („Doppelgänger ET-4800“: ET-4800 in memory under its own name, never “Epson”, optionally locked) with `EpsonPrinter` end to end; also the GUI with `--fake-printer`, data in a temp folder.
-| On the real printer | Read-only: `InkResetProbe.exe <ip>\|usb [--info]`, `--discover`. Only the user writes.
+| On the real printer | Read-only: `InkResetProbe.exe <ip>\|usb [--info\|--plan]`, `--discover`; `--plan` runs the mandatory dry run without writing. Only the user writes.
 | User interface | Screenshots of the app window only (`tools/screenshot.ps1`) with test switches, light and dark, German and English; connected states with `--fake-printer`. The `ulla-ux` agent does not operate the app.
 |===
 

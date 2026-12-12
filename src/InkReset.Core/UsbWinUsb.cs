@@ -55,14 +55,14 @@ namespace InkReset
     // Wartezeiten in ms, wie in epson-usb (Timeouts). Scale verkuerzt sie fuer Tests.
     public class D4Timeouts
     {
-        public int DrainMs = 300, EnterMs = 2500, InitMs = 2500, OpenMs = 2500, CreditMs = 1500, CreditAckMs = 1200,
+        public int StaleMs = 30, DrainMs = 300, EnterMs = 2500, InitMs = 2500, OpenMs = 2500, CreditMs = 1500, CreditAckMs = 1200,
             ReplyMs = 2000, WriteMs = 3000, ReadMax = 1024, Tries = 14, ServiceTries = 20, EnterPauseMs = 200;
 
         public static D4Timeouts Scale(double factor)
         {
             var t = new D4Timeouts();
             int S(int ms) { return Math.Max(1, (int)(ms * factor)); }
-            t.DrainMs = S(t.DrainMs); t.EnterMs = S(t.EnterMs); t.InitMs = S(t.InitMs); t.OpenMs = S(t.OpenMs);
+            t.StaleMs = S(t.StaleMs); t.DrainMs = S(t.DrainMs); t.EnterMs = S(t.EnterMs); t.InitMs = S(t.InitMs); t.OpenMs = S(t.OpenMs);
             t.CreditMs = S(t.CreditMs); t.CreditAckMs = S(t.CreditAckMs); t.ReplyMs = S(t.ReplyMs); t.WriteMs = S(t.WriteMs);
             t.EnterPauseMs = (int)(t.EnterPauseMs * factor);
             return t;
@@ -138,18 +138,39 @@ namespace InkReset
             pipe.Write(BuildPacket(psid, ssid, payload, credit, control), t.WriteMs);
         }
 
+        // null = in der Frist kam nichts. Ein angefangenes, nicht vollstaendiges Paket ist ein Fehler (ADR-020): danach
+        // liesse sich der Anfang des naechsten Pakets nicht mehr sicher finden.
         D4Packet Recv(int timeoutMs)
         {
-            while (buf.Length < 6) if (!Fill(timeoutMs)) return null;
+            while (buf.Length < 6)
+                if (!Fill(timeoutMs))
+                {
+                    if (buf.Length == 0) return null;
+                    throw new D4Exception("D4: abgeschnittenes Paket (" + buf.Length + " Byte)");
+                }
             byte[] rest;
             var p = ParsePacket(buf, out rest);
             while (p == null)   // der Kopf kuendigt mehr Nutzlast an
             {
-                if (!Fill(timeoutMs)) { buf = buf.Skip(6).ToArray(); return null; }   // abgeschnitten: Kopf verwerfen
+                if (!Fill(timeoutMs)) throw new D4Exception("D4: abgeschnittenes Paket (" + buf.Length + " Byte)");
                 p = ParsePacket(buf, out rest);
             }
             buf = rest;
             return p;
+        }
+
+        // Vor jeder Anfrage: Liegt noch eine Antwort auf Kanal 2 in der Leitung, gehoert sie zu keiner Anfrage mehr.
+        // Dann ist die Sitzung nicht mehr eindeutig und wird abgebrochen (ADR-020). Steuerpakete auf Kanal 0 sind harmlos.
+        void CheckNoStaleReply()
+        {
+            while (Fill(t.StaleMs)) { }
+            while (buf.Length > 0)
+            {
+                var p = Recv(0);
+                if (p == null) break;
+                if (p.Psid == CtrlSocket && p.Payload.Length > 0)
+                    throw new D4Exception("D4: unerwartete Antwort auf Kanal 2 vor der Anfrage");
+            }
         }
 
         public byte Connect()
@@ -209,6 +230,7 @@ namespace InkReset
         public byte[] Request(byte[] frame, int tries = -1)
         {
             if (tries < 0) tries = t.Tries;
+            CheckNoStaleReply();
             CreditRequest();
             Send(0, 0, new byte[] { 0x03, 0x02, CtrlSocket, 0x00, 0x08 }, 1);   // dem Drucker Antwort-Credit geben
             Recv(t.CreditAckMs);
@@ -289,7 +311,9 @@ namespace InkReset
         void SetTimeout(byte pipe, int ms)
         {
             uint v = (uint)Math.Max(1, ms);
-            WinUsb_SetPipePolicy(usb, pipe, PipeTransferTimeout, 4, ref v);
+            // Ohne Frist koennte ReadPipe ewig warten, auch mitten im Schreiben
+            if (!WinUsb_SetPipePolicy(usb, pipe, PipeTransferTimeout, 4, ref v))
+                throw new IOException("WinUSB: SetPipePolicy " + Marshal.GetLastWin32Error());
         }
 
         public void Write(byte[] data, int timeoutMs)
@@ -398,7 +422,7 @@ namespace InkReset
     }
 
     // USB ueber WinUSB: nimmt dieselben OIDs wie das Netz und schickt die EPSON-CTRL-Befehle darin ueber D4
-    public class WinUsbSnmp : Snmp, IUsbLink
+    public class WinUsbSnmp : Snmp, IUsbLink, ITransportHealth
     {
         public const string HrDeviceDescr = "1.3.6.1.2.1.25.3.2.1.3.1", SysDescr = "1.3.6.1.2.1.1.1.0";
         static readonly uint[] CtrlPrefix = ParseOid("1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1");
@@ -407,6 +431,10 @@ namespace InkReset
         readonly D4Session session;
         readonly object gate = new object();
         bool disposed;
+        string broken;
+
+        // Nach jeder Stoerung (Fehler, keine Antwort, unerwartete Daten) gesperrt, bis neu verbunden wird (ADR-020)
+        public string BrokenReason { get { lock (gate) return broken; } }
 
         public string Device { get; private set; }
         public string Backend { get { return "WinUSB"; } }
@@ -428,17 +456,28 @@ namespace InkReset
         }
 
         // Erster Drucker, der ueber WinUSB auf D4 antwortet; null, wenn es keine WinUSB-Schnittstelle von Epson gibt
+        // Sind mehrere angeschlossen, wird keiner genommen: welcher gemeint ist, waere sonst Zufall (ADR-020).
         public static WinUsbSnmp Open(List<string> errors)
         {
+            var found = new List<WinUsbSnmp>();
             foreach (string path in WinUsbPipe.FindEpson())
             {
                 WinUsbPipe p;
                 try { p = new WinUsbPipe(path); }
                 catch (IOException) { continue; }   // nicht angeschlossen
-                try { return new WinUsbSnmp(p); }
+                try { found.Add(new WinUsbSnmp(p)); }
                 catch (IOException ex) { errors.Add(ex.Message); }
             }
-            return null;
+            return Single(found);
+        }
+
+        internal static WinUsbSnmp Single(List<WinUsbSnmp> found)
+        {
+            if (found.Count <= 1) return found.FirstOrDefault();
+            string names = string.Join(", ", found.Select(f => f.Device));
+            foreach (var f in found) f.Dispose();
+            throw new IOException(Lang.T("Am USB hängen mehrere Epson-Drucker (", "Several Epson printers are connected via USB (") + names +
+                                  Lang.T("). Schließe nur den an, den du zurücksetzen willst.", "). Connect only the one you want to reset."));
         }
 
         static byte[] Frame(string name, byte[] payload)
@@ -465,6 +504,7 @@ namespace InkReset
             lock (gate)
             {
                 if (disposed) throw new NotSentException(Lang.T("USB: Die Verbindung zum Drucker ist beendet.", "USB: The connection to the printer has ended."));
+                if (broken != null) throw new NotSentException(Lang.T("USB: Die Verbindung war gestört (", "USB: The connection was disturbed (") + broken + Lang.T("). Bitte neu verbinden.", "). Please reconnect."));
                 string text = string.Join(".", oid);
                 if (text == HrDeviceDescr || text == SysDescr) return new SnmpValue { Tag = 0x04, Data = Encoding.ASCII.GetBytes(Device) };
                 if (oid.Length < CtrlPrefix.Length + 4 || !oid.Take(CtrlPrefix.Length).SequenceEqual(CtrlPrefix) || oid.Skip(CtrlPrefix.Length).Any(x => x > 255))
@@ -474,8 +514,16 @@ namespace InkReset
                 int tries = frame[0] == 'r' && frame[1] == 'w' ? session.Timeouts.ServiceTries : session.Timeouts.Tries;
                 byte[] reply;
                 try { reply = session.Request(frame, tries); }
-                catch (IOException ex) { throw new IOException(Lang.T("USB: Verbindung zum Drucker gestört (", "USB: Connection to the printer disturbed (") + ex.Message + ")."); }
-                if (reply == null) throw new IOException(Lang.T("Keine Antwort vom Drucker über USB.", "No reply from the printer over USB."));
+                catch (IOException ex)
+                {
+                    broken = ex.Message;
+                    throw new IOException(Lang.T("USB: Verbindung zum Drucker gestört (", "USB: Connection to the printer disturbed (") + ex.Message + Lang.T("). Bitte neu verbinden.", "). Please reconnect."));
+                }
+                if (reply == null)
+                {
+                    broken = Lang.T("keine Antwort", "no reply");
+                    throw new IOException(Lang.T("Keine Antwort vom Drucker über USB. Bitte neu verbinden.", "No reply from the printer over USB. Please reconnect."));
+                }
                 return new SnmpValue { Tag = 0x04, Data = reply };
             }
         }

@@ -13,12 +13,31 @@ namespace InkReset
                 : Lang.T("Setzt den Zähler mit Epsons eingebauter Funktion zurück. Tausche vorher die Kissen oder lege einen Abfluss.", "Resets the counter with Epson's built-in function. Replace the pads or fit a drain first.");
         }
 
-        // Warum der temporaere Reset gerade gesperrt ist
-        public static string TempResetLocked(bool connected, bool alreadySent)
+        // Warum der temporaere Reset gerade gesperrt ist; null = er ist frei
+        public static string TempResetLocked(bool connected, bool alreadySent, bool hasSerial = false, bool padFull = true, bool dryRunDone = true)
         {
             return !connected ? Lang.T("Verbinde zuerst deinen Drucker (oben auf „Verbinden“ klicken), dann wird die Schaltfläche frei.", "Connect your printer first (click “Connect” above), then the button becomes available.")
-                : alreadySent ? Lang.T("Der temporäre Reset wurde schon einmal versucht. Klicke auf „Neu verbinden“, um den Zustand zu lesen; danach ist die Schaltfläche wieder frei.", "The temporary reset has already been tried once. Click “Reconnect” to read the state; then the button is available again.")
-                : Lang.T("Der Drucker hat keine Seriennummer gemeldet. Ohne sie geht der temporäre Reset nicht. Klicke auf „Neu verbinden“.", "The printer did not report a serial number. The temporary reset does not work without it. Click “Reconnect”.");
+                : alreadySent ? Lang.T("Der temporäre Reset wurde schon einmal versucht. Klicke auf „Neu verbinden“, um den Zustand zu lesen; danach ist die Schaltfläche wieder frei, falls ein Kissen noch „voll“ meldet.", "The temporary reset has already been tried once. Click “Reconnect” to read the state; then the button is available again if a pad still reports “full”.")
+                : !hasSerial ? Lang.T("Der Drucker hat keine Seriennummer gemeldet. Ohne sie geht der temporäre Reset nicht. Klicke auf „Neu verbinden“.", "The printer did not report a serial number. The temporary reset does not work without it. Click “Reconnect”.")
+                : !padFull ? Lang.T("Kein Tintenkissen meldet „voll“. Den temporären Reset gibt es nur, wenn der Drucker deshalb sperrt; so wird er auch nie doppelt gesendet.", "No ink pad reports “full”. The temporary reset is only available when the printer is locked for that reason; this way it is never sent twice.")
+                : !dryRunDone ? NeedDryRun
+                : null;
+        }
+
+        // Echter Lauf nur nach bestandenem Probelauf (ADR-020)
+        public static string NeedDryRun
+        {
+            get
+            {
+                return Lang.T("Mach zuerst einen Probelauf: Haken bei „Probelauf“ setzen und die Schaltfläche drücken. Erst ein bestandener Probelauf gibt den echten Lauf frei, für 5 Minuten und genau einmal.",
+                              "Do a dry run first: tick “Dry run” and press the button. Only a passed dry run unlocks the real run, for 5 minutes and exactly once.");
+            }
+        }
+
+        public static string DryRunPassed(int bytes)
+        {
+            return bytes + Lang.T(" Bytes würden sich ändern (Details im Protokoll). Geprüft: Modell, Firmware, Seriennummer, Kennbytes und plausible Zählerstände. Zum Ausführen jetzt den Haken bei „Probelauf“ entfernen und die Schaltfläche erneut drücken. Die Freigabe gilt 5 Minuten und genau einmal; ändert sich bis dahin etwas am Drucker, wird nichts geschrieben.",
+                                  " bytes would change (details in the log). Checked: model, firmware, serial number, marker bytes and plausible counter values. To run it, untick “Dry run” now and press the button again. The clearance is valid for 5 minutes and exactly once; if anything on the printer changes before then, nothing is written.");
         }
 
         // Beschreibung des Zielgeraets fuer Bestaetigungen
@@ -31,7 +50,7 @@ namespace InkReset
         // Laienverstaendliche Fehlermeldung; die Rohmeldung steht im Protokoll
         public static string Friendly(Exception ex)
         {
-            if (ex is TempResetUnclearException) return ex.Message;
+            if (ex is TempResetUnclearException || ex is WriteRefusedException) return ex.Message;
             if (ex.Message.StartsWith("USB", StringComparison.Ordinal) && ex.Message.IndexOf("no Epson printer", StringComparison.OrdinalIgnoreCase) >= 0)
                 return Lang.T("Über USB wurde kein Epson-Drucker gefunden. Prüfe, ob das Kabel steckt und der Drucker eingeschaltet ist. ", "No Epson printer was found over USB. Check that the cable is plugged in and the printer is switched on. ") +
                        Lang.T("Ein hängender Druckauftrag kann den Anschluss blockieren; dann die Druckerwarteschlange leeren. Details im Protokoll.", "A stuck print job can block the port; then clear the print queue. Details in the log.");

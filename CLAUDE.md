@@ -2,7 +2,7 @@
 
 - Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Kern `src/InkReset.Core` (`net10.0`, läuft auch
   unter Linux), Oberfläche `src/InkReset` (`net10.0-windows`, WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten
-  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 019.
+  als Fehler. Bestehenden Code nicht auf Vorrat auf neue Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 020.
 - Pakete nur über `Directory.Packages.props` (zentrale Versionen); nach einer Änderung die `packages.lock.json`
   mitcommitten.
 - Stil: Microsoft „C# Coding Conventions“ und „.NET Naming Guidelines“ (PascalCase für Typen und Member,
@@ -19,8 +19,11 @@
 - Kein Python (ADR-019). USB nur über WinUSB in C# (`UsbWinUsb.cs`, D4 portiert aus epson-usb, MIT, Lizenz in
   `src/InkReset.Core/Licenses/`). Modell-Liste aus epson_print_conf als Daten in `src/InkReset.Core/Models/` (EUPL-1.2):
   ungeprüfte Community-Werte, nie zum Schreiben; geschrieben wird nur mit `PrinterModel.Known` (`Tested = true`).
+- Schutz gegen einen kaputten Drucker (ADR-020) nicht aufweichen: schreibbare Adressen nur fest im Code
+  (`WritableAddresses`), Kennbytes nie schreiben, echter Lauf nur mit Freigabe aus dem Probelauf (`WriteGuard`),
+  gestörte USB-Sitzung bleibt gesperrt. Neue Reset-Werte nur aus einer Messung am echten Gerät, nie aus epson_print_conf.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer
-  selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip>|usb [--info]` und `--discover`.
+  selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip>|usb [--info|--plan]` und `--discover` (`--plan` = Pflicht-Probelauf, nur lesend).
 - Screenshots nur vom App-Fenster: `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm aufnehmen.
   Gestartete Instanzen danach schließen. Die exe vorher in den Windows-Temp-Ordner kopieren (frisch gebaut über
   `\\wsl.localhost\…` hängt der Start oft) und jeden Aufruf mit `timeout` begrenzen. `--accept-risk` überspringt den
