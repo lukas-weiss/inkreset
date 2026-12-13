@@ -49,7 +49,7 @@ namespace InkReset.Tests
 
         static MaintenanceService OnFake(FakeSnmp fake, Listener l, out string folder)
         {
-            foreach (var kv in new Dictionary<int, byte> { [47] = 1, [48] = 0xD0, [49] = 0x18, [50] = 0, [51] = 0, [252] = 0x2C, [253] = 0x01, [254] = 1 })
+            foreach (var kv in new Dictionary<int, byte> { [47] = 1, [48] = 0xD0, [49] = 0x18, [50] = 0, [51] = 0, [52] = 58, [53] = 40, [54] = 104, [55] = 94, [252] = 0x2C, [253] = 0x01, [254] = 1, [255] = 104 })
                 fake.Eeprom[kv.Key] = kv.Value;
             var p = new EpsonPrinter(fake) { Model = PrinterModel.Find("ET-4800"), Description = "EPSON ET-4800 Series" };
             string f = TempDirs.New();
@@ -130,7 +130,8 @@ namespace InkReset.Tests
 
             string backup = m.Write(WriteKind.FullReset, true);
             Assert.True(File.Exists(backup) && Path.GetDirectoryName(backup) == folder, "Backup im Datenordner");
-            Assert.True(Counters.All(a => fake.Eeprom[a] == 0) && fake.Eeprom[47] == 1 && fake.Eeprom[254] == 1, "nur die Zähler genullt");
+            Assert.True(Counters.All(a => fake.Eeprom[a] == 0) && fake.Eeprom[47] == 1 && fake.Eeprom[254] == 1, "Zähler genullt, Kennbytes unverändert");
+            Assert.True(fake.Eeprom[52] == 0 && fake.Eeprom[53] == 0 && fake.Eeprom[54] == 94 && fake.Eeprom[255] == 94, "52/53 auf 0, Grenzen auf 94 (ADR-022)");
             Assert.True(m.Clearance == null && !m.Cleared(WriteKind.FullReset), "Freigabe verbraucht");
             Assert.Equal(1, l.Records.Count, "ein Verlaufseintrag");
             var r = l.Records[0];
@@ -148,7 +149,7 @@ namespace InkReset.Tests
         {
             var fake = new FakeSnmp();
             var m = OnFake(fake, new Listener(), out _);
-            foreach (int a in Counters) fake.Eeprom[a] = 0;
+            foreach (var kv in m.FullResetTargets()) fake.Eeprom[kv.Key] = kv.Value;
             var c = m.DryRun(WriteKind.FullReset, m.FullResetTargets());
             Assert.True(c.Plan.Count == 0 && m.Clearance == null, "nichts zu tun, keine Freigabe");
         }
@@ -251,6 +252,24 @@ namespace InkReset.Tests
             Assert.Throws<ArgumentException>(() => m.DryRun(WriteKind.Restore, other, source), "andere Zielwerte als im Backup");
             Assert.True(m.Clearance == null, "keine Freigabe");
             Assert.True(typeof(RestoreSource).GetConstructors().Length == 0, "RestoreSource entsteht nur in LoadRestore");
+        }
+
+        // ADR-022: the backup before a permanent reset holds the extra bytes, so a restore brings 52-55/255 back
+        [Fact]
+        public static void TestBackupNimmtDieZusatzbytesZurueck()
+        {
+            var fake = new FakeSnmp();
+            var m = OnFake(fake, new Listener(), out _);
+            m.DryRun(WriteKind.FullReset, m.FullResetTargets());
+            string before = m.Write(WriteKind.FullReset, false);
+            string text = File.ReadAllText(before);
+            Assert.True(text.Contains("52=58") && text.Contains("54=104") && text.Contains("255=104"), "Backup enthält die Zusatzbytes");
+
+            var source = m.LoadRestore(before, "TEST000001");
+            m.DryRun(WriteKind.Restore, source.Values, source);
+            m.Write(WriteKind.Restore, false, source);
+            Assert.True(fake.Eeprom[52] == 58 && fake.Eeprom[53] == 40 && fake.Eeprom[54] == 104 && fake.Eeprom[255] == 104 && fake.Eeprom[48] == 0xD0, "alter Stand zurück");
+            Assert.True(fake.Eeprom[47] == 1 && fake.Eeprom[254] == 1, "Kennbytes unverändert");
         }
 
         [Fact]

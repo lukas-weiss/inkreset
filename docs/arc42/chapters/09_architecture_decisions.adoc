@@ -28,6 +28,7 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-019>> | No Python: USB only via WinUSB, model list from epson_print_conf as data | Accepted
 | <<adr-020>> | Hardening against a bricked printer: mandatory dry run as clearance, fixed writable addresses, strict USB | Accepted
 | <<adr-021>> | Modular monolith: five modules as projects, boundaries enforced by the compiler and a test | Accepted
+| <<adr-022>> | ET-4800: narrowing down why the main counter comes back; the permanent reset writes the measured bytes | Accepted
 |===
 
 [[adr-001]]
@@ -330,7 +331,7 @@ Consequences:: Building, testing and running need no Python; the first build no 
 [[adr-020]]
 === ADR-020: Hardening against a bricked printer: mandatory dry run as clearance, fixed writable addresses, strict USB
 
-Status:: Accepted (2026-12-12).
+Status:: Accepted (2026-12-12). Partly superseded by <<adr-022>> (2026-12-13): writable addresses of the ET-4800.
 Context:: An independent safety review of the write path (2026-12-12) found ways a real write could damage a printer:
   the permanent reset of the ET-4800 also wrote bytes whose meaning nobody knows (47 and 254 read `01` on the real
   printer, plus 28, 52 to 55 and 255, all taken unchecked from epson_print_conf); the addresses allowed for a restore
@@ -443,3 +444,49 @@ Consequences:: Seven projects instead of three, five lock files more, one more s
   `src/InkReset.Transport/Licenses/epson-usb.txt` and `src/InkReset.Printers/Licenses/epson_print_conf.txt`; the
   model list is in `src/InkReset.Printers/Models/`. The single executable stays the same; the modules are bundled
   into it.
+
+[[adr-022]]
+=== ADR-022: ET-4800: narrowing down why the main counter comes back; the permanent reset writes the measured bytes
+
+Status:: Accepted (2026-12-13). Supersedes the rule of <<adr-020>> that writable addresses come only from a measurement
+  on the real printer, for the bytes listed below.
+Context:: After new ink pads, the permanent reset (six counter bytes, <<adr-020>>) was run three times on the real
+  ET-4800 (firmware XD13Q2, over USB). Each time the counters read 0 until the printer was switched off and on; after
+  that 48/49 read `83 14` again (5251, 82.75 %), the third pad stayed at 0. Read-only EEPROM dumps (`InkResetProbe
+  --dump`) before and after the reset and after the restart showed: only 48/49 change through the reset and come back
+  through the restart; no copy of `83 14` exists anywhere in addresses 0 to 2047, so the printer computes the value.
+  epson_print_conf and reinkpy both write 14 bytes for this model family: 28, 47 to 53, 252 to 254 to 0 and 54, 55,
+  255 to 94 (`0x5E`, labelled "maintenance required level" of the three counters). Reports on related models with
+  firmware XF26P8 and on the ET-4550 (epson_print_conf issues #35, #135, #138) re-read the counters after a power
+  cycle and found them still at 0. On this printer 54 and 255 read 104, 55 (the unused borderless pad) reads 94.
+Decision:: Narrow down step by step which of these bytes keeps the counter at 0, smallest risk first:
++
+  . 54 and 255 to 94 (documented value, already used by this printer at 55),
+  . then 52 and 53 to 0 (meaning unknown, 0 on every other device after a reset),
+  . only then 47 and 254 (still marker bytes; making them writable needs an amendment of this ADR).
++
+  * The ET-4800 gets 28, 52, 53, 54, 55 and 255 as additional `WritableAddresses`. They are not part of the
+    permanent reset (`ResetValues` stay the six counter bytes). They are written only through *Restore*, with a trial
+    file in the backup format that differs from the current state in the bytes of one step.
+  * Everything else of <<adr-020>> stays: mandatory dry run and clearance, verified backup before every write (it now
+    contains all twelve bytes, so each step can be undone), reading back every byte, marker bytes 47 and 254 never
+    written, the user triggers every write in the GUI.
+  * Each step is checked the same way: read-only dump after the write, power cycle, dump again.
+Consequences:: Values taken from epson_print_conf and reinkpy are written to a real device before they are measured;
+  the step-by-step order and the backup limit the damage to one step that can be restored. Backups made before this
+  ADR contain only the six counter bytes and are refused as incomplete for a restore. Once a step keeps the counter
+  at 0, the permanent reset gets the bytes that were needed, in a new amendment, and the remaining extra addresses
+  are removed again.
+Amended 2026-12-13, after the measurement:: Step 1 (54 and 255 from 104 to 94, with 48/49 to 0) did not help: after
+  the restart 48/49 read `83 14` again, 54 and 255 kept 94. Step 2 (52/53 from `3A 28` to 0, with 48/49 to 0, 54/255
+  at 94) did: 48/49 stayed at 0 through two power cycles, and at the first restart the printer cleared 192/193 (`F3 08`)
+  itself, as reported for 0xC0/0xC1 on related models (epson_print_conf #35, #135). Step 3 was not needed.
++
+  * The permanent reset of the ET-4800 now writes 48 to 53, 252 and 253 to 0 and 54, 55 and 255 to 94, eleven bytes.
+    This is the set of epson_print_conf and reinkpy without 28 (always 0 on this printer) and without 47 and 254, which
+    stay marker bytes and are never written.
+  * Only the combination is measured: 52/53 = 0 together with 54/255 = 94. Whether 52/53 alone would be enough was not
+    tested; 94 is the value every other tool writes.
+  * 28 stays writable, so that backups made during the narrowing (twelve bytes) can still be restored. It is not part
+    of the reset.
+  * Backups now hold the eleven reset bytes and 28; a restore brings 52 to 55 and 255 back as well.

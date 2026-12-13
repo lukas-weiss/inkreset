@@ -11,7 +11,7 @@
 | Epson firmware updates block further commands | medium | Temporary reset as fallback; USB as a second path.
 | Duration and limit of the temporary reset unknown | medium | Observed on one ET-4800 to outlast a power cycle; how long it lasts and how often it may run is unknown. The interface still advises to leave the printer on and never repeats the command on its own (<<runtime>>).
 | USB on the ET-4800 (XD13Q2) | medium | The Windows printer driver path gets no answer; InkReset uses the WinUSB interface instead (<<adr-018>>). Reading verified on the real printer; writes and the temporary reset over WinUSB not yet run on it.
-| Counter layout of the ET-4800 inferred from one reading | medium | Two-byte counters, 47 and 254 treated as marker bytes (0 or 1), based on one printer with the main pad at 100 %. Repeat the reading after a permanent reset.
+| Counter layout of the ET-4800 inferred from one reading | medium | Two-byte counters, 47 and 254 treated as marker bytes (0 or 1), based on one printer with the main pad at 100 %. Since <<adr-022>> (2026-12-13) the counter stays at 0 through power cycles after a permanent reset on this printer; the meaning of 52/53 and of 47/254 is still unknown.
 | Outcome of a command unclear (no answer) | medium | Own "unclear" state, no retry, history.
 | Legal: licences and liability | medium | Origin (EUPL-1.2, MIT) documented; EUPL-1.2 chosen for InkReset, the licence file is added before publication.
 |===
