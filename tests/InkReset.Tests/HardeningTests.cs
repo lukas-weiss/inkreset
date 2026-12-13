@@ -225,6 +225,19 @@ namespace InkReset.Tests
         }
 
         [Fact]
+        public static void TestBackupsInDerselbenMillisekundeUeberschreibenNichts()
+        {
+            string dir = TempDirs.New();
+            var p = OnFake(Et4800());
+            var files = new List<string>();
+            for (int i = 0; i < 20; i++)
+                files.Add(Backup.Save(dir, p, "TEST000001", new Dictionary<int, byte> { [48] = (byte)i }, "Test"));
+            Assert.True(files.Distinct().Count() == 20, "jedes Backup eine eigene Datei");
+            Assert.True(files.Select((f, i) => Backup.Load(f, p.Model.BackupAddresses()).Values[48] == i).All(ok => ok), "keines überschrieben");
+            Directory.Delete(dir, true);
+        }
+
+        [Fact]
         public static void TestTemporaererResetNurBeiVollemKissen()
         {
             var sim = new SimulatedPrinter { DelayMs = 0 };

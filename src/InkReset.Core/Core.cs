@@ -640,7 +640,6 @@ namespace InkReset
         public static string Save(string folder, EpsonPrinter p, string serial, Dictionary<int, byte> values, string reason)
         {
             Directory.CreateDirectory(folder);
-            string file = Path.Combine(folder, "inkreset-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".txt");
             var sb = new StringBuilder();
             sb.AppendLine("# InkReset EEPROM-Backup");
             sb.AppendLine("# Anlass: " + Header(reason));
@@ -649,7 +648,17 @@ namespace InkReset
             sb.AppendLine("# Seriennummer: " + Header(serial));
             sb.AppendLine("# Zeit: " + DateTime.Now.ToString("s"));
             foreach (var kv in values) sb.AppendLine(kv.Key + "=" + kv.Value);
-            using (var fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+            // Two backups within the same millisecond: append a counter instead of failing. Never overwrite a file.
+            string stamp = "inkreset-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
+            string file = null;
+            FileStream fs = null;
+            for (int n = 0; fs == null; n++)
+            {
+                file = Path.Combine(folder, stamp + (n == 0 ? "" : "-" + n) + ".txt");
+                try { fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write); }
+                catch (IOException) when (n < 99 && File.Exists(file)) { }
+            }
+            using (fs)
             using (var w = new StreamWriter(fs, new UTF8Encoding(false)))
                 w.Write(sb.ToString());
             return file;
