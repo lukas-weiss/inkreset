@@ -131,7 +131,7 @@ namespace InkReset.Printers
         static readonly uint[] EpsonCtrl = { 1, 3, 6, 1, 4, 1, 1248, 1, 2, 2, 44, 1, 1, 2, 1 };
 
         public readonly Snmp Snmp;
-        public PrinterModel Model;
+        public PrinterModel Model { get; internal set; }
         public string Description;
 
         public EpsonPrinter(string host) { Snmp = new Snmp(host); }
@@ -180,7 +180,6 @@ namespace InkReset.Printers
             return Convert.ToByte(m.Groups[2].Value, 16);
         }
 
-        // Schreibt ein Byte und prueft es durch erneutes Lesen.
         // Rohantwort des Druckers auf den letzten temporaeren Reset oder Schreibbefehl, fuer den Verlauf
         public string LastReply;
 
@@ -191,6 +190,7 @@ namespace InkReset.Printers
             return Printable(Encoding.ASCII.GetString(r)) + "\nHex: " + hex;
         }
 
+        // Writes one byte and checks it by reading it again.
         internal void WriteByte(int addr, byte value)
         {
             // Letzte Sperre vor der Leitung: nie ein ungetestetes Modell, nie eine Adresse ausserhalb der festen Liste

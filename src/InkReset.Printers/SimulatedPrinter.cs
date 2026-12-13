@@ -51,7 +51,7 @@ namespace InkReset.Printers
             foreach (int a in c.Addresses) { eeprom[a] = (byte)(raw & 0xFF); raw >>= 8; }
         }
 
-        public override SnmpValue GetValue(uint[] oid, int retries)
+        internal override SnmpValue GetValue(uint[] oid, int retries)
         {
             if (DelayMs > 0) System.Threading.Thread.Sleep(DelayMs);
             lock (gate)

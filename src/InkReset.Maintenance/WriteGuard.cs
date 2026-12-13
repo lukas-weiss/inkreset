@@ -67,6 +67,8 @@ namespace InkReset.Maintenance
                 return BitConverter.ToString(sha.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
         }
 
+        public static string Hash(byte[] data) { return BitConverter.ToString(SHA256.HashData(data)).Replace("-", "").ToLowerInvariant(); }
+
         // Der Pflicht-Probelauf. targets: Adresse -> gewuenschter Wert. Sendet keinen Schreibbefehl.
         // Wirft WriteRefusedException mit dem Grund, wenn etwas nicht stimmt.
         public static WriteClearance DryRun(EpsonPrinter p, WriteKind kind, IDictionary<int, byte> targets, string sourceFile = null)

@@ -373,7 +373,7 @@ Consequences:: Whether the ET-4800 prints again with only its counter bytes zero
   and tested then); counting D4 credits (a write without reply already counts as "unclear" and locks the session;
   proper counting needs measurements of the printer while writing).
 +
-Amended 2026-12-13 after the reviews of the toolchain pull request (#1):
+Amended 2026-12-13 after the reviews of the pull requests #1 and #4:
 +
   * *Backup on the disk.* `Backup.Save` flushes the file to the disk (`Flush(true)`) before it is read back, so a
     crash while writing cannot leave the only backup empty.
@@ -381,7 +381,11 @@ Amended 2026-12-13 after the reviews of the toolchain pull request (#1):
     restore only some bytes of a 2-byte counter.
   * *Every failure locks the USB session*, not only an `IOException`; only `NotSentException` (nothing was sent)
     keeps it usable. Reading until the line is quiet (before connecting, before each request) stops after 64 KiB or
-    5 seconds, so a device that never stops sending cannot hang InkReset.
+    5 seconds, and one packet may take at most its wait plus 5 seconds, so a device that never stops sending, or
+    sends one byte at a time, cannot hang InkReset.
+  * *A restore writes exactly the loaded backup.* Only `MaintenanceService.LoadRestore` creates a `RestoreSource`
+    (model, serial number, completeness checked); the dry run refuses targets that differ from its values. The file
+    is read once, so its hash and its values come from the same bytes.
   * *The temporary reset is a deliberate exception to the clearance.* It does not go through `WriteGuard` and
     `Redeem`: it is a service command the printer checks itself (`rw` with the SHA-1 of the serial number), it does not
     write the EEPROM through InkReset, and on the ET-4800 the EEPROM, and with it the marker bytes, cannot be read over
@@ -413,9 +417,12 @@ Decision:: InkReset stays one executable (a monolith), built from five modules. 
 +
   * *Boundaries by the compiler.* Each project lists the modules it may use as `ProjectReference`, with
     `DisableTransitiveProjectReferences`, so nothing is reachable through a detour. Types are `internal` unless
-    another module needs them; `InternalsVisibleTo` only for `InkReset.Tests`. One deliberate exception: the write
-    commands of `EpsonPrinter` (`WriteByte`, `TempReset`) are `internal` and visible to Maintenance only, so the only
-    way to write is through the dry run and its clearance (<<adr-020>>).
+    another module needs them; `InternalsVisibleTo` only for `InkReset.Tests`. Two deliberate exceptions, so the only
+    way to write is through the dry run and its clearance (<<adr-020>>): the write commands of `EpsonPrinter`
+    (`WriteByte`, `TempReset`) are `internal` and visible to Maintenance only; the raw requests of `Snmp` (`GetValue`,
+    `Get`, `GetString`) are `internal` and visible to Printers only, which builds every command. Without the second
+    exception the GUI, which knows Transport, could build a write frame itself and send it past Maintenance (found in
+    the reviews of the pull request for this ADR). `EpsonPrinter.Model` is read-only from outside Printers.
   * *Procedures in Maintenance.* `MaintenanceService` holds the procedures for one connection: temporary reset, dry
     run, permanent reset and restore, with clearance, write lock, state before and after, verified backup and
     byte-by-byte writing. The GUI asks the user and shows results; it no longer writes on its own. `WriteClearance` is
@@ -424,7 +431,8 @@ Decision:: InkReset stays one executable (a monolith), built from five modules. 
     `MaintenanceRecord` to an `IMaintenanceListener`; the GUI is the composition root and connects the two
     (`HistoryRecorder`). Synchronous and in process, no event bus library.
   * *A test for the graph.* `ModularityTests` checks the built assemblies and the project files against the table
-    above, that only Maintenance writes publicly, and that clearance, write lock and backup stay closed. Changing the
+    above, the two exceptions for internals, that only Maintenance writes publicly, that no raw request is public,
+    and that clearance, write lock and backup stay closed. Changing the
     table needs a reason in this ADR.
   * No architecture test library (ArchUnitNET, NetArchTest): projects and `internal` already give compile errors,
     and one more dependency would have to be justified under <<adr-011>>.

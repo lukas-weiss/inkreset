@@ -128,10 +128,12 @@ namespace InkReset.Transport
             this.community = community;
         }
 
-        public SnmpValue GetValue(uint[] oid) { return GetValue(oid, Retries); }
+        internal SnmpValue GetValue(uint[] oid) { return GetValue(oid, Retries); }
 
+        // Raw requests are internal (ADR-021): only Printers builds commands, so nothing outside Maintenance can send a
+        // write command past the dry run and its clearance.
         // retries = 0 fuer Befehle, die nicht doppelt ankommen duerfen (z.B. der temporaere Reset)
-        public virtual SnmpValue GetValue(uint[] oid, int retries)
+        internal virtual SnmpValue GetValue(uint[] oid, int retries)
         {
             int id = ++requestId;
             byte[] request = BuildGet(community, id, oid);
@@ -163,17 +165,17 @@ namespace InkReset.Transport
         }
 
         // Rohe Bytes oder null, wenn der Drucker den Wert nicht kennt.
-        public byte[] Get(uint[] oid) { return Get(oid, Retries); }
+        internal byte[] Get(uint[] oid) { return Get(oid, Retries); }
 
-        public byte[] Get(uint[] oid, int retries)
+        internal byte[] Get(uint[] oid, int retries)
         {
             SnmpValue v = GetValue(oid, retries);
             return v == null || v.IsMissing ? null : v.Data;
         }
 
-        public SnmpValue GetValue(string dottedOid) { return GetValue(ParseOid(dottedOid)); }
+        internal SnmpValue GetValue(string dottedOid) { return GetValue(ParseOid(dottedOid)); }
 
-        public string GetString(string dottedOid)
+        internal string GetString(string dottedOid)
         {
             byte[] v = Get(ParseOid(dottedOid));
             return v == null ? null : Clean(Encoding.ASCII.GetString(v));

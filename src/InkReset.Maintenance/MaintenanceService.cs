@@ -41,11 +41,13 @@ namespace InkReset.Maintenance
     }
 
     // Eine geladene und zum verbundenen Geraet passende Backup-Datei
+    // Only LoadRestore creates one, so model, serial number and completeness are always checked (reviews of PR #4)
     public sealed class RestoreSource
     {
-        public string File { get; init; }
-        public string Hash { get; init; }
-        public Dictionary<int, byte> Values { get; init; }
+        internal RestoreSource() { }
+        public string File { get; internal init; }
+        public string Hash { get; internal init; }
+        public IReadOnlyDictionary<int, byte> Values { get; internal init; }
         public string Name { get { return Path.GetFileName(File); } }
     }
 
@@ -116,7 +118,9 @@ namespace InkReset.Maintenance
 
         void CheckTempResetPossible(PrinterStatus status)
         {
-            string locked = Messages.TempResetLocked(true, TempResetSent, status != null && !string.IsNullOrEmpty(status.SerialRaw), WriteGuard.TempResetNeeded(status));
+            bool sent;
+            lock (gate) sent = TempResetSent;
+            string locked = Messages.TempResetLocked(true, sent, status != null && !string.IsNullOrEmpty(status.SerialRaw), WriteGuard.TempResetNeeded(status));
             if (locked != null) throw new WriteRefusedException(locked);
         }
 
@@ -197,8 +201,9 @@ namespace InkReset.Maintenance
         {
             var model = Printer.Model;
             if (model == null || !model.Tested) throw new WriteRefusedException(Lang.T("Dieses Modell ist nicht getestet. InkReset schreibt nur bei getesteten Modellen in den Speicher.", "This model is not tested. InkReset only writes to the memory of tested models."));
-            var data = Backup.Load(file, model.BackupAddresses());
-            string hash = WriteGuard.FileHash(file);
+            byte[] bytes = Backup.Read(file);
+            var data = Backup.Parse(bytes, model.BackupAddresses());
+            string hash = WriteGuard.Hash(bytes);
             if (data.Model != model.Name)
                 throw new BackupMismatchException(Lang.T("Das Backup gehört zu Modell ", "The backup belongs to model ") + (data.Model ?? "?") + Lang.T(", verbunden ist ", ", connected is ") + model.Name + ".");
             if (data.Serial != serial)
@@ -213,11 +218,15 @@ namespace InkReset.Maintenance
 
         // Der Pflicht-Probelauf (nur lesend). Bestanden und mit Aenderungen: die Freigabe gilt danach 5 Minuten und einmal.
         // Ohne Aenderungen gibt es keine Freigabe. Wirft WriteRefusedException mit dem Grund.
-        public WriteClearance DryRun(WriteKind kind, IDictionary<int, byte> targets, RestoreSource source = null)
+        public WriteClearance DryRun(WriteKind kind, IReadOnlyDictionary<int, byte> targets, RestoreSource source = null)
         {
             lock (gate) clearance = null;
             if (kind == WriteKind.Restore && source == null) throw new ArgumentNullException(nameof(source));
-            var c = WriteGuard.DryRun(Printer, kind, targets, source == null ? null : source.File);
+            // A restore writes exactly the values of the loaded backup, nothing else (reviews of PR #4)
+            if (kind == WriteKind.Restore && (targets.Count != source.Values.Count ||
+                                              targets.Any(kv => !source.Values.TryGetValue(kv.Key, out byte v) || v != kv.Value)))
+                throw new ArgumentException(Lang.T("Beim Wiederherstellen sind die Zielwerte die Werte aus dem Backup.", "A restore writes the values of the backup."), nameof(targets));
+            var c = WriteGuard.DryRun(Printer, kind, targets.ToDictionary(kv => kv.Key, kv => kv.Value), source == null ? null : source.File);
             LogPlan(c, kind == WriteKind.FullReset ? Lang.T("PROBELAUF dauerhafter Reset", "DRY RUN permanent reset") : Lang.T("PROBELAUF Wiederherstellen aus ", "DRY RUN restore from ") + source.Name);
             if (c.Plan.Count > 0) lock (gate) clearance = c;
             return c;

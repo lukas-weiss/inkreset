@@ -20,7 +20,7 @@ namespace InkReset.Tests
         // Simulator, der auf den temporaeren Reset nicht antwortet (Antwort verloren)
         sealed class SilentRwSimulator : SimulatedPrinter
         {
-            public override SnmpValue GetValue(uint[] oid, int retries)
+            internal override SnmpValue GetValue(uint[] oid, int retries)
             {
                 if (oid.Length > 16 && oid[15] == 'r' && oid[16] == 'w') throw new IOException("Zeitüberschreitung");
                 return base.GetValue(oid, retries);
@@ -30,7 +30,7 @@ namespace InkReset.Tests
         // Drucker, der auf Schreibbefehle nicht antwortet: ob das Byte ankam, ist unklar
         sealed class SilentWriteSnmp : FakeSnmp
         {
-            public override SnmpValue GetValue(uint[] oid, int retries)
+            internal override SnmpValue GetValue(uint[] oid, int retries)
             {
                 byte[] cmd = oid.Skip(15).Select(x => (byte)x).ToArray();
                 if (cmd.Length > 6 && Encoding.ASCII.GetString(cmd, 0, 2) == "||" && cmd[6] == 66) throw new IOException("Zeitüberschreitung");
@@ -238,6 +238,19 @@ namespace InkReset.Tests
             Assert.Throws<BackupMismatchException>(() => m.LoadRestore(file, "TEST000001"), "anderes Modell");
             File.WriteAllText(file, "# Modell: ET-4800\n# Seriennummer: TEST000001\n47=0\n");
             Assert.Throws<FormatException>(() => m.LoadRestore(file, "TEST000001"), "Kennbyte in der Datei");
+        }
+
+        [Fact]
+        public static void TestWiederherstellenSchreibtNurDieWerteAusDemBackup()
+        {
+            var m = OnFake(new FakeSnmp(), new Listener(), out string folder);
+            m.DryRun(WriteKind.FullReset, m.FullResetTargets());
+            var source = m.LoadRestore(m.Write(WriteKind.FullReset, false), "TEST000001");
+            var other = source.Values.ToDictionary(kv => kv.Key, kv => kv.Value);
+            other[48] = 1;
+            Assert.Throws<ArgumentException>(() => m.DryRun(WriteKind.Restore, other, source), "andere Zielwerte als im Backup");
+            Assert.True(m.Clearance == null, "keine Freigabe");
+            Assert.True(typeof(RestoreSource).GetConstructors().Length == 0, "RestoreSource entsteht nur in LoadRestore");
         }
 
         [Fact]

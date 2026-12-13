@@ -20,9 +20,10 @@
     <PackageReference Include="Lextm.SharpSnmpLib" />
   </ItemGroup>
 
-  <!-- Interna nur für die Tests (ADR-021) -->
+  <!-- Internals for the tests; raw SNMP and USB requests also for Printers, which builds every command (ADR-021) -->
   <ItemGroup>
     <InternalsVisibleTo Include="InkReset.Tests" />
+    <InternalsVisibleTo Include="InkReset.Printers" />
   </ItemGroup>
 
   <!-- Lizenztext von epson-usb (MIT): Der D4-Teil in UsbWinUsb.cs ist daraus portiert (ADR-018, ADR-019). -->
