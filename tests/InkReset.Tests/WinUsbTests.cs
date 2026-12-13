@@ -184,6 +184,36 @@ namespace InkReset.Tests
             Assert.Throws<NotSentException>(() => b.GetValue(Snmp.ParseOid("1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1.115.116.1.0.1")), "geschlossen: nicht gesendet");
         }
 
+        // A device that never stops sending: reading until the line is quiet must stop (Serena Security S1)
+        sealed class EndlessPipe : IUsbPipe
+        {
+            public void Write(byte[] data, int timeoutMs) { }
+            public byte[] Read(int maxLength, int timeoutMs) { return new byte[maxLength]; }
+            public void Dispose() { }
+        }
+
+        [Fact]
+        public static void TestUsbDauerfeuerHaengtNicht()
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Throws<D4Exception>(() => new D4Session(new EndlessPipe(), Fast).Connect(), "ununterbrochene Daten: Abbruch");
+            Assert.True(watch.ElapsedMilliseconds < D4Session.MaxIdleMs + 2000, "mit Grenze, nicht endlos");
+        }
+
+        [Fact]
+        public static void TestUsbJederFehlerSperrtDieSitzung()
+        {
+            var f = FakeD4Printer.Et4800();
+            using (var b = new WinUsbSnmp(f, Fast))
+            {
+                var st = Snmp.ParseOid("1.3.6.1.4.1.1248.1.2.2.44.1.1.2.1.115.116.1.0.1");
+                f.Handler = frame => throw new InvalidOperationException("Pipe kaputt");
+                Assert.Throws<IOException>(() => b.GetValue(st), "fremde Ausnahme: als Störung gemeldet");
+                f.Handler = frame => Encoding.ASCII.GetBytes("st:01:00;");
+                Assert.Throws<NotSentException>(() => b.GetValue(st), "danach gesperrt, nichts mehr gesendet");
+            }
+        }
+
         [Fact]
         public static void TestWinUsbSnmpOhneGeraetenameSchliesst()
         {

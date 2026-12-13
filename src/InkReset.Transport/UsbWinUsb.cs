@@ -123,12 +123,26 @@ namespace InkReset.Transport
             return true;
         }
 
+        // A device that never stops sending must not hang InkReset or fill the memory: both loops that read until
+        // the line is quiet stop after this many bytes or this much time.
+        internal const int MaxIdleBytes = 64 * 1024, MaxIdleMs = 5000;
+
+        static void CheckIdleLimit(long bytes, Stopwatch watch)
+        {
+            if (bytes > MaxIdleBytes || watch.ElapsedMilliseconds > MaxIdleMs)
+                throw new D4Exception(Lang.T("USB: Der Drucker sendet ununterbrochen Daten.", "USB: The printer keeps sending data."));
+        }
+
         void Drain(int ms)
         {
+            var watch = Stopwatch.StartNew();
+            long total = 0;
             while (true)
             {
                 var c = pipe.Read(t.ReadMax, ms);
                 if (c == null || c.Length == 0) break;
+                total += c.Length;
+                CheckIdleLimit(total, watch);
             }
             buf = new byte[0];
         }
@@ -163,7 +177,8 @@ namespace InkReset.Transport
         // Dann ist die Sitzung nicht mehr eindeutig und wird abgebrochen (ADR-020). Steuerpakete auf Kanal 0 sind harmlos.
         void CheckNoStaleReply()
         {
-            while (Fill(t.StaleMs)) { }
+            var watch = Stopwatch.StartNew();
+            while (Fill(t.StaleMs)) CheckIdleLimit(buf.Length, watch);
             while (buf.Length > 0)
             {
                 var p = Recv(0);
@@ -517,10 +532,12 @@ namespace InkReset.Transport
                 int tries = frame[0] == 'r' && frame[1] == 'w' ? session.Timeouts.ServiceTries : session.Timeouts.Tries;
                 byte[] reply;
                 try { reply = session.Request(frame, tries); }
-                catch (IOException ex)
+                // Any failure leaves the session in an unknown state, not only an IOException (ADR-020). NotSentException
+                // means nothing was sent, so the session is still clear.
+                catch (Exception ex) when (!(ex is NotSentException))
                 {
                     broken = ex.Message;
-                    throw new IOException(Lang.T("USB: Verbindung zum Drucker gestört (", "USB: Connection to the printer disturbed (") + ex.Message + Lang.T("). Bitte neu verbinden.", "). Please reconnect."));
+                    throw new IOException(Lang.T("USB: Verbindung zum Drucker gestört (", "USB: Connection to the printer disturbed (") + ex.Message + Lang.T("). Bitte neu verbinden.", "). Please reconnect."), ex);
                 }
                 if (reply == null)
                 {
