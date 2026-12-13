@@ -1,5 +1,6 @@
 // Kleines Konsolenprogramm zum Testen: liest nur, schreibt nie.
-// Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan] | --discover
+// Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover
+// --dump: reads EEPROM addresses (default 0-255) and prints them (read only, for measurements on the real printer).
 // --plan: der Pflicht-Probelauf des dauerhaften Resets (ADR-020), nur lesend; zeigt, ob er bestanden wuerde.
 using System;
 using System.Linq;
@@ -19,11 +20,23 @@ namespace InkReset
         static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan] | --discover";
+            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover";
             bool info = args.Contains("--info"), discover = args.Contains("--discover"), plan = args.Contains("--plan");
+            string dumpArg = args.FirstOrDefault(a => a == "--dump" || a.StartsWith("--dump=", StringComparison.Ordinal));
+            bool dump = dumpArg != null;
+            int dumpFrom = 0, dumpTo = 255;
+            if (dumpArg != null && dumpArg.Length > 7)
+            {
+                var parts = dumpArg.Substring(7).Split('-');
+                if (parts.Length != 2 || !int.TryParse(parts[0], out dumpFrom) || !int.TryParse(parts[1], out dumpTo) || dumpFrom < 0 || dumpTo > 0xFFFF || dumpFrom > dumpTo)
+                {
+                    Console.WriteLine("Bereich fuer --dump: von-bis, z.B. --dump=0-2047");
+                    return 2;
+                }
+            }
             var hosts = args.Where(a => !a.StartsWith("--")).ToList();
-            var unknown = args.Where(a => a.StartsWith("--") && a != "--info" && a != "--discover" && a != "--plan").ToList();
-            if (unknown.Count > 0 || (discover && (hosts.Count > 0 || info || plan)) || (info && plan) || (!discover && hosts.Count != 1))
+            var unknown = args.Where(a => a.StartsWith("--") && a != "--info" && a != "--discover" && a != "--plan" && a != dumpArg).ToList();
+            if (unknown.Count > 0 || (discover && (hosts.Count > 0 || info || plan || dump)) || new[] { info, plan, dump }.Count(x => x) > 1 || (!discover && hosts.Count != 1))
             {
                 if (unknown.Count > 0) Console.WriteLine("Unbekannte Option: " + unknown[0]);
                 Console.WriteLine(usage);
@@ -42,6 +55,16 @@ namespace InkReset
                     var q = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
                     q.Connect();
                     Console.Write(InfoSection.ToText(q.CollectInfo()));
+                    return 0;
+                }
+                if (dump)
+                {
+                    // Read only: ReadByte for every address, nothing is ever written
+                    var q = host.Equals("usb", StringComparison.OrdinalIgnoreCase) ? new EpsonPrinter(OpenUsb()) : new EpsonPrinter(host);
+                    Console.WriteLine("Beschreibung: " + q.Connect());
+                    if (q.Model == null) { Console.WriteLine("Modell nicht unterstuetzt."); return 2; }
+                    Console.WriteLine("Modell: " + q.Model.Name + ", Firmware: " + q.ReadFirmware());
+                    Console.Write(EepromDump.ToText(q.ReadByte, dumpFrom, dumpTo));
                     return 0;
                 }
                 if (plan)

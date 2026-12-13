@@ -254,6 +254,22 @@ namespace InkReset.Tests
         }
 
         [Fact]
+        public static void TestEepromDumpLiestNurUndZeigtLuecken()
+        {
+            var read = new List<int>();
+            string text = EepromDump.ToText(a =>
+            {
+                read.Add(a);
+                if (a == 20) throw new IOException("NA");
+                if (a == 60) throw new NotSentException("gesperrt");
+                return (byte)a;
+            }, 0, 63);
+            Assert.True(text.Contains("0030: 30 31") && text.Contains("   48:  48  49"), "hex und dezimal");
+            Assert.True(text.Contains(" --") && text.Contains("1 address(es) not readable"), "nicht lesbare Adresse");
+            Assert.True(text.Contains("Stopped at address 60") && read.Max() == 60, "nach gesperrter Leitung nichts mehr");
+        }
+
+        [Fact]
         public static void TestUnvollstaendigesBackupWirdAbgelehnt()
         {
             var m = OnFake(new FakeSnmp(), new Listener(), out string folder);

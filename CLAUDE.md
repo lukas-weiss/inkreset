@@ -30,7 +30,7 @@
   (`WritableAddresses`), Kennbytes nie schreiben, echter Lauf nur mit Freigabe aus dem Probelauf (`WriteGuard`, `MaintenanceService`),
   gestörte USB-Sitzung bleibt gesperrt. Neue Reset-Werte nur aus einer Messung am echten Gerät, nie aus epson_print_conf.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer
-  selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip>|usb [--info|--plan]` und `--discover` (`--plan` = Pflicht-Probelauf, nur lesend).
+  selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]]` und `--discover` (`--plan` = Pflicht-Probelauf, `--dump` = EEPROM-Abbild, beides nur lesend).
 - Screenshots nur vom App-Fenster: `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm aufnehmen.
   Gestartete Instanzen danach schließen. Die exe vorher in den Windows-Temp-Ordner kopieren (frisch gebaut über
   `\\wsl.localhost\…` hängt der Start oft) und jeden Aufruf mit `timeout` begrenzen. `--accept-risk` überspringt den
