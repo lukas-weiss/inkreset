@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: EUPL-1.2
+# SPDX-FileCopyrightText: 2026 Lukas Weiß
 # Baut und testet InkReset mit dem .NET SDK (ADR-010) und legt die fertigen exe-Dateien nach dist/.
 # Läuft unter WSL (Entwicklung) und in Git Bash unter Windows (CI).
 #   1. dotnet build (Release), Warnungen und Code-Stil sind Fehler
@@ -44,6 +46,8 @@ for p in src/InkReset src/InkReset.Probe; do
 done
 rm -f dist/*.pdb
 cp src/InkReset/InkReset.ico dist/
+# Licence of InkReset next to the executables (EUPL-1.2, ADR-023); third-party licences are embedded in the exe
+cp LICENSE dist/LICENSE.txt
 echo "Fertig: $(pwd)/dist ($(du -h dist/InkReset.exe | cut -f1) InkReset.exe)"
 
 # Zum Starten in einen lokalen Windows-Ordner kopieren: Aus \\wsl.localhost fragt Windows bei jedem Start nach.

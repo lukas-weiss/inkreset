@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Verlauf echter Aktionen in einer SQLite-Datenbank (verlauf.db im Datenordner, siehe DataFolder).
 // Zugriff ueber Microsoft.Data.Sqlite; SQLite selbst kommt aus Windows (winsqlite3.dll aus System32, ab Windows 10).
 // Jeder Eintrag ist eine Transaktion: entweder ganz gespeichert oder gar nicht, auch bei Absturz oder Stromausfall.

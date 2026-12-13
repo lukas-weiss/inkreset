@@ -29,6 +29,8 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-020>> | Hardening against a bricked printer: mandatory dry run as clearance, fixed writable addresses, strict USB | Accepted
 | <<adr-021>> | Modular monolith: five modules as projects, boundaries enforced by the compiler and a test | Accepted
 | <<adr-022>> | ET-4800: narrowing down why the main counter comes back; the permanent reset writes the measured bytes | Accepted
+| <<adr-023>> | Licence EUPL-1.2, SPDX headers in every source file | Accepted
+| <<adr-024>> | Documentation site on GitHub Pages, deployed by the CI from `main` | Accepted
 |===
 
 [[adr-001]]
@@ -101,7 +103,7 @@ Decision:: Before the main window, a dialog listing the risks; „Weiter“ (con
   Gefahr“ (at my own risk). Without confirmation the app exits. `--accept-risk` skips it, for tests and screenshots
   only.
 Consequences:: The notice appears every time because nothing is stored (<<adr-005>>). Legally it does not replace a
-  licence with a warranty disclaimer; EUPL-1.2 has been chosen for that and will be added before publication.
+  licence with a warranty disclaimer; that is EUPL-1.2 since <<adr-023>>.
 
 [[adr-008]]
 === ADR-008: German and English as text pairs in the code
@@ -497,3 +499,42 @@ Amended 2026-12-13, after the measurement:: Step 1 (54 and 255 from 104 to 94, w
   * Accepted risk (security review of the pull request): a restore writes 28, 52 to 55 and 255 with whatever values
     the backup file holds, checked only for model, serial number and address. The dry run shows every change and the
     clearance is bound to the file; the user confirms. A file from someone else is not a backup of this printer.
+
+[[adr-023]]
+=== ADR-023: Licence EUPL-1.2, SPDX headers in every source file
+
+Status:: Accepted (2026-12-13; the choice was made on 2026-12-10, it is applied now that the repository is public).
+Context:: The repository `lukas-weiss/inkreset` became public on 2026-12-13. Without a licence nobody may legally use,
+  share or change the code, and the author has no written warranty disclaimer beyond the dialog of <<adr-007>>.
+  InkReset embeds the model data of epson_print_conf (EUPL-1.2) and code ported from epson-usb (MIT).
+Decision:: InkReset is licensed under the European Union Public Licence 1.2 (SPDX `EUPL-1.2`).
++
+  * The full text is in `LICENSE` in the root folder (unchanged official English text, so GitHub detects it);
+    `build.sh` copies it as `LICENSE.txt` next to the executables in `dist/`.
+  * Every own source file (`.cs`, `.sh`, `.ps1`) starts with `SPDX-License-Identifier: EUPL-1.2` and
+    `SPDX-FileCopyrightText`; `UsbWinUsb.cs` also names the authors of the ported D4 code.
+  * The executables carry the copyright (`Copyright` in `Directory.Build.props`); the help in the app, the guide
+    (German and English), the start page of the documentation and the README name the licence.
+  * The licences of epson_print_conf and epson-usb stay embedded in the executable as before (<<adr-019>>).
+Consequences:: EUPL-1.2 is the licence of the embedded epson_print_conf data, so there is no licence conflict; MIT code
+  may be included in an EUPL work. EUPL-1.2 is a copyleft licence with official texts in all EU languages and
+  compatible with GPL-2.0, GPL-3.0 and the other licences in its appendix. Changed versions that are distributed must
+  stay under EUPL-1.2 (or a compatible licence). Articles 7 and 8 exclude warranty and limit liability as far as the
+  law allows; this does not replace the disclaimer of <<adr-007>>, both stay. GPL-3.0 was considered and rejected: it
+  fits European law less well and would not match the licence of the embedded data. The choice is not legal advice.
+
+[[adr-024]]
+=== ADR-024: Documentation site on GitHub Pages, deployed by the CI from `main`
+
+Status:: Accepted (2026-12-13).
+Context:: `tools/docs.sh` builds the start page, the guide (German and English) and this architecture documentation to
+  `build/docs/`; the CI job "Docs" (<<adr-017>>) has stored it only as an artifact. With the repository public, the
+  guide should be readable without building it.
+Decision:: The job "Docs" uploads `build/docs/` with `actions/upload-pages-artifact`, and a job "Pages" deploys it with
+  `actions/deploy-pages`, both pinned to a commit like every action. "Pages" runs only on pushes to `main`, never on
+  pull requests, and is the only job with `pages: write` and `id-token: write`; the workflow default stays `contents:
+  read`. The repository setting "Pages → Build and deployment → Source" is "GitHub Actions" (set by hand once). The
+  site is at https://lukas-weiss.github.io/inkreset/.
+Consequences:: The published documentation always matches `main`; a pull request shows its docs only as an artifact.
+  No branch `gh-pages`, no generated files in the repository. The pages load nothing from third-party servers
+  (`tools/docs.sh`), so visitors are not tracked by fonts or a CDN; GitHub as host sees their requests.

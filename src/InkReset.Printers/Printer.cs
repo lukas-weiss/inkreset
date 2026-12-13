@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Kern ohne GUI. SNMP v1 (selbst kodiert) und Epson-EEPROM-Befehle ("Remote Mode").
 // Protokoll und Modellwerte stammen aus dem Projekt epson_print_conf von Ircama (EUPL-1.2):
 // https://github.com/Ircama/epson_print_conf

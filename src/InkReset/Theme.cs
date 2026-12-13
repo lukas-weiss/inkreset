@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Farben nach dem Windows-Design (hell/dunkel, Akzentfarbe). Reagiert auf Aenderungen zur Laufzeit.
 using System;
 using System.Drawing;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: schlichte, selbst gezeichnete Steuerelemente im Stil von Windows 11, gefaerbt nach Theme.
 using System;
 using System.ComponentModel;

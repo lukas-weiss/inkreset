@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // Gemeinsame Hilfen der Testprojekte: Asserts mit deutschen Meldungen (wie vor der Umstellung auf xUnit) und
 // temporaere Ordner, die nach dem Testlauf geloescht werden.
 using System;

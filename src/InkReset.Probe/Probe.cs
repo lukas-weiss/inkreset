@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // Kleines Konsolenprogramm zum Testen: liest nur, schreibt nie.
 // Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover
 // --dump: reads EEPROM addresses (default 0-255) and prints them (read only, for measurements on the real printer).

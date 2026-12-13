@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Haftungsausschluss. Erscheint bei jedem Start vor dem Hauptfenster und muss bestaetigt werden.
 // Die Bestaetigung wird absichtlich nicht gespeichert; nur ein Sprachwechsel hier landet in einstellungen.txt.
 using System;

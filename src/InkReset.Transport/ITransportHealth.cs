@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Zustand einer Leitung, die nach einer Stoerung gesperrt bleibt (ADR-020).
 
 namespace InkReset.Transport

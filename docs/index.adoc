@@ -23,3 +23,8 @@ Reset, Hilfe bei Problemen.
 troubleshooting.
 * link:architecture/index.html[Architecture (arc42)] Goals, building blocks, runtime, decisions and risks, with C4
 diagrams.
+
+[.small]
+InkReset is free software under the https://github.com/lukas-weiss/inkreset/blob/main/LICENSE[European Union Public
+Licence 1.2] (EUPL-1.2), © 2026 Lukas Weiß. Source code: https://github.com/lukas-weiss/inkreset[GitHub]. Not an
+Epson product.

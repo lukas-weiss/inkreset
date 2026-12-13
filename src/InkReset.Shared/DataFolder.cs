@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Datenordner fuer Verlauf, Backups und Spracheinstellung.
 using System;
 using System.IO;

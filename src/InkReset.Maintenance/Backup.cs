@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Backup-Datei mit dem Stand der schreibbaren Adressen, angelegt vor jedem Schreiben.
 using System;
 using System.Collections.Generic;

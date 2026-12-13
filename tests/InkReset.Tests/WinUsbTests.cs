@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Tests fuer USB ueber WinUSB (D4-Sitzung und WinUsbSnmp) gegen einen nachgebauten D4-Drucker.
 // Laufen ohne Drucker und ohne Windows; die Antworten folgen dem, was der echte ET-4800 (XD13Q2) am 12.12.2026
 // ueber USB geschickt hat.

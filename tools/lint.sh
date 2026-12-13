@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: EUPL-1.2
+# SPDX-FileCopyrightText: 2026 Lukas Weiß
 # Prüft Code-Stil und Formatierung aller C#-Projekte mit dotnet format (Regeln in .editorconfig, ADR-013).
 # Aufruf: tools/lint.sh          nur prüfen, Rückgabewert ungleich 0 bei Abweichungen
 #         tools/lint.sh --fix    Abweichungen beheben

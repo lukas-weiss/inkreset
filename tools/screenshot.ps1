@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: EUPL-1.2
+# SPDX-FileCopyrightText: 2026 Lukas Weiß
 # Startet InkReset, rendert nur dessen Fenster per PrintWindow (kein Bildschirmfoto) und schliesst es wieder.
 # Aufruf: powershell -File screenshot.ps1 -Exe InkReset.exe -Out bild.png -Arguments "--theme dark --autoconnect" -Wait 9
 param([string]$Exe, [string]$Out, [string]$Arguments = "", [int]$Wait = 5, [int]$Width = 0, [int]$Height = 0)

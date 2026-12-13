@@ -116,12 +116,13 @@ computer if you pass it on yourself.
 | .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, module tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones) |
 | Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content, the two executables as artifact |
 | Shell scripts | `ubuntu-latest` | shellcheck |
-| Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact |
+| Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact; on `main` also deployed to GitHub Pages |
 
 Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
 as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), and the
 actions. The repository is `lukas-weiss/inkreset` on GitHub
-(private); the CI runs there on pull requests and pushes to `main`.
+(public since 13 Dec 2026); the CI runs there on pull requests and pushes to `main`. On pushes to `main` the job
+"Docs" also publishes the site to GitHub Pages (ADR-024).
 
 Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The
 architecture decisions behind this toolchain are ADR-009 to ADR-017 in
@@ -147,7 +148,8 @@ SDK 10 feature band (`rollForward: latestFeature`).
 
 ## Documentation site
 
-`tools/docs.sh` (needs Docker) builds a static site to `build/docs/`, ready for GitHub Pages later:
+`tools/docs.sh` (needs Docker) builds a static site to `build/docs/`. The CI publishes it to GitHub Pages on every push
+to `main` (https://lukas-weiss.github.io/inkreset/, ADR-024):
 
 | Page | Source | Output |
 |---|---|---|
@@ -166,3 +168,15 @@ The user guide exists in German (the language of the app) and English; keep both
 
 Protocol, keys and EEPROM addresses come from [epson_print_conf](https://github.com/Ircama/epson_print_conf)
 (EUPL-1.2).
+
+## Licence
+
+InkReset is licensed under the [European Union Public Licence 1.2](LICENSE) (EUPL-1.2, SPDX `EUPL-1.2`), © 2026
+Lukas Weiß. The EUPL is a copyleft licence with official texts in all EU languages; it is compatible with the GPL and
+other licences listed in its appendix. Like those, it comes **without any warranty** and limits liability (articles 7
+and 8), in addition to the notice at the top. Every source file carries an `SPDX-License-Identifier` header; the
+reasons for the choice are in ADR-023.
+
+Third-party parts keep their licences, which are embedded in the executable: the model data from epson_print_conf
+(EUPL-1.2, `src/InkReset.Printers/Licenses/`) and the D4 code ported from epson-usb (MIT,
+`src/InkReset.Transport/Licenses/`). NuGet packages bring their own licences (MIT).

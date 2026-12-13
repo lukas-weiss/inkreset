@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Unit-Tests des Kerns (xUnit v3). Sie brauchen weder Drucker noch Netzwerk.
 // Aufruf: dotnet test. Asserts kommen aus TestSupport.cs (mit deutschen Meldungen), nicht aus xUnit.
 using System;

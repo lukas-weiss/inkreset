@@ -45,8 +45,11 @@
   `Lang.T("Deutsch", "English")`; nie nur eine Sprache. Aktion und Ergebnis im Verlauf bleiben deutsch gespeichert
   (`HistoryLog.TempReset` usw.), angezeigt über `HistoryLog.Show`. Hell und Dunkel sowie beide Sprachen prüfen
   (`--theme dark|light`, `--lang de|en`).
-- Remote `origin` ist `lukas-weiss/inkreset` auf GitHub (privat, seit 12.12.2026). Keine weiteren Remotes einrichten,
-  keine GitHub-Repos anlegen; GitHub Pages nur auf ausdrücklichen Wunsch (macht die Seite öffentlich).
+- Remote `origin` ist `lukas-weiss/inkreset` auf GitHub (öffentlich seit 13.12.2026). Keine weiteren Remotes einrichten,
+  keine GitHub-Repos anlegen. Die Doku geht bei jedem Push auf `main` nach GitHub Pages (ADR-024); alles im Repo ist
+  öffentlich, also keine Gerätedaten (Seriennummer, MAC, IP) committen.
+- Lizenz EUPL-1.2 (`LICENSE`, ADR-023). Jede neue Quelldatei (`.cs`, `.sh`, `.ps1`) beginnt mit
+  `SPDX-License-Identifier: EUPL-1.2` und `SPDX-FileCopyrightText: 2026 Lukas Weiß`.
 - Architektur: `docs/arc42/` (AsciiDoc, C4-PlantUML aus der PlantUML-Standardbibliothek, kein `!include` aus dem
   Netz). Bei Änderungen an Aufbau, Abläufen oder Entscheidungen das passende Kapitel bzw. einen ADR in Kapitel 9
   nachziehen; bauen und prüfen mit `tools/docs.sh` (Docker).

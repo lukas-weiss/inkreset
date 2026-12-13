@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: EUPL-1.2
+# SPDX-FileCopyrightText: 2026 Lukas Weiß
 # Baut die Doku-Seite nach build/docs/ (später GitHub Pages):
 #   index.html               Startseite (docs/index.adoc)
 #   guide/de, guide/en       Benutzeranleitung (docs/guide/*/index.adoc)

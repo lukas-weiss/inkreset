@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: die Wartungsablaeufe (temporaerer Reset, dauerhafter Reset, Wiederherstellen) ohne Oberflaeche.
 // Eine Instanz gehoert zu genau einer Verbindung. Sie haelt die Freigaben aus dem Probelauf (ADR-020), nimmt die Sperre,
 // liest den Zustand vorher und nachher, sichert, schreibt Byte fuer Byte und meldet jedes Ergebnis an die Zuhoerer

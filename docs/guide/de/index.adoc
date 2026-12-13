@@ -220,3 +220,7 @@ Kann ich den temporären Reset beliebig oft machen?::
   Nein. Der Drucker begrenzt die Zahl. InkReset sendet ihn deshalb nie automatisch ein zweites Mal.
 Warum fragt InkReset bei jedem Start nach?::
   Weil ein Reset den Drucker beschädigen kann. Diese Bestätigung speichert InkReset absichtlich nicht.
+Darf ich InkReset weitergeben oder ändern?::
+  Ja. InkReset ist freie Software unter der European Union Public Licence 1.2 (EUPL-1.2). Geänderte Fassungen müssen
+  unter derselben Lizenz bleiben. Wie die Lizenz selbst sagt, gibt es keine Gewährleistung. Der Lizenztext liegt als
+  `LICENSE.txt` neben `InkReset.exe`.
