@@ -289,6 +289,31 @@ namespace InkReset.Tests
         }
 
         [Fact]
+        public static void TestEepromDumpAbseitsDerZeilengrenzeUndUngueltigeBereiche()
+        {
+            var read = new List<int>();
+            string text = EepromDump.ToText(a => { read.Add(a); return (byte)a; }, 5, 20);
+            Assert.True(read.Min() == 5 && read.Max() == 20 && read.Count == 16, "genau 5 bis 20 gelesen");
+            var rows = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+            Assert.True(rows.Contains("0000:" + new string(' ', 15) + " 05 06 07 08 09 0A 0B 0C 0D 0E 0F"), "Lücke vor 5");
+            Assert.True(rows.Contains("0010: 10 11 12 13 14" + new string(' ', 33)), "Lücke nach 20");
+            Assert.True(EepromDump.ToText(a => throw new TimeoutException("zu langsam"), 0, 3).Contains("Stopped at address 0: TimeoutException"), "andere Fehler beenden den Dump");
+            Assert.Throws<ArgumentOutOfRangeException>(() => EepromDump.ToText(a => 0, 5, 4), "von > bis");
+            Assert.Throws<ArgumentOutOfRangeException>(() => EepromDump.ToText(a => 0, 0, 0x10000), "über 0xFFFF");
+            Assert.Throws<ArgumentOutOfRangeException>(() => EepromDump.ToText(a => 0, -1, 3), "negativ");
+        }
+
+        // Backups from before ADR-022 hold only the six counter bytes: refused as incomplete
+        [Fact]
+        public static void TestAltesBackupMitSechsBytesWirdAbgelehnt()
+        {
+            var m = OnFake(new FakeSnmp(), new Listener(), out string folder);
+            string file = Path.Combine(folder, "alt.txt");
+            File.WriteAllText(file, "# Modell: ET-4800\n# Seriennummer: TEST000001\n48=131\n49=20\n50=0\n51=0\n252=0\n253=0\n");
+            Assert.Throws<FormatException>(() => m.LoadRestore(file, "TEST000001"), "sechs Bytes: unvollständig");
+        }
+
+        [Fact]
         public static void TestUnvollstaendigesBackupWirdAbgelehnt()
         {
             var m = OnFake(new FakeSnmp(), new Listener(), out string folder);

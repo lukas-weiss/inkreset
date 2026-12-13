@@ -25,7 +25,7 @@ namespace InkReset
             string dumpArg = args.FirstOrDefault(a => a == "--dump" || a.StartsWith("--dump=", StringComparison.Ordinal));
             bool dump = dumpArg != null;
             int dumpFrom = 0, dumpTo = 255;
-            if (dumpArg != null && dumpArg.Length > 7)
+            if (dumpArg != null && (dumpArg != "--dump" || args.Count(a => a == dumpArg) > 1))
             {
                 var parts = dumpArg.Substring(7).Split('-');
                 if (parts.Length != 2 || !int.TryParse(parts[0], out dumpFrom) || !int.TryParse(parts[1], out dumpTo) || dumpFrom < 0 || dumpTo > 0xFFFF || dumpFrom > dumpTo)

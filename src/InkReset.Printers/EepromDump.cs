@@ -9,7 +9,7 @@ namespace InkReset.Printers
     {
         // Reads every address from 'from' to 'to' and returns a table, 16 bytes per row, in hex and decimal.
         // An address the printer does not answer is shown as "--". A transport that stops sending (NotSentException,
-        // e.g. a locked USB session) ends the dump; the rows read so far are kept.
+        // e.g. a locked USB session) or any other error ends the dump; the rows read so far are kept.
         public static string ToText(Func<int, byte> read, int from, int to)
         {
             if (from < 0 || to > 0xFFFF || from > to) throw new ArgumentOutOfRangeException(nameof(from));
@@ -32,6 +32,8 @@ namespace InkReset.Printers
                     }
                     catch (NotSentException e) { stopped = a + ": " + e.Message; hex.Append(" !!"); dec.Append("  !!"); }
                     catch (IOException) { unreadable++; hex.Append(" --"); dec.Append("  --"); }
+                    // Anything else (e.g. a transport timeout of another type) ends the dump too; the rows read so far are kept
+                    catch (Exception e) { stopped = a + ": " + e.GetType().Name + ": " + e.Message; hex.Append(" !!"); dec.Append("  !!"); }
                 }
                 hex.AppendLine();
                 dec.AppendLine();

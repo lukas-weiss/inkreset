@@ -40,7 +40,7 @@ machine (see "Dumps" below).
   the ET-4800 family, posted in issue #29. Issues read: #15, #29 (ET-4800, firmware XD08N9, reset only over USB), #35
   (L3250/L3251, XF26P8), #135 (ET-2814, XF26P8, completion bit at 0x100, mirror at 0xC0/0xC1), #138 (ET-4550).
 * *reinkpy* (https://codeberg.org/atufi/reinkpy, AGPL-3.0, read only, nothing taken over): `reinkpy/epson.toml`
-  lists the same 14 addresses and values for this family (read key `0x364A`, write key "Maribaya", EEPROM up to
+  lists the same 14 addresses and values for this family (same read key as InkReset, EEPROM up to
   `0x7FF`).
 * Both sources give the same list, so they are one source twice. None of them explains 28, 52 and 53; 54, 55 and 255
   are labelled "maintenance required level" of the three counters. No report in either project re-read the counter
