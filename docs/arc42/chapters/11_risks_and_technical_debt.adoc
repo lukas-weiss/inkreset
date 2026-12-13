@@ -6,7 +6,7 @@
 | Risk | Severity | Handling
 | Printer becomes unusable ("brick") through writes to the EEPROM | high | Safety rules (<<concepts-safety>>), mandatory dry run as clearance, fixed writable addresses, marker bytes, strict USB (<<adr-020>>), backup and restore, disclaimer.
 | Only one model and one firmware tested | high | Untested models (also those from the model list) and other firmware only read; the temporary reset asks for confirmation with the note "not tested".
-| Permanent reset of the ET-4800 writes only the counter bytes | high | Since <<adr-020>> the bytes 47, 52 to 55, 254, 28 and 255 stay untouched. Whether the printer prints again with only the counters zeroed is not proven; if not, extend the reset values from a reading of a real printer, not from epson_print_conf.
+| Reset values of the ET-4800 measured on one printer | medium | With the counter bytes alone (<<adr-020>>) the main counter came back after a power cycle. Since <<adr-022>> the reset also writes 52/53 (meaning unknown) and 54, 55, 255 (values from epson_print_conf), measured on one printer with firmware XD13Q2. Another unit may hold other values in 52/53. Backup before every write; restore if a printer behaves differently, and record the reading in chapter 8.
 | Ink leaks because the pads stay full | medium | Help and disclaimer point this out.
 | Epson firmware updates block further commands | medium | Temporary reset as fallback; USB as a second path.
 | Duration and limit of the temporary reset unknown | medium | Observed on one ET-4800 to outlast a power cycle; how long it lasts and how often it may run is unknown. The interface still advises to leave the printer on and never repeats the command on its own (<<runtime>>).

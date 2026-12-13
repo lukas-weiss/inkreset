@@ -140,7 +140,7 @@ reset and the restore.
   answers, and reads every written value back. Do not close InkReset meanwhile.
 
 Written are the counters and the bytes the printer needs to keep the counters at zero after switching off and on:
-eleven bytes on the ET-4800, measured on a real printer. With the counters alone the printer set the main pad back to
+eleven bytes on the ET-4800, measured on one printer (firmware XD13Q2). With the counters alone the printer set the main pad back to
 82.75 % after a restart. Two bytes whose meaning nobody knows (47 and 254) stay untouched. The
 permanent reset is only available for tested models with tested firmware (so far the ET-4800 with XD13Q2).
 . On "Permanent reset done": switch the printer off and on again and then click btn:[Reconnect].
@@ -149,7 +149,8 @@ permanent reset is only available for tested models with tested firmware (so far
 
 btn:[Restore backup …] writes the values from an earlier backup back. InkReset only accepts backups from the same model
 with the same serial number and shows you every change beforehand. Here too the dry run comes first, with the same
-file as afterwards.
+file as afterwards. Backups from older versions (before 2026-12-13) hold only six bytes for the ET-4800 and are refused
+as incomplete; they would bring back the state in which the counter returns after a restart.
 
 == If something goes wrong
 

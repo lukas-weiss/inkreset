@@ -448,8 +448,9 @@ Consequences:: Seven projects instead of three, five lock files more, one more s
 [[adr-022]]
 === ADR-022: ET-4800: narrowing down why the main counter comes back; the permanent reset writes the measured bytes
 
-Status:: Accepted (2026-12-13). Supersedes the rule of <<adr-020>> that writable addresses come only from a measurement
-  on the real printer, for the bytes listed below.
+Status:: Accepted (2026-12-13). Supersedes, for the ET-4800 and the bytes listed below, the rules of <<adr-020>> that
+  writable addresses and reset values come only from a measurement on the real printer and never from
+  epson_print_conf. The Decision describes the narrowing; the final state is in the amendment at the end.
 Context:: After new ink pads, the permanent reset (six counter bytes, <<adr-020>>) was run three times on the real
   ET-4800 (firmware XD13Q2, over USB). Each time the counters read 0 until the printer was switched off and on; after
   that 48/49 read `83 14` again (5251, 82.75 %), the third pad stayed at 0. Read-only EEPROM dumps (`InkResetProbe
@@ -466,17 +467,17 @@ Decision:: Narrow down step by step which of these bytes keeps the counter at 0,
   . only then 47 and 254 (still marker bytes; making them writable needs an amendment of this ADR).
 +
   * The ET-4800 gets 28, 52, 53, 54, 55 and 255 as additional `WritableAddresses`. They are not part of the
-    permanent reset (`ResetValues` stay the six counter bytes). They are written only through *Restore*, with a trial
+    permanent reset during the narrowing (`ResetValues` stayed the six counter bytes until the amendment). They are written only through *Restore*, with a trial
     file in the backup format that differs from the current state in the bytes of one step.
   * Everything else of <<adr-020>> stays: mandatory dry run and clearance, verified backup before every write (it now
-    contains all twelve bytes, so each step can be undone), reading back every byte, marker bytes 47 and 254 never
+    contains all writable bytes, so each step can be undone), reading back every byte, marker bytes 47 and 254 never
     written, the user triggers every write in the GUI.
   * Each step is checked the same way: read-only dump after the write, power cycle, dump again.
 Consequences:: Values taken from epson_print_conf and reinkpy are written to a real device before they are measured;
   the step-by-step order and the backup limit the damage to one step that can be restored. Backups made before this
   ADR contain only the six counter bytes and are refused as incomplete for a restore. Once a step keeps the counter
-  at 0, the permanent reset gets the bytes that were needed, in a new amendment, and the remaining extra addresses
-  are removed again.
+  at 0, the permanent reset gets the bytes that were needed, in a new amendment (done below; 28 stays writable for
+  restoring backups from the narrowing).
 Amended 2026-12-13, after the measurement:: Step 1 (54 and 255 from 104 to 94, with 48/49 to 0) did not help: after
   the restart 48/49 read `83 14` again, 54 and 255 kept 94. Step 2 (52/53 from `3A 28` to 0, with 48/49 to 0, 54/255
   at 94) did: 48/49 stayed at 0 through two power cycles, and at the first restart the printer cleared 192/193 (`F3 08`)
@@ -489,4 +490,10 @@ Amended 2026-12-13, after the measurement:: Step 1 (54 and 255 from 104 to 94, w
     tested; 94 is the value every other tool writes.
   * 28 stays writable, so that backups made during the narrowing (twelve bytes) can still be restored. It is not part
     of the reset.
-  * Backups now hold the eleven reset bytes and 28; a restore brings 52 to 55 and 255 back as well.
+  * Backups now hold the eleven reset bytes and 28; a restore brings 52 to 55 and 255 back as well. Backups with only
+    the six counter bytes (made before this ADR) are refused as incomplete; restoring them would also bring back the
+    state in which the counter returns.
+  * Measured on one printer only. The help text and the guide say so; another unit may hold other values in 52/53.
+  * Accepted risk (security review of the pull request): a restore writes 28, 52 to 55 and 255 with whatever values
+    the backup file holds, checked only for model, serial number and address. The dry run shows every change and the
+    clearance is bound to the file; the user confirms. A file from someone else is not a backup of this printer.

@@ -28,7 +28,7 @@ The user interface and the in-app help are in **German and English**. The app st
   run first (ADR-020): it checks model, firmware, serial number, marker bytes and plausible counters and unlocks the
   real run for 5 minutes, once. Right before the first byte InkReset reads everything again and writes nothing if
   anything changed. With the dry run off, the reset buttons turn red and say "NOW". Only fixed counter addresses of a
-  tested model are ever written (ET-4800: 48 to 51, 252, 253).
+  tested model are ever written (ET-4800: 48 to 55, 252, 253, 255; 28 only when restoring a backup; see ADR-022).
 - **Temporary reset**: Epson's built-in command `rw` (SHA-1 of the serial number). It works even with firmware that
   locks the EEPROM, but it does not change the EEPROM. According to epson_print_conf it only lasts until the printer is
   switched off. Successfully run on the ET-4800 (XD13Q2) on 04 Dec 2026; on that one printer it was still in effect after
