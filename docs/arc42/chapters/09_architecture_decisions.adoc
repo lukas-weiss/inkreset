@@ -542,7 +542,9 @@ Decision:: The job "Docs" uploads `build/docs/` with `actions/upload-pages-artif
   `actions/deploy-pages`, both pinned to a commit like every action. "Pages" runs only on pushes to `main`, never on
   pull requests, and is the only job with `pages: write` and `id-token: write`; the workflow default stays `contents:
   read`. The repository setting "Pages → Build and deployment → Source" is "GitHub Actions" (set by hand once). The
-  site is at https://lukas-weiss.github.io/inkreset/.
+  site is at https://lukas-weiss.github.io/inkreset/. The workflow cancels superseded runs only for pull requests, so a
+  second push to `main` never cuts off a running deployment; "Pages" has its own concurrency group without cancelling.
+  The CI artifact of the executables includes the three licence files.
 Consequences:: The published documentation always matches `main`; a pull request shows its docs only as an artifact.
   No branch `gh-pages`, no generated files in the repository. The pages load nothing from third-party servers
   (`tools/docs.sh`), so visitors are not tracked by fonts or a CDN; GitHub as host sees their requests.
