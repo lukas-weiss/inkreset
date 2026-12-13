@@ -213,4 +213,4 @@ Why does InkReset ask on every start?::
 May I share or change InkReset?::
   Yes. InkReset is free software under the European Union Public Licence 1.2 (EUPL-1.2). Changed versions must stay
   under the same licence. As the licence itself says, there is no warranty. The licence text is in `LICENSE.txt` next
-  to `InkReset.exe`.
+  to `InkReset.exe`, the licences of the third-party parts in `THIRD-PARTY-NOTICES.txt`.

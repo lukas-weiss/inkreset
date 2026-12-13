@@ -515,6 +515,14 @@ Decision:: InkReset is licensed under the European Union Public Licence 1.2 (SPD
     `SPDX-FileCopyrightText`; `UsbWinUsb.cs` also names the authors of the ported D4 code.
   * The executables carry the copyright (`Copyright` in `Directory.Build.props`); the help in the app, the guide
     (German and English), the start page of the documentation and the README name the licence.
+  * `THIRD-PARTY-NOTICES.txt` in the root folder lists every component that ends up in the executables, with
+    copyright and licence text: epson_print_conf (EUPL-1.2), epson-usb (MIT), SharpSnmpLib, Microsoft.Data.Sqlite,
+    System.Management and System.CodeDom (MIT), SQLitePCLRaw (Apache-2.0, full text included) and the bundled .NET
+    runtime (MIT). `build.sh` copies it to `dist/`, together with the third-party notices of the .NET runtime
+    (`dotnet-THIRD-PARTY-NOTICES.txt`, from the runtime pack that `dotnet publish` used, found via
+    `BundledNETCoreAppPackageVersion`). `LicenseFileTests` fails when a package from the lock files of the two executables
+    is missing in the notices, or when an own source file lacks its SPDX header, so a new dependency (also from
+    Dependabot) cannot slip through.
   * The licences of epson_print_conf and epson-usb stay embedded in the executable as before (<<adr-019>>).
 Consequences:: EUPL-1.2 is the licence of the embedded epson_print_conf data, so there is no licence conflict; MIT code
   may be included in an EUPL work. EUPL-1.2 is a copyleft licence with official texts in all EU languages and

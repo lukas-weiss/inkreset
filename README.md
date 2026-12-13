@@ -75,7 +75,8 @@ tests/InkReset.Tests`. Coverage: add `--coverage`.
 In WSL: `./build.sh` builds, runs the module tests on Linux, then runs all tests on Windows (as self-contained test
 executables in the Windows temp folder) and publishes. Output in `dist/`: `InkReset.exe` (GUI) and
 `InkResetProbe.exe` (console, read-only), each a single self-contained file for `win-x64` (no .NET installation needed
-on the target PC), plus the icon.
+on the target PC), plus the icon and the licence files (`LICENSE.txt`, `THIRD-PARTY-NOTICES.txt`,
+`dotnet-THIRD-PARTY-NOTICES.txt`).
 `build.sh` then copies both executables to `%USERPROFILE%\InkReset\`; start the app from there. From
 `\\wsl.localhost\…` Windows asks for confirmation on every start because it treats the path like a network drive.
 Different target: `INKRESET_APP_DIR=<path>`; turn it off with `INKRESET_APP_DIR=-`. The `InkReset-Daten` folder there
@@ -177,6 +178,10 @@ other licences listed in its appendix. Like those, it comes **without any warran
 and 8), in addition to the notice at the top. Every source file carries an `SPDX-License-Identifier` header; the
 reasons for the choice are in ADR-023.
 
-Third-party parts keep their licences, which are embedded in the executable: the model data from epson_print_conf
-(EUPL-1.2, `src/InkReset.Printers/Licenses/`) and the D4 code ported from epson-usb (MIT,
-`src/InkReset.Transport/Licenses/`). NuGet packages bring their own licences (MIT).
+Third-party parts keep their licences. [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) lists every component that
+ends up in the executables, with its copyright and licence text: the model data from epson_print_conf (EUPL-1.2), the
+D4 code ported from epson-usb (MIT), SharpSnmpLib, Microsoft.Data.Sqlite, System.Management (MIT), SQLitePCLRaw
+(Apache-2.0) and the bundled .NET runtime (MIT). `build.sh` puts `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and the
+notices of the .NET runtime (`dotnet-THIRD-PARTY-NOTICES.txt`, taken from the runtime pack used for publishing) next to
+the executables. A test fails if a package from the lock files is missing in the notices or a source file lacks its
+SPDX header.
