@@ -30,3 +30,9 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # Docker image for tools/docs.sh, pinned by digest in tools/docs-image/Dockerfile
+  - package-ecosystem: docker
+    directory: "/tools/docs-image"
+    schedule:
+      interval: weekly

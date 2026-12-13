@@ -263,6 +263,10 @@ Decision:: `.github/workflows/ci.yml` with one job per concern. On `ubuntu-lates
   artifact. Actions are pinned to a full commit SHA with the version as a comment. `.github/dependabot.yml` checks
   weekly: `nuget` (Sqlite packages and test packages grouped), `dotnet-sdk` (`global.json`, no major versions),
   `pip` for `/usb` and `/python` (epson-usb grouped across both), and `github-actions`.
+  Amended 2026-12-13 after the reviews of PR #1: the vulnerability check also fails on `NU1900` (vulnerability data
+  could not be loaded, so nothing was checked); every `actions/checkout` sets `persist-credentials: false`; the
+  Asciidoctor image of `tools/docs.sh` is pinned by digest in `tools/docs-image/Dockerfile`, which `docs.sh` reads
+  and Dependabot updates (`docker`).
 Consequences:: Most failures show up on the fast Linux job; the Windows job proves that the shipped executables are
   built and fully tested. Dependabot regenerates `packages.lock.json` and the hashes in `requirements.txt`; this is
   stated in its source code (`LockFileUpdater.cs` for NuGet, `requirement_replacer.rb` for pip), the documentation
