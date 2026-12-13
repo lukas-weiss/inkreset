@@ -16,7 +16,9 @@
 
 === Organisational and legal
 
-* Private project of a single author, no remote (as of 12/2026).
+* Project of a single author; public on GitHub (`lukas-weiss/inkreset`) since 2026-12-13, documentation on GitHub
+  Pages (<<adr-024>>).
+* Licence of InkReset: EUPL-1.2 (`LICENSE`, SPDX headers in every source file, <<adr-023>>).
 * Protocol, keys and EEPROM addresses come from https://github.com/Ircama/epson_print_conf[epson_print_conf]
   (EUPL-1.2), so does the model list embedded as data; the D4 code is ported from
   https://pypi.org/project/epson-usb/[epson-usb] (MIT). Both licences are embedded in the executable (<<adr-019>>).

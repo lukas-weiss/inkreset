@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Modell-Liste aus epson_print_conf (Ircama, EUPL-1.2) als Daten, ohne Python (ADR-019).
 // Models/epson_print_conf.json ist einmalig aus PRINTER_CONFIG erzeugt (Aliase und same-as aufgeloest, Herkunft und
 // SHA-256 der Quelle im Feld _source). Das sind Werte aus der Community, von InkReset nicht geprueft: Beim ET-4800

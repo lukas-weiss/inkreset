@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: „Doppelgänger ET-4800“, ein nachgebauter ET-4800 im Speicher, fuer Screenshots, UX-Reviews und Tests ohne
 // echten Drucker. Nur mit --fake-printer erreichbar. Er spricht dasselbe Protokoll wie der echte Drucker (Statusblock,
 // EEPROM lesen und schreiben, rw), schickt aber nichts ins Netz. Seriennummer und Adresse sind erfunden.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
+// SPDX-FileCopyrightText: 2026 Onur Kesim and Ircama (D4 code, MIT, see Licenses/epson-usb.txt)
 // InkReset: USB ueber WinUSB (ADR-018, ADR-019).
 // Manche Epson-Drucker haben eine herstellereigene USB-Schnittstelle, an die Windows von sich aus den Microsoft-Treiber
 // WinUSB bindet (beim ET-4800 Schnittstelle 2, „EPSON Utility“). Darueber spricht InkReset D4 (IEEE 1284.4) und auf

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Tests der Wartungsablaeufe ohne Oberflaeche (MaintenanceService) am Simulator und am FakeSnmp:
 // Probelauf als Freigabe, genau einmal, Backup vor dem Schreiben, Verlauf bei Erfolg, Fehler und unklarem Ausgang.
 using System;

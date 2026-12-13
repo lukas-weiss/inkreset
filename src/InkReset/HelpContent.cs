@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Inhalt der Hilfe-Seite.
 using System.Drawing;
 using System.Windows.Forms;
@@ -172,6 +174,12 @@ namespace InkReset
                         "(EUPL-1.2), die USB-Anbindung (D4) aus epson-usb von Onur Kesim und Ircama (MIT). InkReset ist kein Produkt von Epson.",
                         "Protocol, keys and memory addresses come from the free project epson_print_conf by Ircama " +
                         "(EUPL-1.2), the USB link (D4) from epson-usb by Onur Kesim and Ircama (MIT). InkReset is not an Epson product."));
+            note(Lang.T("InkReset ist freie Software unter der European Union Public Licence 1.2 (EUPL-1.2), © 2026 Lukas Weiß. " +
+                        "Du darfst es nutzen, weitergeben und ändern; geänderte Fassungen müssen unter derselben Lizenz bleiben. " +
+                        "Wie die Lizenz selbst sagt: ohne Gewährleistung. Der Lizenztext liegt als LICENSE.txt neben InkReset.exe.",
+                        "InkReset is free software under the European Union Public Licence 1.2 (EUPL-1.2), © 2026 Lukas Weiß. " +
+                        "You may use, share and change it; changed versions must stay under the same licence. " +
+                        "As the licence itself says: without warranty. The licence text is in LICENSE.txt next to InkReset.exe."));
 
             rtf.Append("}");
             box.Rtf = rtf.ToString();

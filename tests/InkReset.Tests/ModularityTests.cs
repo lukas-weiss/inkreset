@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Tests der Modulgrenzen (ADR-021). Der modulare Monolith besteht aus fuenf Projekten; jedes darf nur die
 // Module nutzen, die hier stehen. Geprueft wird zweimal: in den gebauten Assemblies (was der Code wirklich nutzt) und in
 // den csproj-Dateien (was erlaubt ist). Dazu die Regeln, die ADR-020 an die Grenzen bindet.

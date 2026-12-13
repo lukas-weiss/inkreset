@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Hauptfenster. Drei Seiten: Übersicht & Reset, Druckerinfos, Hilfe.
 // Der Probelauf ist standardmaessig an; dann wird nur gelesen.
 using System;

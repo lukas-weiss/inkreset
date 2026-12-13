@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Tests der Oberflaechen-Inhalte (xUnit v3). Nur unter Windows, weil sie WinForms brauchen.
 using System;
 using System.Drawing;

@@ -35,7 +35,7 @@ Rel(gui, fw, "USB", "WinUSB, D4")
 | Build and test | `./build.sh` in WSL (or Git Bash on Windows, as in CI): `dotnet build`, the core tests on Linux, all tests on Windows (published as self-contained test executables to the Windows temp folder), `dotnet publish` of both executables as single files to `dist/` (<<adr-009>>, <<adr-010>>).
 | Deliver | `build.sh` copies both executables to `%USERPROFILE%\InkReset` (`INKRESET_APP_DIR`); from `\\wsl.localhost` Windows asks for confirmation on every start.
 | Linting | Enforced by the build; `tools/lint.sh` checks formatting with `dotnet format` (<<adr-013>>).
-| Documentation | `tools/docs.sh`: Asciidoctor with asciidoctor-diagram in the Docker image, output `build/docs/`.
+| Documentation | `tools/docs.sh`: Asciidoctor with asciidoctor-diagram in the Docker image, output `build/docs/`. On every push to `main` the CI publishes it to GitHub Pages, https://lukas-weiss.github.io/inkreset/ (<<adr-024>>).
 | Shell scripts | shellcheck (in CI).
 | CI | `.github/workflows/ci.yml` on push to `main` and on pull requests (<<adr-017>>): on `ubuntu-latest` locked restore, build, core tests, code style, check for known vulnerabilities, shellcheck and documentation; on `windows-latest` `./build.sh` with all tests. The executables and the documentation HTML are stored as artifacts.
 | Dependency updates | Dependabot (`.github/dependabot.yml`), weekly pull requests for NuGet, the SDK in `global.json` and GitHub Actions (<<adr-017>>).

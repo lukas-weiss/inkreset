@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Texte, die aus dem Zustand berechnet werden. Ohne WinForms, damit die Unit-Tests sie pruefen koennen.
 using System;
 

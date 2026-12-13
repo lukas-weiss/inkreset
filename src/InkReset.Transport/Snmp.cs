@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: SNMP v1, nur GET; die Nachrichten kodiert SharpSnmpLib. Dazu die Suche nach Druckern im lokalen Netz.
 using System;
 using System.Collections.Generic;

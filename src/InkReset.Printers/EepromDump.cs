@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // Read-only dump of the EEPROM, for measurements on the real printer (InkResetProbe --dump). Never writes.
 using System;
 using System.IO;

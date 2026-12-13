@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Tests der Haertung gegen einen kaputten Drucker (ADR-020): feste Schreibadressen, Pflicht-Probelauf mit
 // Freigabe, Pruefungen vor dem ersten Byte, zurueckgelesenes Backup, Sperre gegen eine zweite Instanz, strenge USB-Leitung.
 using System;

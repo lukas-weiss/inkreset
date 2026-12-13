@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Freigabe fuer echtes Schreiben (ADR-020).
 // Ohne bestandenen Probelauf wird nichts geschrieben. Der Probelauf liest alles, was der echte Lauf braucht, prueft es
 // und haelt das Ergebnis als WriteClearance fest: Geraet (Seriennummer, Firmware, Verbindung), Modell und Plan

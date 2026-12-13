@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: Sprache der Oberflaeche, Deutsch oder Englisch. Jeder sichtbare Text steht als Paar direkt im Code:
 // Lang.T("Deutsch", "English"). So bleibt die Uebersetzung neben dem Original und keine Zeichenkette fehlt still.
 // Die Wahl des Nutzers steht in einstellungen.txt im Datenordner (neben Backups und Verlauf, also portabel) und wird

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: EUPL-1.2
+// SPDX-FileCopyrightText: 2026 Lukas Weiß
 // InkReset: verbindet die Wartung mit dem Verlauf. Die Module kennen sich nicht; erst die Oberflaeche (Composition Root)
 // steckt sie zusammen. Jedes Ergebnis einer echten Aktion wird gespeichert, und die Oberflaeche erfaehrt danach, ob das
 // geklappt hat.
