@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace InkReset.Tests
@@ -36,8 +37,13 @@ namespace InkReset.Tests
                 }
             }
             Assert.True(packages.Count > 0, "keine Pakete in den Lock-Dateien gefunden");
+            // Each package twice: in the overview table and in the heading of the section with its licence text.
+            // Whole names only, so a name that is a prefix of another (System.Management.X) does not count.
             foreach (string p in packages)
-                Assert.True(notices.Contains(p, StringComparison.Ordinal), p + " fehlt in THIRD-PARTY-NOTICES.txt");
+            {
+                int found = Regex.Matches(notices, @"(?<![\w.])" + Regex.Escape(p) + @"(?![\w.])").Count;
+                Assert.True(found >= 2, p + " fehlt in THIRD-PARTY-NOTICES.txt (Übersicht und Abschnitt mit Lizenztext), gefunden: " + found);
+            }
         }
 
         [Fact]

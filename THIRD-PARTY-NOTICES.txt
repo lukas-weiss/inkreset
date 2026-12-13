@@ -19,7 +19,8 @@ SQLitePCLRaw.provider.winsqlite3           Apache-2.0   (c) 2014-2025 SourceGear
 System.Management, System.CodeDom          MIT          (c) Microsoft Corporation
 .NET runtime and Windows Desktop runtime   MIT          (c) .NET Foundation and Contributors
   (bundled, the executables are self-contained; their own third-party notices are in
-  dotnet-THIRD-PARTY-NOTICES.txt next to this file)
+  dotnet-THIRD-PARTY-NOTICES.txt next to this file; the Windows Desktop runtime pack ships no notices file of its
+  own, only the same MIT licence)
 
 Not included: SQLite itself. InkReset uses winsqlite3.dll, which is part of Windows (SQLite is in the public domain).
 
