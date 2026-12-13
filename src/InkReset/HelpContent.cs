@@ -90,11 +90,11 @@ namespace InkReset
             item("•", Lang.T("Dauerhafter Reset:", "Permanent reset:"),
                  Lang.T("Setzt die Zähler direkt im Speicher des Druckers auf null. Vorher speichert " +
                         "InkReset ein Backup und liest es zurück, und jedes geschriebene Byte wird zur Kontrolle noch einmal gelesen. " +
-                        "Geschrieben werden nur die Zähler selbst, keine anderen Bytes. Geht nur bei getesteten Modellen mit getesteter Firmware " +
+                        "Geschrieben werden die Zähler und die Bytes, die der Drucker braucht, damit sie nach dem Ausschalten auf null bleiben (am echten Gerät gemessen). Geht nur bei getesteten Modellen mit getesteter Firmware " +
                         "und nur, wenn der Drucker den Speicher freigibt (beim ET-4800 über USB).",
                         "Sets the counters directly in the printer's memory to zero. First " +
                         "InkReset saves a backup and reads it back, and every byte written is read again as a check. " +
-                        "Only the counters themselves are written, no other bytes. Only for tested models with tested firmware " +
+                        "Written are the counters and the bytes the printer needs to keep them at zero after switching off (measured on a real printer). Only for tested models with tested firmware " +
                         "and only if the printer allows access to its memory (for the ET-4800 over USB)."));
 
             h2(Lang.T("Warum geht bei meinem Drucker nur der temporäre Reset?", "Why does only the temporary reset work on my printer?"));

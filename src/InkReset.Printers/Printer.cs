@@ -57,10 +57,11 @@ namespace InkReset.Printers
                 // Zaehler mit 2 Byte. epson_print_conf nimmt 47 bzw. 254 als hoechstes Byte dazu; am echten ET-4800
                 // (XD13Q2, ueber USB gelesen am 12.12.2026) standen dort 01, bei 48/49 = D0 18 (6352 = 100,1 %).
                 // Als drittes Byte waeren das 1132 %. 47 und 254 sind also eher Merker als Zaehler.
-                // Geschrieben werden nur die sechs Zaehler-Bytes (ADR-020). epson_print_conf setzt ausserdem 47, 52, 53,
-                // 254 und 28 auf 0 und 54, 55, 255 auf 94; was diese Bytes bedeuten, ist nicht belegt, deshalb bleiben
-                // sie unangetastet. Ob der Drucker mit genullten Zaehlern allein wieder druckt, ist am echten Geraet
-                // noch nicht geprueft.
+                // Measured on 2026-12-13 (ADR-022): with only the counter bytes written, 48/49 came back as 83 14
+                // (82.75 %) after every power cycle. With 52/53 = 0 and 54/255 = 94 (the "maintenance required level"
+                // of epson_print_conf and reinkpy) the counter stayed at 0 through two power cycles, and the printer
+                // cleared 192/193 itself. 47 and 254 stay marker bytes and are never written; 28 (always 0) is only
+                // writable so that backups made during the narrowing can be restored.
                 Counters = new[]
                 {
                     new WasteCounter("Haupt-Tintenkissen", "Main ink pad", new[] { 48, 49 }, 63.46),
@@ -69,9 +70,9 @@ namespace InkReset.Printers
                 },
                 ResetValues = new List<KeyValuePair<int, byte>>
                 {
-                    P(48, 0), P(49, 0), P(50, 0), P(51, 0), P(252, 0), P(253, 0),
+                    P(48, 0), P(49, 0), P(50, 0), P(51, 0), P(52, 0), P(53, 0), P(54, 94), P(55, 94), P(252, 0), P(253, 0), P(255, 94),
                 },
-                WritableAddresses = new[] { 48, 49, 50, 51, 252, 253 },
+                WritableAddresses = new[] { 28, 48, 49, 50, 51, 52, 53, 54, 55, 252, 253, 255 },
                 Signature = new Dictionary<int, byte[]> { { 47, new byte[] { 0, 1 } }, { 254, new byte[] { 0, 1 } } },
                 TestedFirmware = new[] { "XD13Q2" },
             },

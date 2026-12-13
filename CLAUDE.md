@@ -2,7 +2,7 @@
 
 - Sprache: C# mit dem .NET SDK 10 (`global.json`), Laufzeit .NET 10. Oberfläche `src/InkReset` (`net10.0-windows`,
   WinForms), Konsole `src/InkReset.Probe`. Warnungen gelten als Fehler. Bestehenden Code nicht auf Vorrat auf neue
-  Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 021.
+  Sprachmittel umschreiben. Entscheidungen: ADR-009 bis 022.
 - Modularer Monolith (ADR-021): fünf Module als Projekte unter `src/` (`net10.0`, laufen auch unter Linux), je mit
   Namespace `InkReset.<Modul>`: Shared (Lang, DataFolder), Transport (SNMP, USB), Printers (Modelle, `EpsonPrinter`,
   Simulator), History (`HistoryLog`), Maintenance (`MaintenanceService`, `WriteGuard`, Backups). Abhängigkeiten nur wie
@@ -28,7 +28,8 @@
   ungeprüfte Community-Werte, nie zum Schreiben; geschrieben wird nur mit `PrinterModel.Known` (`Tested = true`).
 - Schutz gegen einen kaputten Drucker (ADR-020) nicht aufweichen: schreibbare Adressen nur fest im Code
   (`WritableAddresses`), Kennbytes nie schreiben, echter Lauf nur mit Freigabe aus dem Probelauf (`WriteGuard`, `MaintenanceService`),
-  gestörte USB-Sitzung bleibt gesperrt. Neue Reset-Werte nur aus einer Messung am echten Gerät, nie aus epson_print_conf.
+  gestörte USB-Sitzung bleibt gesperrt. Neue Reset-Werte nur aus einer Messung am echten Gerät, nie aus epson_print_conf. Ausnahme ADR-022: die Werte des ET-4800
+  für 52 bis 55 und 255 stammen aus epson_print_conf und wurden am Gerät Schritt für Schritt eingegrenzt und bestätigt.
 - Am echten Drucker nur lesen. Nie einen Reset, Schreibbefehl oder Wiederherstellen auslösen. Das macht der Nutzer
   selbst über die GUI. Lesend testen geht mit `dist/InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]]` und `--discover` (`--plan` = Pflicht-Probelauf, `--dump` = EEPROM-Abbild, beides nur lesend).
 - Screenshots nur vom App-Fenster: `tools/screenshot.ps1` (PrintWindow), nie den ganzen Bildschirm aufnehmen.

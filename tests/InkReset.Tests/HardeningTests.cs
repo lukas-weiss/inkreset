@@ -23,7 +23,7 @@ namespace InkReset.Tests
         static FakeSnmp Et4800()
         {
             var f = new FakeSnmp();
-            foreach (var kv in new Dictionary<int, byte> { [47] = 1, [48] = 0xD0, [49] = 0x18, [50] = 0, [51] = 0, [252] = 0x2C, [253] = 0x01, [254] = 1 })
+            foreach (var kv in new Dictionary<int, byte> { [47] = 1, [48] = 0xD0, [49] = 0x18, [50] = 0, [51] = 0, [52] = 58, [53] = 40, [54] = 104, [55] = 94, [252] = 0x2C, [253] = 0x01, [254] = 1, [255] = 104 })
                 f.Eeprom[kv.Key] = kv.Value;
             return f;
         }
@@ -43,13 +43,15 @@ namespace InkReset.Tests
         // ---------------------------------------------------------------- Modellwerte und Schreibsperre
 
         [Fact]
-        public static void TestEt4800SchreibtNurDieZaehlerBytes()
+        public static void TestEt4800SchreibtNurDieGemessenenBytes()
         {
             var m = PrinterModel.Find("ET-4800");
             Assert.True(m.Tested && m.Problem() == null, "Modellwerte stimmig");
-            Assert.True(m.ResetValues.Select(kv => kv.Key).OrderBy(a => a).SequenceEqual(Counters), "Reset nur 48–51, 252, 253");
-            Assert.True(m.ResetValues.All(kv => kv.Value == 0), "alle auf null");
-            foreach (int a in new[] { 28, 47, 52, 53, 54, 55, 254, 255 }) Assert.True(!m.CanWriteTo(a), "Byte " + a + " bleibt unangetastet");
+            // ADR-022: exactly the bytes that kept the counter at 0 through a power cycle on the real printer
+            var expected = new Dictionary<int, byte> { [48] = 0, [49] = 0, [50] = 0, [51] = 0, [52] = 0, [53] = 0, [54] = 94, [55] = 94, [252] = 0, [253] = 0, [255] = 94 };
+            Assert.True(m.ResetValues.Count == expected.Count && m.ResetValues.All(kv => expected.TryGetValue(kv.Key, out byte v) && v == kv.Value), "Reset-Werte wie gemessen");
+            foreach (int a in new[] { 47, 254 }) Assert.True(!m.CanWriteTo(a), "Kennbyte " + a + " bleibt unangetastet");
+            Assert.True(m.CanWriteTo(28) && m.ResetValues.All(kv => kv.Key != 28), "28 nur für Backups aus der Eingrenzung");
             Assert.True(PrinterModel.Known.All(k => k.Problem() == null), "jedes getestete Modell stimmig");
         }
 
@@ -72,7 +74,7 @@ namespace InkReset.Tests
         {
             var f = Et4800();
             var p = OnFake(f);
-            foreach (int a in new[] { 47, 254, 255, 28, -1, 0x10030 })
+            foreach (int a in new[] { 47, 254, 0, 100, 256, -1, 0x10030 })
                 Assert.Throws<WriteRefusedException>(() => p.WriteByte(a, 0), "Adresse " + a + " abgelehnt");
             Assert.Equal(0, f.Writes, "kein Schreibbefehl an den Drucker");
             Assert.Equal((byte)1, f.Eeprom[47], "Kennbyte unverändert");
@@ -121,8 +123,8 @@ namespace InkReset.Tests
             var p = OnFake(f);
             var c = WriteGuard.DryRun(p, WriteKind.FullReset, Zero());
             Assert.Equal(0, f.Writes, "Probelauf sendet keinen Schreibbefehl");
-            Assert.True(c.Plan.Select(w => w.Item1).SequenceEqual(new[] { 48, 49, 252, 253 }), "nur was sich ändert (50/51 stehen schon auf 0)");
-            Assert.Equal(6, c.Current.Count, "alle schreibbaren Adressen gelesen");
+            Assert.True(c.Plan.Select(w => w.Item1).SequenceEqual(new[] { 48, 49, 52, 53, 54, 252, 253, 255 }), "nur was sich ändert (50/51 und 55 stimmen schon)");
+            Assert.Equal(12, c.Current.Count, "alle schreibbaren Adressen gelesen");
             Assert.Equal((byte)1, c.SignatureValues[47], "Kennbyte festgehalten");
             Assert.Equal("XD13Q2", c.Firmware, "Firmware festgehalten");
             Assert.True(c.Matches(p, WriteKind.FullReset, null, DateTime.UtcNow), "passt zu dieser Verbindung");

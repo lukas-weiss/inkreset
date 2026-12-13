@@ -149,9 +149,10 @@ den dauerhaften Reset und das Wiederherstellen aus.
 . InkReset speichert vorher ein Backup und liest es zur Kontrolle zurück, prüft vor jedem Wert, ob noch derselbe Drucker
   antwortet, und liest jeden geschriebenen Wert zurück. Schließe InkReset währenddessen nicht.
 
-Geschrieben werden nur die Zähler selbst, beim ET-4800 sechs Bytes. Andere Bytes, deren Bedeutung niemand kennt, lässt
-InkReset unangetastet. Ob der Drucker danach ohne weitere Änderungen wieder druckt, ist an einem echten Gerät noch nicht
-geprüft. Den dauerhaften Reset gibt es nur für getestete Modelle mit getesteter Firmware (bisher ET-4800 mit XD13Q2).
+Geschrieben werden die Zähler und die Bytes, die der Drucker braucht, damit die Zähler nach dem Aus- und Einschalten
+auf null bleiben: beim ET-4800 elf Bytes, am echten Gerät gemessen. Mit den Zählern allein setzte der Drucker das
+Haupt-Tintenkissen nach dem Neustart wieder auf 82,75 %. Zwei Bytes, deren Bedeutung niemand kennt (47 und 254), lässt
+InkReset unangetastet. Den dauerhaften Reset gibt es nur für getestete Modelle mit getesteter Firmware (bisher ET-4800 mit XD13Q2).
 . Bei „Dauerhafter Reset erledigt“: Schalte den Drucker aus und wieder ein und klicke danach auf btn:[Neu verbinden].
 
 === Backup wiederherstellen
