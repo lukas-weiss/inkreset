@@ -176,10 +176,10 @@ namespace InkReset
                         "(EUPL-1.2), the USB link (D4) from epson-usb by Onur Kesim and Ircama (MIT). InkReset is not an Epson product."));
             note(Lang.T("InkReset ist freie Software unter der European Union Public Licence 1.2 (EUPL-1.2), © 2026 Lukas Weiß. " +
                         "Du darfst es nutzen, weitergeben und ändern; geänderte Fassungen müssen unter derselben Lizenz bleiben. " +
-                        "Wie die Lizenz selbst sagt: ohne Gewährleistung. Der Lizenztext liegt als LICENSE.txt neben InkReset.exe.",
+                        "Wie die Lizenz selbst sagt: ohne Gewährleistung. Der Lizenztext liegt als LICENSE.txt neben InkReset.exe, die Lizenzen der übernommenen Teile in THIRD-PARTY-NOTICES.txt.",
                         "InkReset is free software under the European Union Public Licence 1.2 (EUPL-1.2), © 2026 Lukas Weiß. " +
                         "You may use, share and change it; changed versions must stay under the same licence. " +
-                        "As the licence itself says: without warranty. The licence text is in LICENSE.txt next to InkReset.exe."));
+                        "As the licence itself says: without warranty. The licence text is in LICENSE.txt next to InkReset.exe, the licences of the third-party parts in THIRD-PARTY-NOTICES.txt."));
 
             rtf.Append("}");
             box.Rtf = rtf.ToString();

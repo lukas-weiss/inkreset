@@ -46,8 +46,15 @@ for p in src/InkReset src/InkReset.Probe; do
 done
 rm -f dist/*.pdb
 cp src/InkReset/InkReset.ico dist/
-# Licence of InkReset next to the executables (EUPL-1.2, ADR-023); third-party licences are embedded in the exe
+# Licences next to the executables (ADR-023): InkReset (EUPL-1.2), the third-party parts, and the notices of the .NET
+# runtime bundled into the self-contained executables (taken from the runtime pack the publish used)
 cp LICENSE dist/LICENSE.txt
+cp THIRD-PARTY-NOTICES.txt dist/
+rt_version=$(dotnet msbuild src/InkReset -getProperty:BundledNETCoreAppPackageVersion)
+pkg_root=$(dotnet msbuild src/InkReset -getProperty:NuGetPackageRoot)
+rt_notices="${pkg_root//\\//}/microsoft.netcore.app.runtime.win-x64/$rt_version/THIRD-PARTY-NOTICES.TXT"
+[ -f "$rt_notices" ] || { echo "Hinweise der .NET-Laufzeit fehlen: $rt_notices"; exit 1; }
+cp "$rt_notices" dist/dotnet-THIRD-PARTY-NOTICES.txt
 echo "Fertig: $(pwd)/dist ($(du -h dist/InkReset.exe | cut -f1) InkReset.exe)"
 
 # Zum Starten in einen lokalen Windows-Ordner kopieren: Aus \\wsl.localhost fragt Windows bei jedem Start nach.
@@ -57,7 +64,7 @@ if [ "$wsl" = 1 ]; then
   if [ "$app_dir" != "-" ]; then
     [[ $app_dir == /* ]] || app_dir=$(to_unix "$app_dir")
     mkdir -p "$app_dir"
-    if cp dist/InkReset.exe dist/InkResetProbe.exe "$app_dir/" 2>/dev/null; then
+    if cp dist/InkReset.exe dist/InkResetProbe.exe dist/*.txt "$app_dir/" 2>/dev/null; then
       echo "Zum Starten: $(to_win "$app_dir")\\InkReset.exe"
     else
       echo "Hinweis: Kopieren nach $(to_win "$app_dir") fehlgeschlagen (läuft InkReset gerade?). dist/ ist aktuell."
