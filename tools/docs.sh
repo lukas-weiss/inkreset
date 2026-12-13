@@ -9,7 +9,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-image=${ASCIIDOCTOR_IMAGE:-asciidoctor/docker-asciidoctor:1}
+# Image pinned by digest in tools/docs-image/Dockerfile (Dependabot keeps it up to date)
+image=${ASCIIDOCTOR_IMAGE:-$(sed -n "s/^FROM //p" tools/docs-image/Dockerfile)}
+[ -n "$image" ] || { echo "no FROM line in tools/docs-image/Dockerfile"; exit 1; }
 command -v docker >/dev/null || { echo "docker nicht gefunden (Docker Desktop mit WSL-Integration starten)"; exit 1; }
 
 rm -rf build/docs

@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -43,8 +45,10 @@ jobs:
         run: tools/lint.sh
       - name: Bekannte Schwachstellen in NuGet-Paketen
         run: |
-          dotnet list InkReset.slnx package --vulnerable --include-transitive | tee vulnerable.txt
-          if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
+          set -o pipefail
+          dotnet list InkReset.slnx package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
+          # NU1900: vulnerability data could not be loaded, so nothing was checked
+          if grep -qE "has the following vulnerable packages|NU1900" vulnerable.txt; then exit 1; fi
 
   windows:
     name: Windows – alle Tests, exe
@@ -55,6 +59,8 @@ jobs:
         shell: bash   # Git Bash; build.sh erkennt das über cygpath
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -78,6 +84,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: shellcheck
         run: shellcheck build.sh tools/*.sh
 
@@ -87,6 +95,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: tools/docs.sh
         run: tools/docs.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
