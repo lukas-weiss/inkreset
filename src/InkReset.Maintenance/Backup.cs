@@ -47,7 +47,11 @@ namespace InkReset.Maintenance
             }
             using (fs)
             using (var w = new StreamWriter(fs, new UTF8Encoding(false)))
+            {
                 w.Write(sb.ToString());
+                w.Flush();
+                fs.Flush(true);   // onto the disk, not only into the OS cache: the backup must survive a crash while writing
+            }
             return file;
         }
 

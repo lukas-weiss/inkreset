@@ -239,5 +239,14 @@ namespace InkReset.Tests
             File.WriteAllText(file, "# Modell: ET-4800\n# Seriennummer: TEST000001\n47=0\n");
             Assert.Throws<FormatException>(() => m.LoadRestore(file, "TEST000001"), "Kennbyte in der Datei");
         }
+
+        [Fact]
+        public static void TestUnvollstaendigesBackupWirdAbgelehnt()
+        {
+            var m = OnFake(new FakeSnmp(), new Listener(), out string folder);
+            string file = Path.Combine(folder, "teil.txt");
+            File.WriteAllText(file, "# Modell: ET-4800\n# Seriennummer: TEST000001\n48=0\n");
+            Assert.Throws<FormatException>(() => m.LoadRestore(file, "TEST000001"), "nur ein Byte: nicht verwendet");
+        }
     }
 }

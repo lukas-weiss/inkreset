@@ -203,6 +203,11 @@ namespace InkReset.Maintenance
                 throw new BackupMismatchException(Lang.T("Das Backup gehört zu Modell ", "The backup belongs to model ") + (data.Model ?? "?") + Lang.T(", verbunden ist ", ", connected is ") + model.Name + ".");
             if (data.Serial != serial)
                 throw new BackupMismatchException(Lang.T("Das Backup stammt von einem anderen Gerät (Seriennummer ", "The backup comes from a different device (serial number ") + (data.Serial ?? "?") + Lang.T(", verbunden ist ", ", connected is ") + (serial ?? "?") + ").");
+            // A partial file would restore only some bytes of a 2-byte counter: every backup address must be present.
+            var missing = model.BackupAddresses().Where(a => !data.Values.ContainsKey(a)).ToList();
+            if (missing.Count > 0)
+                throw new FormatException(Lang.T("Im Backup fehlen Werte (Adresse ", "Values are missing from the backup (address ") + string.Join(", ", missing) +
+                                          Lang.T("). Die Datei ist unvollständig und wird nicht verwendet.", "). The file is incomplete and is not used."));
             return new RestoreSource { File = file, Hash = hash, Values = data.Values };
         }
 
