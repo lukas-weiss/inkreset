@@ -85,8 +85,8 @@
       },
       "System.CodeDom": {
         "type": "Transitive",
-        "resolved": "10.0.16",
-        "contentHash": "h9R3zkggJXXxK5O4tR1Ile66oqBcGrK30HOF4dku4AflxJTU+suDFUIhBNAl39/w1z0868eRs5OOKZlQaIuZ/A=="
+        "resolved": "11.0.1",
+        "contentHash": "HmNWjxIvpzEZk4vURHjoR2bEEGRrwBuHxAvFpvIqM/2piBGAXa09667DVyMEAFwQ5iq7C5U995VvD1VG0W0ApQ=="
       },
       "System.Security.AccessControl": {
         "type": "Transitive",
@@ -169,7 +169,7 @@
           "InkReset.Printers": "[0.0.0-dev, )",
           "InkReset.Shared": "[0.0.0-dev, )",
           "InkReset.Transport": "[0.0.0-dev, )",
-          "System.Management": "[10.0.16, )"
+          "System.Management": "[11.0.1, )"
         }
       },
       "inkreset.history": {
@@ -238,11 +238,11 @@
       },
       "System.Management": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "x6pnKN/1OSWUGo5PHHvu6ataKhHfUmAEZMfjrlvyF7y7bOIdOXhEXDDHOo47LfzS2QMO+sjdghMwr7hjlUTy4Q==",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "jHh/AtKO2R9moMhMPHVSXVzF65iJdVHvLS8Fx7o8lGU41iveMNxUR5GPMSNR6BwC5UMcBAExcd8jai7//pYMrA==",
         "dependencies": {
-          "System.CodeDom": "10.0.16"
+          "System.CodeDom": "11.0.1"
         }
       }
     },
@@ -271,11 +271,11 @@
       },
       "System.Management": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "x6pnKN/1OSWUGo5PHHvu6ataKhHfUmAEZMfjrlvyF7y7bOIdOXhEXDDHOo47LfzS2QMO+sjdghMwr7hjlUTy4Q==",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "jHh/AtKO2R9moMhMPHVSXVzF65iJdVHvLS8Fx7o8lGU41iveMNxUR5GPMSNR6BwC5UMcBAExcd8jai7//pYMrA==",
         "dependencies": {
-          "System.CodeDom": "10.0.16"
+          "System.CodeDom": "11.0.1"
         }
       }
     }
