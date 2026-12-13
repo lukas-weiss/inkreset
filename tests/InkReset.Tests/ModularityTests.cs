@@ -69,11 +69,13 @@ namespace InkReset.Tests
             foreach (var kv in Allowed)
             {
                 string csproj = File.ReadAllText(Path.Combine(root, "src", "InkReset." + kv.Key, "InkReset." + kv.Key + ".csproj"));
-                var refs = Regex.Matches(csproj, @"<ProjectReference Include=""\.\./InkReset\.(\w+)/").Select(m => m.Groups[1].Value).OrderBy(s => s).ToList();
+                var refs = Regex.Matches(csproj, @"<ProjectReference Include=""\.\.[\\/]InkReset\.(\w+)[\\/]").Select(m => m.Groups[1].Value).OrderBy(s => s).ToList();
                 Assert.True(refs.SequenceEqual(kv.Value.OrderBy(s => s)), kv.Key + ": Verweise " + string.Join(", ", refs) + ", erwartet " + string.Join(", ", kv.Value));
                 Assert.True(csproj.Contains("<DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>"), kv.Key + ": keine transitiven Verweise");
                 var friends = Regex.Matches(csproj, @"<InternalsVisibleTo Include=""([\w.]+)""").Select(m => m.Groups[1].Value).ToList();
-                var allowedFriends = kv.Key == "Printers" ? new[] { "InkReset.Tests", "InkReset.Maintenance" } : new[] { "InkReset.Tests" };
+                // Two exceptions (ADR-021): Printers -> Maintenance (write commands), Transport -> Printers (raw requests)
+                var allowedFriends = kv.Key == "Printers" ? new[] { "InkReset.Tests", "InkReset.Maintenance" }
+                                   : kv.Key == "Transport" ? new[] { "InkReset.Tests", "InkReset.Printers" } : new[] { "InkReset.Tests" };
                 Assert.True(friends.OrderBy(s => s).SequenceEqual(allowedFriends.OrderBy(s => s)), kv.Key + ": Interna nur für " + string.Join(", ", allowedFriends));
             }
         }
@@ -103,6 +105,16 @@ namespace InkReset.Tests
                 .Where(m => m.Name.StartsWith("Write", StringComparison.Ordinal) || m.Name == "TempReset" || m.Name == "Redeem")
                 .Select(m => m.DeclaringType.Name + "." + m.Name).ToList();
             Assert.True(publicWrites.Count == 0, "öffentlich schreibt nur MaintenanceService, gefunden: " + string.Join(", ", publicWrites));
+
+            // No raw request from outside Printers: otherwise the GUI could build a write frame itself (reviews of PR #4)
+            var rawRequests = typeof(Snmp).GetMethods(all)
+                .Where(m => m.Name == "GetValue" || m.Name == "Get" || m.Name == "GetString")
+                .Where(m => !m.IsAssembly).Select(m => m.Name).ToList();
+            Assert.True(rawRequests.Count == 0, "rohe Anfragen sind internal, gefunden: " + string.Join(", ", rawRequests));
+            var model = typeof(EpsonPrinter).GetProperty("Model");
+            Assert.True(model.SetMethod != null && !model.SetMethod.IsPublic, "EpsonPrinter.Model von außen nur lesbar");
+            var snmp = typeof(EpsonPrinter).GetField("Snmp");
+            Assert.True(snmp != null && snmp.IsInitOnly, "EpsonPrinter.Snmp nur lesbar");
         }
 
         [Fact]

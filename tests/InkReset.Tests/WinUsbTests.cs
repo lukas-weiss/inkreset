@@ -197,7 +197,31 @@ namespace InkReset.Tests
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
             Assert.Throws<D4Exception>(() => new D4Session(new EndlessPipe(), Fast).Connect(), "ununterbrochene Daten: Abbruch");
-            Assert.True(watch.ElapsedMilliseconds < D4Session.MaxIdleMs + 2000, "mit Grenze, nicht endlos");
+            Assert.True(watch.ElapsedMilliseconds < Fast.IdleMs + 2000, "mit Grenze, nicht endlos");
+        }
+
+        // Quiet until asked, then a packet header that announces a long payload, then one byte per read (reviews of PR #4)
+        sealed class SlowPipe : IUsbPipe
+        {
+            bool asked;
+            int reads;
+            public void Write(byte[] data, int timeoutMs) { asked = true; }
+            public byte[] Read(int maxLength, int timeoutMs)
+            {
+                if (!asked) return new byte[0];
+                System.Threading.Thread.Sleep(5);
+                return reads++ == 0 ? D4Session.BuildPacket(0, 0, new byte[4000], 1).Take(6).ToArray() : new byte[1];
+            }
+            public void Dispose() { }
+        }
+
+        [Fact]
+        public static void TestUsbLangsamesPaketHaengtNicht()
+        {
+            var t = Fast;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Throws<D4Exception>(() => new D4Session(new SlowPipe(), t).Connect(), "ein Byte pro Lesen: Abbruch");
+            Assert.True(watch.ElapsedMilliseconds < t.EnterMs + t.IdleMs + 2000, "nach Wartezeit und Grenze, nicht nach Minuten");
         }
 
         [Fact]

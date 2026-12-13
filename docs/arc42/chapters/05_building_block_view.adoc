@@ -80,7 +80,7 @@ Every module uses Shared; those arrows are left out of the diagram.
 |===
 | Module | Public interface | Hidden inside
 | Shared | `Lang`, `DataFolder` | –
-| Transport | `Snmp`, `SnmpValue`, `UsbConnection` (`Open`, `AnyPresent`), `IUsbLink`, `ITransportHealth`, `NotSentException` | WinUSB pipe, D4 session and packets, `WinUsbSnmp`, BER encoding
+| Transport | `Snmp`, `SnmpValue`, `UsbConnection` (`Open`, `AnyPresent`), `IUsbLink`, `ITransportHealth`, `NotSentException` | raw requests `GetValue`, `Get`, `GetString` (visible to Printers only), WinUSB pipe, D4 session and packets, `WinUsbSnmp`, BER encoding
 | Printers | `PrinterModel`, `WasteCounter`, `EpsonPrinter` (read commands), `PrinterStatus`, `MaintenanceBox`, `InfoSection`, `SimulatedPrinter`, exceptions | write commands `WriteByte` and `TempReset` (visible to Maintenance only), `ModelCatalog`
 | History | `HistoryLog`, `HistoryEntry` | the SQLite wrapper
 | Maintenance | `MaintenanceService`, `MaintenanceRecord`, `IMaintenanceListener`, `WriteClearance` (read only), `RestoreSource`, `Messages`, exceptions | `WriteGuard`, `VerifiedBackup`, `WriteLock`, the backup file format

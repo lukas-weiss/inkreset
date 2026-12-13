@@ -65,11 +65,25 @@ namespace InkReset.Maintenance
         }
 
         // allowed: nur diese Adressen duerfen in der Datei stehen (Schutz vor beliebigen EEPROM-Schreibzugriffen).
-        public static Data Load(string file, ICollection<int> allowed)
+        public static Data Load(string file, ICollection<int> allowed) { return Parse(Read(file), allowed); }
+
+        // Reads the file once, so its hash and its values come from the same bytes (reviews of PR #4)
+        public static byte[] Read(string file)
         {
-            if (new FileInfo(file).Length > MaxSize) throw new FormatException(Lang.T("Die Datei ist zu groß für ein InkReset-Backup.", "The file is too large for an InkReset backup."));
+            if (new FileInfo(file).Length > MaxSize) throw TooLarge();
+            return File.ReadAllBytes(file);
+        }
+
+        static FormatException TooLarge() { return new FormatException(Lang.T("Die Datei ist zu groß für ein InkReset-Backup.", "The file is too large for an InkReset backup.")); }
+
+        public static Data Parse(byte[] bytes, ICollection<int> allowed)
+        {
+            if (bytes.Length > MaxSize) throw TooLarge();
             var d = new Data();
-            foreach (string line in File.ReadAllLines(file))
+            var lines = new List<string>();
+            using (var r = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true))
+                for (string l; (l = r.ReadLine()) != null;) lines.Add(l);
+            foreach (string line in lines)
             {
                 string t = line.Trim();
                 if (t.StartsWith("# Modell: ", StringComparison.Ordinal)) d.Model = Once(d.Model, t.Substring(10).Trim(), "Modell");

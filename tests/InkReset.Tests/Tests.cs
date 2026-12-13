@@ -312,7 +312,7 @@ namespace InkReset.Tests
         public string Firmware = "XD13Q2";
         public int AddressOffset;   // > 0: Drucker meldet eine falsche Adresse
 
-        public override SnmpValue GetValue(uint[] oid, int retries)
+        internal override SnmpValue GetValue(uint[] oid, int retries)
         {
             Calls++; LastRetries = retries;
             if (Timeout) throw new IOException("Zeitüberschreitung");

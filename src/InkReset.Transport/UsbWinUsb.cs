@@ -56,7 +56,8 @@ namespace InkReset.Transport
     internal class D4Timeouts
     {
         public int StaleMs = 30, DrainMs = 300, EnterMs = 2500, InitMs = 2500, OpenMs = 2500, CreditMs = 1500, CreditAckMs = 1200,
-            ReplyMs = 2000, WriteMs = 3000, ReadMax = 1024, Tries = 14, ServiceTries = 20, EnterPauseMs = 200;
+            ReplyMs = 2000, WriteMs = 3000, ReadMax = 1024, Tries = 14, ServiceTries = 20, EnterPauseMs = 200,
+            IdleMs = 5000;   // longest time to read until the line is quiet, or for one packet beyond its wait
 
         public static D4Timeouts Scale(double factor)
         {
@@ -64,6 +65,7 @@ namespace InkReset.Transport
             int S(int ms) { return Math.Max(1, (int)(ms * factor)); }
             t.StaleMs = S(t.StaleMs); t.DrainMs = S(t.DrainMs); t.EnterMs = S(t.EnterMs); t.InitMs = S(t.InitMs); t.OpenMs = S(t.OpenMs);
             t.CreditMs = S(t.CreditMs); t.CreditAckMs = S(t.CreditAckMs); t.ReplyMs = S(t.ReplyMs); t.WriteMs = S(t.WriteMs);
+            t.IdleMs = S(t.IdleMs);
             t.EnterPauseMs = (int)(t.EnterPauseMs * factor);
             return t;
         }
@@ -124,13 +126,19 @@ namespace InkReset.Transport
         }
 
         // A device that never stops sending must not hang InkReset or fill the memory: both loops that read until
-        // the line is quiet stop after this many bytes or this much time.
-        internal const int MaxIdleBytes = 64 * 1024, MaxIdleMs = 5000;
+        // the line is quiet stop after MaxIdleBytes or IdleMs.
+        internal const int MaxIdleBytes = 64 * 1024;
 
-        static void CheckIdleLimit(long bytes, Stopwatch watch)
+        void CheckIdleLimit(long bytes, Stopwatch watch)
         {
-            if (bytes > MaxIdleBytes || watch.ElapsedMilliseconds > MaxIdleMs)
+            if (bytes > MaxIdleBytes || watch.ElapsedMilliseconds > t.IdleMs)
                 throw new D4Exception(Lang.T("USB: Der Drucker sendet ununterbrochen Daten.", "USB: The printer keeps sending data."));
+        }
+
+        void CheckPacketTime(Stopwatch watch, int timeoutMs)
+        {
+            if (watch.ElapsedMilliseconds > (long)timeoutMs + t.IdleMs)
+                throw new D4Exception(Lang.T("USB: Der Drucker sendet ein Paket zu langsam.", "USB: The printer sends a packet too slowly."));
         }
 
         void Drain(int ms)
@@ -154,19 +162,26 @@ namespace InkReset.Transport
 
         // null = in der Frist kam nichts. Ein angefangenes, nicht vollstaendiges Paket ist ein Fehler (ADR-020): danach
         // liesse sich der Anfang des naechsten Pakets nicht mehr sicher finden.
+        // A device that sends one byte per wait must not hold a request for minutes: one packet may take at most the
+        // wait plus IdleMs (reviews of PR #4).
         D4Packet Recv(int timeoutMs)
         {
+            var watch = Stopwatch.StartNew();
             while (buf.Length < 6)
+            {
                 if (!Fill(timeoutMs))
                 {
                     if (buf.Length == 0) return null;
                     throw new D4Exception("D4: abgeschnittenes Paket (" + buf.Length + " Byte)");
                 }
+                CheckPacketTime(watch, timeoutMs);
+            }
             byte[] rest;
             var p = ParsePacket(buf, out rest);
             while (p == null)   // der Kopf kuendigt mehr Nutzlast an
             {
                 if (!Fill(timeoutMs)) throw new D4Exception("D4: abgeschnittenes Paket (" + buf.Length + " Byte)");
+                CheckPacketTime(watch, timeoutMs);
                 p = ParsePacket(buf, out rest);
             }
             buf = rest;
@@ -517,7 +532,7 @@ namespace InkReset.Transport
         }
 
         // Kein eigenes Wiederholen (retries wird ignoriert), D4 wartet selbst auf die Antwort
-        public override SnmpValue GetValue(uint[] oid, int retries)
+        internal override SnmpValue GetValue(uint[] oid, int retries)
         {
             lock (gate)
             {
