@@ -29,9 +29,10 @@
   `\\wsl.localhost\…` hängt der Start oft) und jeden Aufruf mit `timeout` begrenzen. `--accept-risk` überspringt den
   Haftungsausschluss beim Start. Für Screenshots verbundener Zustände den Simulator nehmen statt des echten Druckers:
   `--fake-printer [locked] --autoconnect [--no-dry-run]` (Daten dann in `%TEMP%\InkReset-Simulator`).
-- Dokumentation auf Englisch: README-Dateien, `docs/` (arc42). Ausnahme: die Anleitung gibt es auf Deutsch
-  und Englisch (`docs/guide/de`, `docs/guide/en`); beide gemeinsam ändern. Deutsch bleiben Oberfläche, Hilfe in der
-  App, Code-Kommentare, Commit-Nachrichten, `CLAUDE.md` und `.claude/agents/`.
+- Englisch: Dokumentation (README-Dateien, `docs/` arc42), Code-Kommentare, Commit-Nachrichten, PR-Titel und
+  -Beschreibungen. Bestehende deutsche Kommentare nicht auf Vorrat übersetzen, neue und geänderte auf Englisch.
+  Ausnahme: die Anleitung gibt es auf Deutsch und Englisch (`docs/guide/de`, `docs/guide/en`); beide gemeinsam
+  ändern. Deutsch bleiben Hilfe in der App, `CLAUDE.md` und `.claude/agents/`; die Oberfläche ist zweisprachig.
 - Oberfläche auf Deutsch (Du-Form) und Englisch, für Laien verständlich. Jeder sichtbare Text als Paar
   `Lang.T("Deutsch", "English")`; nie nur eine Sprache. Aktion und Ergebnis im Verlauf bleiben deutsch gespeichert
   (`History.TempReset` usw.), angezeigt über `History.Show`. Hell und Dunkel sowie beide Sprachen prüfen
