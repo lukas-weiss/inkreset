@@ -9,14 +9,14 @@
         "type": "Project",
         "dependencies": {
           "InkReset.Shared": "[0.0.0-dev, )",
-          "Lextm.SharpSnmpLib": "[12.5.9, )"
+          "Lextm.SharpSnmpLib": "[12.5.11, )"
         }
       },
       "Lextm.SharpSnmpLib": {
         "type": "CentralTransitive",
-        "requested": "[12.5.9, )",
-        "resolved": "12.5.9",
-        "contentHash": "JymeXJ7mcuDLaeiIsAh2FyfUoeecrm5n/eMcK52aQcpDWrbxnStM6ZbInpTWTd7QRmNgLcTjr3KdM1NhY7ME4Q=="
+        "requested": "[12.5.11, )",
+        "resolved": "12.5.11",
+        "contentHash": "glWSiemOuyJousVNdWo9kXcIFs11OM9t1pCOKdtIKNy9SlbbLWxYGr/2TJoobKw/cW8jlNM3X2pKx7uXpB40Vg=="
       }
     },
     "net10.0/win-x64": {}
