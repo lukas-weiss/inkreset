@@ -639,8 +639,8 @@ Decision:: Two jobs in `.github/workflows/ci.yml`, so every pull request runs th
   * *Semgrep Community Edition* (LGPL-2.1 engine, job "SAST – Semgrep"): `tools/semgrep.sh` runs `semgrep scan` in the
     official Docker image, pinned by digest in `tools/semgrep-image/Dockerfile` and updated by Dependabot (`docker`),
     as for `tools/docs.sh`. Rule sets from the Semgrep Registry: `p/csharp`, `p/github-actions` and `p/secrets`.
-    `--metrics off`, no login, no version check; `.semgrepignore` skips what Git ignores, build output and the model
-    data of epson_print_conf. A false positive is silenced next to the code with `nosemgrep: <rule-id>` and a reason.
+    `--metrics off`, no login, no version check; `.semgrepignore` skips only what Git ignores and build output, so
+    `p/secrets` also sees the model data of epson_print_conf. A false positive is silenced next to the code with `nosemgrep: <rule-id>` and a reason.
     The same script runs locally with Docker.
   * *CodeQL* (job "SAST – CodeQL", `github/codeql-action`): C# with `build-mode: manual`, i.e. CodeQL traces
     `dotnet build` of the whole solution (GitHub rates this "best" accuracy, including generated code), and the
@@ -660,6 +660,12 @@ Consequences:: Security flaws in the code and in the workflows show up in the pu
   C# "up to C# 13", while the code is compiled as C# 14, so newer syntax may be skipped as a parse error. CodeQL
   covers C# up to 14 and .NET 10 and analyses across files. The registry rule sets are fetched at each run and are not
   pinned, so a new rule can fail a pull request that did not change any code; that is accepted, the finding is real
-  or gets a `nosemgrep` with a reason. Not chosen: SonarQube (needs a server or SonarCloud), Security Code Scan
+  or gets a `nosemgrep` with a reason. Such a new rule can also turn `main` red; the release gate (<<adr-025>>) then refuses
+  a tag on that commit until a fix or a `nosemgrep` is committed, because re-running the CI does not help. Accepted
+  after the reviews of PR #11: the one `nosemgrep` sits on the SQLite wrapper of History (`Sqlite.Query`), so Semgrep
+  would not see a future caller that builds SQL from printer text; all SQL is in the same file, values are always
+  parameters, and CodeQL's cross-file taint analysis is not suppressed there. `security-events: write` also covers the build step of
+  the CodeQL job, which runs code from the pull request; CodeQL needs the build in the same job, the token is not
+  handed to the steps, and only the owner can push branches here. Not chosen: SonarQube (needs a server or SonarCloud), Security Code Scan
   (no release since 2022), InferSharp (no release since 2024), and CodeQL alone (GitHub only, see context).
   Mutation testing with Stryker.NET is a separate topic (issue #8).
