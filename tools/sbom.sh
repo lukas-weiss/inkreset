@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 Lukas Weiß
 # Creates the SBOM (CycloneDX 1.7, JSON) of InkReset.exe and InkResetProbe.exe and checks that it is complete (ADR-025).
 #   tools/sbom.sh [version] [output file]
-#   defaults: $INKRESET_VERSION or 0.0.0-dev, build/sbom/InkReset.cdx.json
+#   defaults: $INKRESET_VERSION or 0.0.0-dev, build/sbom/InkReset.cdx.json; $INKRESET_RUNTIME overrides the runtime version
 # The packages come from CycloneDX for .NET (local dotnet tool, .config/dotnet-tools.json), read from the GUI project
 # and its project references: they hold every package of both executables (InkResetProbe uses a subset of the modules).
 # Not in any lock file, so added from a metadata template as parts of InkReset: the bundled .NET runtime (version of the
@@ -18,7 +18,8 @@ out=${2:-build/sbom/InkReset.cdx.json}
 out_dir=$(dirname "$out")
 mkdir -p "$out_dir"
 
-runtime=$(dotnet msbuild src/InkReset -getProperty:BundledNETCoreAppPackageVersion | tr -d '\r')
+# INKRESET_RUNTIME: the release passes the runtime version of the job that built the executables
+runtime=${INKRESET_RUNTIME:-$(dotnet msbuild src/InkReset -getProperty:BundledNETCoreAppPackageVersion | tr -d '\r')}
 [ -n "$runtime" ] || { echo "no BundledNETCoreAppPackageVersion from the SDK"; exit 1; }
 models_sha=$(sha256sum src/InkReset.Printers/Models/epson_print_conf.json | cut -d' ' -f1)
 
@@ -73,15 +74,18 @@ dotnet dotnet-CycloneDX src/InkReset/InkReset.csproj --recursive --runtime win-x
 
 # Every package from the lock files of the two executables must be in the SBOM. NuGet writes each package as
 # a line `      "Name": {` followed by its `"resolved": "version"`; project references have no "resolved".
+packages=$(awk '/^      "[^"]+": \{\r?$/ { name = $1; gsub(/[":]/, "", name) }
+                /"resolved":/ { v = $2; gsub(/[",\r]/, "", v); print name, v }' \
+             src/InkReset/packages.lock.json src/InkReset.Probe/packages.lock.json | sort -u)
+# An empty list would make the check pass without checking anything (e.g. if NuGet changes the lock file layout)
+[ -n "$packages" ] || { echo "no packages read from the lock files: has their layout changed?"; exit 1; }
 missing=0
 while read -r name pkg_version; do
   if ! grep -qF "\"pkg:nuget/$name@$pkg_version\"" "$out"; then
     echo "missing in the SBOM: $name $pkg_version"
     missing=1
   fi
-done < <(awk '/^      "[^"]+": \{\r?$/ { name = $1; gsub(/[":]/, "", name) }
-              /"resolved":/ { v = $2; gsub(/[",\r]/, "", v); print name, v }' \
-           src/InkReset/packages.lock.json src/InkReset.Probe/packages.lock.json | sort -u)
+done <<< "$packages"
 grep -qF "\"pkg:nuget/Microsoft.NETCore.App.Runtime.win-x64@$runtime\"" "$out" || { echo "missing in the SBOM: .NET runtime $runtime"; missing=1; }
 [ "$missing" = 0 ] || exit 1
-echo "SBOM: $out (InkReset $version, .NET runtime $runtime)"
+echo "SBOM: $out (InkReset $version, .NET runtime $runtime, $(wc -l <<< "$packages") packages checked)"

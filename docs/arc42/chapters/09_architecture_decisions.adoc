@@ -568,8 +568,13 @@ Decision:: `.github/workflows/release.yml` runs when a tag `vMAJOR.MINOR.PATCH` 
   * Job "Build" (`windows-latest`): `./build.sh` as in the CI, i.e. all tests, with `INKRESET_VERSION` set from the
     tag. `build.sh` checks the format and passes it as `-p:Version` to `dotnet build` and `dotnet publish`, so file
     version and product version of both executables match the tag (`0.0.0-dev` without it). `setup-dotnet` runs
-    without cache here, so a release only contains packages restored against the lock files. Then
-    `tools/sbom.sh` writes the SBOM with the same SDK and restore.
+    without cache here, so a release only contains packages restored against the lock files. Right after
+    `build.sh` the same job attests the build provenance of both executables and passes their SHA-256 and the
+    version of the bundled runtime on as job outputs. Nothing else runs in this job, so no other tool can change the
+    executables before they are attested; it is the only job besides "Publish" with `id-token: write`,
+    `attestations: write` and `artifact-metadata: write`.
+  * Job "SBOM" (`ubuntu-latest`, read only): `tools/sbom.sh` with the runtime version of the build job
+    (`INKRESET_RUNTIME`). It never sees the executables.
   * *SBOM*: `tools/sbom.sh` runs CycloneDX for .NET (`CycloneDX` 6.3.2, Apache-2.0, a local dotnet tool pinned in
     `.config/dotnet-tools.json`) on the GUI project and its project references, which hold every package of both
     executables, and writes CycloneDX 1.7 JSON. Three parts are in no lock file and are added from a metadata template
@@ -582,12 +587,15 @@ Decision:: `.github/workflows/release.yml` runs when a tag `vMAJOR.MINOR.PATCH` 
     `.config/dotnet-tools.json` with the `nuget` ecosystem (stated in its source code, `DotNetToolsJsonUpdater.cs`, which
     only looks in `.config/`, so the manifest is there and not in the root folder where `dotnet new tool-manifest`
     puts it since .NET 10).
-  * Job "Publish" (`ubuntu-latest`): packs `InkReset.exe`, `InkResetProbe.exe` and the three licence files
+  * Job "Publish" (`ubuntu-latest`): checks that the downloaded executables have the SHA-256 the build job reported,
+    then packs `InkReset.exe`, `InkResetProbe.exe` and the three licence files
     (<<adr-023>>) into `InkReset-<version>-win-x64.zip`, writes `SHA256SUMS.txt` for the zip, both executables and
-    the SBOM, attests the build provenance (SLSA) and the SBOM of the zip and both executables with `actions/attest`
+    the SBOM, attests the build provenance (SLSA) of the zip and of `SHA256SUMS.txt` and the SBOM of the zip and both
+    executables with `actions/attest`
     (Sigstore, stored by GitHub; `actions/attest-build-provenance` and `actions/attest-sbom` are being replaced by it),
     and creates a *draft* release with the zip, the SBOM `InkReset-<version>.cdx.json`, the checksums and notes
-    generated from the merged pull requests. A suffix marks it as a pre-release. It is the only job with `contents:
+    generated from the merged pull requests. A suffix marks it as a pre-release. A draft left by an earlier, failed
+    run of the same tag is replaced, so the workflow can be re-run; a published release is never touched. It is the only job with `contents:
     write`, `id-token: write`, `attestations: write` and `artifact-metadata: write`.
   * *The version is visible* (issue #5): `AppVersion` in Shared reads the informational version of the build. Releases
     show it as `1.2.0`; development builds keep the short commit the .NET SDK appends, e.g. `0.0.0-dev+f24e6ad`, so
@@ -607,4 +615,9 @@ Consequences:: Every published version is built and tested by the CI from a comm
   inside a compressed single-file executable). Not chosen: a third-party release action (more code with write access; `gh` is on every
   runner), a release on every push to `main` (no reviewed notes, no deliberate version), and publishing without a
   draft (no last look before users get it). Protecting `v*` tags with a repository ruleset is a setting on GitHub
-  and is up to the owner.
+  and is up to the owner. Accepted after the reviews of PR #9: whoever may push a `v*` tag can start a release, and the
+  gates of job "Check" come from the workflow file of the tagged commit, so a tag on a branch with a changed workflow
+  would skip them. Only the owner has push rights; the tag ruleset and reading the draft before publishing are the
+  protection (<<risks>>). The CycloneDX tool is pinned by version only, not by hash; its package carries all its
+  dependencies and is signed by nuget.org, and it runs in a job without write permissions. `InkResetProbe` now prints
+  its version as the first line, which changes the output for scripts that parse it.

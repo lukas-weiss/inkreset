@@ -1,7 +1,8 @@
 # Release of InkReset (ADR-025): pushing a tag vX.Y.Z (or vX.Y.Z-suffix) that points to a commit on main with a green
-# CI builds the executables with ./build.sh (all tests), creates the SBOM (tools/sbom.sh, CycloneDX), packs the
-# executables with the licence files into one zip, attests build provenance and SBOM and creates a draft release on
-# GitHub. The owner reviews the notes and publishes the draft by hand.
+# CI builds the executables with ./build.sh (all tests) and attests them in the same job, creates the SBOM in a job of
+# its own (tools/sbom.sh, CycloneDX), packs the executables with the licence files into one zip, attests zip, checksums
+# and SBOM and creates a draft release on GitHub. The owner reviews the notes and publishes the draft by hand.
+# Who may push v* tags decides who can start a release: protect them with a tag ruleset on GitHub.
 # Never against a real printer: the tests need no network and no device.
 # Actions are pinned to a commit (comment = version); Dependabot keeps them up to date.
 name: Release
@@ -69,6 +70,14 @@ jobs:
     needs: check
     runs-on: windows-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write            # sign the provenance of the executables right where they are built (Sigstore)
+      attestations: write
+      artifact-metadata: write
+    outputs:
+      digests: ${{ steps.built.outputs.digests }}
+      runtime: ${{ steps.built.outputs.runtime }}
     defaults:
       run:
         shell: bash   # Git Bash; build.sh detects it via cygpath
@@ -85,10 +94,18 @@ jobs:
         env:
           INKRESET_APP_DIR: "-"
           INKRESET_VERSION: ${{ needs.check.outputs.version }}
-      - name: SBOM (CycloneDX, same SDK and restore as the build)
-        run: tools/sbom.sh "$INKRESET_VERSION" dist/InkReset.cdx.json
-        env:
-          INKRESET_VERSION: ${{ needs.check.outputs.version }}
+      # Nothing else runs in this job after build.sh: the SBOM tool gets its own job and never sees these files
+      - id: built
+        name: Digests of the executables and version of the bundled runtime
+        run: |
+          echo "digests=$(cd dist && sha256sum InkReset.exe InkResetProbe.exe | cut -d' ' -f1 | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          echo "runtime=$(dotnet msbuild src/InkReset -getProperty:BundledNETCoreAppPackageVersion | tr -d '\r')" >> "$GITHUB_OUTPUT"
+      - name: Attest build provenance of the executables (SLSA)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/InkReset.exe
+            dist/InkResetProbe.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
@@ -96,13 +113,36 @@ jobs:
             dist/InkReset.exe
             dist/InkResetProbe.exe
             dist/*.txt
-            dist/InkReset.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  sbom:
+    name: SBOM (CycloneDX)
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: tools/sbom.sh (runtime version of the build job)
+        run: tools/sbom.sh "$INKRESET_VERSION" build/sbom/InkReset.cdx.json
+        env:
+          INKRESET_VERSION: ${{ needs.check.outputs.version }}
+          INKRESET_RUNTIME: ${{ needs.build.outputs.runtime }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: build/sbom/InkReset.cdx.json
           if-no-files-found: error
           retention-days: 7
 
   publish:
     name: Draft release with provenance and SBOM
-    needs: [check, build]
+    needs: [check, build, sbom]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -115,6 +155,18 @@ jobs:
         with:
           name: release-files
           path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: files
+      - name: Executables are the ones the build job attested
+        env:
+          EXPECTED: ${{ needs.build.outputs.digests }}
+        run: |
+          actual="$(cd files && sha256sum InkReset.exe InkResetProbe.exe | cut -d' ' -f1 | tr '\n' ' ')"
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::Executables changed between build and publish: expected '$EXPECTED', got '$actual'"; exit 1
+          fi
       - name: Zip and checksums
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -127,13 +179,12 @@ jobs:
           sha256sum "$zip_name" InkReset.exe InkResetProbe.exe "$sbom_name" > SHA256SUMS.txt
           cat SHA256SUMS.txt
           { echo "ZIP_NAME=$zip_name"; echo "SBOM_NAME=$sbom_name"; } >> "$GITHUB_ENV"
-      - name: Attest build provenance (SLSA)
+      - name: Attest build provenance of zip and checksums (SLSA)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             ${{ env.ZIP_NAME }}
-            InkReset.exe
-            InkResetProbe.exe
+            SHA256SUMS.txt
       - name: Attest SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -149,6 +200,12 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
+          # A draft left by an earlier, failed run of this tag would block the re-run: replace it.
+          # A published release is never touched; then gh release create fails.
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            echo "Replacing the draft of an earlier run"
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
           flags=(--draft --verify-tag --generate-notes --title "InkReset $VERSION")
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" "$ZIP_NAME" "$SBOM_NAME" SHA256SUMS.txt
