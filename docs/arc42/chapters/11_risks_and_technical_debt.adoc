@@ -13,6 +13,7 @@
 | USB on the ET-4800 (XD13Q2) | medium | The Windows printer driver path gets no answer; InkReset uses the WinUSB interface instead (<<adr-018>>). Reading verified on the real printer; writes and the temporary reset over WinUSB not yet run on it.
 | Counter layout of the ET-4800 inferred from one reading | medium | Two-byte counters, 47 and 254 treated as marker bytes (0 or 1), based on one printer with the main pad at 100 %. Since <<adr-022>> (2026-12-13) the counter stays at 0 through power cycles after a permanent reset on this printer; the meaning of 52/53 and of 47/254 is still unknown.
 | Outcome of a command unclear (no answer) | medium | Own "unclear" state, no retry, history.
+| A release built from unreviewed code | medium | Releases only from a `v*` tag; job "Check" requires the commit on `main` with a green CI, but that check comes from the tagged commit's own workflow file. Only the owner may push; a tag ruleset for `v*` (a setting on GitHub) and reading the draft before publishing protect against a tag on a changed workflow (<<adr-025>>).
 | Legal: licences and liability | medium | Origin (EUPL-1.2, MIT) documented; InkReset itself is under EUPL-1.2 with its warranty disclaimer and limitation of liability (<<adr-023>>), in addition to the disclaimer on every start (<<adr-007>>). The licence is a choice, not legal advice; the author has not had it reviewed by a lawyer.
 |===
 
