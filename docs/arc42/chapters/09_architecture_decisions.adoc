@@ -241,8 +241,8 @@ Consequences:: No own native code for SQLite any more; `InkReset.exe` grows by a
 Status:: Accepted (2026-12-11). Replaces <<adr-002>>.
 Context:: `Snmp.cs` encoded and parsed SNMP v1 messages (BER) by hand. SNMP is a standard protocol; with NuGet
   (<<adr-011>>) a widely used library can do this. The safety rules around sending must not change.
-Decision:: https://www.nuget.org/packages/Lextm.SharpSnmpLib[Lextm.SharpSnmpLib] 12.5.9 (MIT,
-  https://github.com/lextudio/sharpsnmplib[source]) builds the GET request (`GetRequestMessage`) and parses the reply
+Decision:: https://www.nuget.org/packages/Lextm.SharpSnmpLib[Lextm.SharpSnmpLib] 12.5.9 at the time of this decision (MIT,
+  https://github.com/lextudio/sharpsnmplib[source]; the current version is in `Directory.Packages.props`) builds the GET request (`GetRequestMessage`) and parses the reply
   (`MessageFactory`). Everything around it stays in `Snmp.cs`: our own UDP socket, a fixed deadline per attempt that
   foreign packets cannot extend, retries (none for the temporary reset), accepting only replies from the printer's
   address and port with the matching request ID, the network search, and the checks of the IP address. The library's
@@ -287,6 +287,15 @@ Consequences:: Most failures show up on the fast Linux job; the Windows job prov
   `Directory.Packages.props`, `dotnet restore InkReset.slnx --force-evaluate`, compare the `contentHash` with the one
   in the Dependabot pull request, and close that pull request. Updating the lock files automatically on Dependabot
   branches (a workflow with write access) is a separate decision.
+  The same update fixes the advisory
+  https://github.com/lextudio/sharpsnmplib/security/advisories/GHSA-xwr3-gwm8-x7vv[GHSA-xwr3-gwm8-x7vv] (high, published
+  2026-12-16, affects up to 12.5.10): nested PDUs bypass the BER depth limit, so one UDP datagram can crash the parser
+  with a stack overflow, which .NET cannot catch. InkReset parses replies from the printer's address and port
+  (`GetValue`) and, during the search, from every asked address in the local network that answers from port 161
+  (`Discover`); a device on the LAN, or a forged source address, could therefore end InkReset. The vulnerability
+  check of the CI did not report it: the advisory was only published in the repository of SharpSnmpLib, not in the
+  GitHub Advisory Database that NuGet reads; until such an advisory reaches that database, only Dependabot's weekly
+  version updates bring the fix.
 
 [[adr-018]]
 === ADR-018: USB via WinUSB in C#, Python only as fallback
