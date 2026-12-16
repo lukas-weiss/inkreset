@@ -37,3 +37,10 @@ updates:
     directory: "/tools/docs-image"
     schedule:
       interval: weekly
+
+  # Docker image for tools/semgrep.sh (SAST, ADR-026), pinned by digest in tools/semgrep-image/Dockerfile.
+  # CodeQL needs no entry of its own: its query bundle comes with github/codeql-action (github-actions above).
+  - package-ecosystem: docker
+    directory: "/tools/semgrep-image"
+    schedule:
+      interval: weekly

@@ -94,6 +94,87 @@ jobs:
       - name: shellcheck
         run: shellcheck build.sh tools/*.sh
 
+  # Static analysis (SAST, ADR-026): Semgrep runs the same on any CI host; CodeQL adds GitHub's deeper analysis.
+  # Both fail on any finding. The results also go to GitHub code scanning, but only where the token may write
+  # security events: not for pull requests from forks or from Dependabot (read-only token there).
+  semgrep:
+    name: SAST – Semgrep (C#, Workflows, Secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tools/semgrep.sh
+        run: tools/semgrep.sh build/semgrep/semgrep.sarif
+      - if: >-
+          always() && hashFiles('build/semgrep/semgrep.sarif') != '' &&
+          (github.event_name != 'pull_request' ||
+           (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: build/semgrep/semgrep.sarif
+          category: semgrep
+
+  codeql:
+    name: SAST – CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual   # traces the real build: best accuracy, generated code included
+          - language: actions
+            build-mode: none
+    env:
+      UPLOAD: >-
+        ${{ (github.event_name != 'pull_request' ||
+             (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'))
+            && 'always' || 'never' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          config-file: .github/codeql/codeql-config.yml
+      - if: matrix.language == 'csharp'
+        name: Build (traced by CodeQL)
+        run: |
+          dotnet restore InkReset.slnx
+          dotnet build InkReset.slnx -c Release --no-restore --no-incremental -p:UseSharedCompilation=false
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          output: build/codeql
+          upload: ${{ env.UPLOAD }}
+      - name: No findings
+        run: |
+          set -o pipefail
+          count=$(jq '[.runs[].results[]?] | length' build/codeql/*.sarif | awk '{n += $1} END {print n + 0}')
+          if [ "$count" -gt 0 ]; then
+            jq -r '.runs[].results[]? | "\(.ruleId): \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine) \(.message.text)"' build/codeql/*.sarif
+            echo "CodeQL: $count finding(s); fix them or exclude a false positive in .github/codeql/codeql-config.yml"
+            exit 1
+          fi
+          echo "CodeQL: no findings"
+
   docs:
     name: Doku (Anleitung, arc42, Asciidoctor)
     runs-on: ubuntu-latest

@@ -1,0 +1,7 @@
+# CodeQL configuration (ADR-026), used by the job "CodeQL" in ci.yml for C# and for the workflows.
+# security-extended: the default queries plus the lower-precision security queries.
+# The CI fails on any result. A false positive is excluded here with a query-filters entry: query id and reason.
+name: InkReset CodeQL
+queries:
+  - uses: security-extended
+# No paths-ignore: CodeQL ignores it for C# built in manual mode, and the workflows are all ours.

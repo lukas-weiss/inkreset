@@ -159,3 +159,11 @@ sent), with `WriteRefusedException` when a safety rule refused before sending. T
 
 Microsoft C# Coding Conventions; rules in `.editorconfig`, enforced by the build, formatting checked with
 `tools/lint.sh` (<<adr-013>>).
+
+=== Static analysis
+
+Every pull request runs two analyses for security flaws, and both fail on any finding (<<adr-026>>): Semgrep
+Community Edition with `tools/semgrep.sh` (C#, workflows, committed secrets; the same locally with Docker) and CodeQL
+(C# from a traced build, and the workflows). A false positive is never ignored silently: it gets a
+`nosemgrep: <rule-id>` with a reason next to the code, or a `query-filters` entry with a reason in
+`.github/codeql/codeql-config.yml`.
