@@ -31,6 +31,8 @@ decision stays here with the status *Superseded by* and a link to its successor.
 | <<adr-022>> | ET-4800: narrowing down why the main counter comes back; the permanent reset writes the measured bytes | Accepted
 | <<adr-023>> | Licence EUPL-1.2, SPDX headers in every source file | Accepted
 | <<adr-024>> | Documentation site on GitHub Pages, deployed by the CI from `main` | Accepted
+| <<adr-025>> | Releases from a version tag on `main`, as a draft with checksums, SBOM and build provenance | Accepted
+| <<adr-026>> | Static analysis (SAST) with Semgrep and CodeQL in the CI | Accepted
 |===
 
 [[adr-001]]
@@ -621,3 +623,43 @@ Consequences:: Every published version is built and tested by the CI from a comm
   protection (<<risks>>). The CycloneDX tool is pinned by version only, not by hash; its package carries all its
   dependencies and is signed by nuget.org, and it runs in a job without write permissions. `InkResetProbe` now prints
   its version as the first line, which changes the output for scripts that parse it.
+
+[[adr-026]]
+=== ADR-026: Static analysis (SAST) with Semgrep and CodeQL in the CI
+
+Status:: Accepted (2026-12-16).
+Context:: InkReset writes to the EEPROM of a printer and is public (<<adr-023>>); its releases are built by workflows
+  with write permissions (<<adr-025>>). The build checks style and the compiler's warnings (<<adr-013>>), and the CI
+  checks the NuGet packages for known vulnerabilities (<<adr-017>>), but nothing looks for security flaws in our own
+  code or in the workflows. The analysis should run the same on another CI host, so the repository does not depend on
+  GitHub for it; extras that only exist on GitHub are welcome on top.
+Decision:: Two jobs in `.github/workflows/ci.yml`, so every pull request runs them and the release gate "CI passed"
+  (<<adr-025>>) covers them. Both fail on any finding.
++
+  * *Semgrep Community Edition* (LGPL-2.1 engine, job "SAST – Semgrep"): `tools/semgrep.sh` runs `semgrep scan` in the
+    official Docker image, pinned by digest in `tools/semgrep-image/Dockerfile` and updated by Dependabot (`docker`),
+    as for `tools/docs.sh`. Rule sets from the Semgrep Registry: `p/csharp`, `p/github-actions` and `p/secrets`.
+    `--metrics off`, no login, no version check; `.semgrepignore` skips what Git ignores, build output and the model
+    data of epson_print_conf. A false positive is silenced next to the code with `nosemgrep: <rule-id>` and a reason.
+    The same script runs locally with Docker.
+  * *CodeQL* (job "SAST – CodeQL", `github/codeql-action`): C# with `build-mode: manual`, i.e. CodeQL traces
+    `dotnet build` of the whole solution (GitHub rates this "best" accuracy, including generated code), and the
+    workflows themselves (language `actions`, no build). Queries `security-extended` from
+    `.github/codeql/codeql-config.yml`; a false positive is excluded there with `query-filters`, the query id and a
+    reason. The query bundle comes with the action, so Dependabot's `github-actions` updates bring new queries; there
+    is no extra scheduled run.
+  * Both write SARIF; it is uploaded to GitHub code scanning (categories `semgrep`, `/language:csharp`,
+    `/language:actions`) wherever the token may write security events: pushes to `main` and pull requests from
+    this repository, not those from forks or from Dependabot (read-only token). Only these two jobs have
+    `security-events: write`. CodeQL's default setup on GitHub must stay off, because it and this advanced setup
+    exclude each other.
+Consequences:: Security flaws in the code and in the workflows show up in the pull request, before review and
+  release, and the history of alerts is kept on GitHub. On another CI host Semgrep runs unchanged and only CodeQL has
+  to be replaced or dropped. Limits: Semgrep CE analyses one file at a time (taint only within a function); the
+  cross-file analysis and many framework rules for C# are in the commercial Semgrep Code, and the Semgrep docs list
+  C# "up to C# 13", while the code is compiled as C# 14, so newer syntax may be skipped as a parse error. CodeQL
+  covers C# up to 14 and .NET 10 and analyses across files. The registry rule sets are fetched at each run and are not
+  pinned, so a new rule can fail a pull request that did not change any code; that is accepted, the finding is real
+  or gets a `nosemgrep` with a reason. Not chosen: SonarQube (needs a server or SonarCloud), Security Code Scan
+  (no release since 2022), InferSharp (no release since 2024), and CodeQL alone (GitHub only, see context).
+  Mutation testing with Stryker.NET is a separate topic (issue #8).

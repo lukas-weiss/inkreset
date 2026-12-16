@@ -18,8 +18,11 @@
 - Bauen und testen: `./build.sh` (unter WSL, in der CI Git Bash): `dotnet build`, Modul-Tests unter Linux, alle Tests
   unter Windows, `dotnet publish` nach `dist/`. Schnell zwischendurch: `dotnet build InkReset.slnx` und
   `dotnet test --project tests/InkReset.Tests`. Tests mit xUnit v3 in `tests/`. CI in `.github/workflows/ci.yml`
-  (ADR-017; Linux: Build, Modul-Tests, Format, Schwachstellen, shellcheck, Doku; Windows: `build.sh`), Updates
-  über `.github/dependabot.yml`; Übersicht im README. Actions nur mit Commit-SHA und Versionskommentar einbinden.
+  (ADR-017; Linux: Build, Modul-Tests, Format, Schwachstellen, SBOM, shellcheck, Doku, SAST; Windows: `build.sh`),
+  Updates über `.github/dependabot.yml`; Übersicht im README. Actions nur mit Commit-SHA und Versionskommentar einbinden.
+- SAST (ADR-026): `tools/semgrep.sh` (Semgrep CE mit Docker, wie in der CI) und CodeQL nur in der CI; jeder Fund lässt
+  die CI scheitern. Funde beheben, nicht wegdrücken; ein Fehlalarm nur mit Begründung (`nosemgrep: <regel> - <grund>`
+  bzw. `query-filters` in `.github/codeql/codeql-config.yml`).
 - Releases (ADR-025): ein Tag `vX.Y.Z` auf `main` startet `.github/workflows/release.yml` (prüft Tag und grüne CI, baut
   mit `INKRESET_VERSION`, erzeugt die SBOM mit `tools/sbom.sh`, legt einen Release-Entwurf mit ZIP, SBOM,
   `SHA256SUMS.txt` und Nachweisen an). Tags setzen

@@ -47,7 +47,8 @@ namespace InkReset.History
             " eingetragen TEXT NOT NULL DEFAULT ''" +
             ")";
         // Spalten, die Version 2 zu einer Datenbank aus Version 1 hinzufuegt
-        public static readonly string[][] Upgrades =
+        // Private: the names and definitions go into ALTER TABLE as text, so no other code may change them
+        static readonly string[][] Upgrades =
         {
             new[] { "antwort", "TEXT NOT NULL DEFAULT ''" },
             new[] { "vorher", "TEXT NOT NULL DEFAULT ''" },
@@ -251,7 +252,8 @@ namespace InkReset.History
         {
             using (var cmd = connection.CreateCommand())
             {
-                cmd.CommandText = sql;
+                // Only SQL text from this file reaches here; every value is bound as a parameter ($1, $2, ...)
+                cmd.CommandText = sql; // nosemgrep: csharp.lang.security.sqli.csharp-sqli.csharp-sqli
                 for (int i = 0; i < args.Length; i++)
                 {
                     object a = args[i];

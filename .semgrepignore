@@ -1,0 +1,10 @@
+# Paths Semgrep skips (tools/semgrep.sh, ADR-026). Replaces Semgrep's default list, so the usual ones are repeated.
+# Everything Git ignores, plus build output and generated files
+:include .gitignore
+bin/
+obj/
+dist/
+build/
+TestResults/
+# Third-party data (model list from epson_print_conf, ADR-019): JSON data, no code of ours
+src/InkReset.Printers/Models/

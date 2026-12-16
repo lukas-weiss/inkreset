@@ -108,6 +108,7 @@ computer if you pass it on yourself.
 | Code style | enforced by the build; `tools/lint.sh` (`dotnet format`) also checks formatting | WSL, CI |
 | Shell scripts | shellcheck | CI (locally e.g. `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable build.sh tools/*.sh`) |
 | SBOM | `tools/sbom.sh` (CycloneDX for .NET, local dotnet tool) | WSL, CI, release |
+| Static analysis (SAST) | `tools/semgrep.sh` (Semgrep CE in a Docker image: `p/csharp`, `p/github-actions`, `p/secrets`); CodeQL (C# and workflows) | Semgrep in WSL with Docker and in CI; CodeQL in CI only |
 | Architecture docs | `tools/docs.sh` (Asciidoctor + C4-PlantUML in the Docker image) | WSL with Docker, CI |
 | User interface | `tools/screenshot.ps1` (app window only) | Windows, by hand or the `ulla-ux` agent |
 
@@ -118,13 +119,15 @@ computer if you pass it on yourself.
 | .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, module tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones), SBOM complete (`tools/sbom.sh`) |
 | Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content, the two executables as artifact |
 | Shell scripts | `ubuntu-latest` | shellcheck |
+| SAST – Semgrep | `ubuntu-latest` | `tools/semgrep.sh`, fails on any finding; results also in GitHub code scanning |
+| SAST – CodeQL | `ubuntu-latest` | C# (traced `dotnet build`) and the workflows, queries `security-extended` (`.github/codeql/codeql-config.yml`), fails on any finding; results also in GitHub code scanning |
 | Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact; on `main` also deployed to GitHub Pages |
 
 A tag `vX.Y.Z` starts `.github/workflows/release.yml` instead (see "Releases" below).
 
 Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
-as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), and the
-actions. The repository is `lukas-weiss/inkreset` on GitHub
+as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), the
+actions, and the Docker images of `tools/docs.sh` and `tools/semgrep.sh`. The repository is `lukas-weiss/inkreset` on GitHub
 (public since 13 Dec 2026); the CI runs there on pull requests and pushes to `main`. On pushes to `main` the job
 "Docs" also publishes the site to GitHub Pages (ADR-024).
 
@@ -161,8 +164,14 @@ CycloneDX for .NET as a local dotnet tool (`.config/dotnet-tools.json`, `dotnet 
 runtime and the two embedded projects epson_print_conf and epson-usb, and fails if a package from the lock files is
 missing. The CI runs it on every pull request.
 
+**Static analysis (SAST, ADR-026).** `tools/semgrep.sh` runs Semgrep Community Edition locally with Docker exactly as in
+the CI and fails on any finding (SARIF in `build/semgrep/`). Silence a false positive next to the code with
+`// nosemgrep: <rule-id> - <reason>`. CodeQL runs only in the CI (C# with a traced build, and the workflows); exclude a
+false positive in `.github/codeql/codeql-config.yml` with `query-filters`, the query id and a reason. Results of both
+are also in the repository's Security tab. CodeQL's "default setup" on GitHub must stay off.
+
 Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The
-architecture decisions behind this toolchain are ADR-009 to ADR-017 in
+architecture decisions behind this toolchain are ADR-009 to ADR-017, ADR-025 (releases, SBOM) and ADR-026 (static analysis) in
 [chapter 9 of the architecture docs](docs/arc42/chapters/09_architecture_decisions.adoc).
 
 ## Code style, linting and formatting
