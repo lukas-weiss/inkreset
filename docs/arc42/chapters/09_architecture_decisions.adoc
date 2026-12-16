@@ -411,7 +411,7 @@ Decision:: InkReset stays one executable (a monolith), built from five modules. 
 [cols="1,3,2",options="header"]
 |===
 | Module | Content | May use
-| Shared | `Lang` (text pairs), `DataFolder` | –
+| Shared | `Lang` (text pairs), `DataFolder`, `AppVersion` (since <<adr-025>>) | –
 | Transport | `Snmp`, USB via WinUSB and D4 (`UsbConnection`), `ITransportHealth`, `NotSentException` | Shared
 | Printers | `PrinterModel`, `EpsonPrinter`, `PrinterStatus`, `InfoSection`, model list, `SimulatedPrinter` | Shared, Transport
 | History | `HistoryLog` (SQLite), `HistoryEntry` | Shared
@@ -548,3 +548,63 @@ Decision:: The job "Docs" uploads `build/docs/` with `actions/upload-pages-artif
 Consequences:: The published documentation always matches `main`; a pull request shows its docs only as an artifact.
   No branch `gh-pages`, no generated files in the repository. The pages load nothing from third-party servers
   (`tools/docs.sh`), so visitors are not tracked by fonts or a CDN; GitHub as host sees their requests.
+
+[[adr-025]]
+=== ADR-025: Releases from a version tag on `main`, as a draft with checksums, SBOM and build provenance
+
+Status:: Accepted (2026-12-16).
+Context:: InkReset is public (<<adr-023>>), but the executables only exist as CI artifacts, which expire and need a
+  GitHub login. Users need a download that has a version, that they can check, and that is built by the CI from
+  reviewed code, never on a developer's machine. Which third-party parts an executable contains should be
+  readable by tools (a software bill of materials, SBOM), not only in `THIRD-PARTY-NOTICES.txt`. The executables are not signed (<<risks>>), so a user cannot rely on
+  Windows to tell whether a file really comes from this repository. A release tool that can brick a printer should
+  not go out without the owner reading what it contains.
+Decision:: `.github/workflows/release.yml` runs when a tag `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-suffix` is
+  pushed. Only the owner sets tags.
++
+  * Job "Check" (`ubuntu-latest`): the tag must be a semantic version, the tagged commit must be on `main`, and the
+    CI (<<adr-017>>) must have passed for that commit on `main`; otherwise the release stops. It is the only job with
+    `actions: read`.
+  * Job "Build" (`windows-latest`): `./build.sh` as in the CI, i.e. all tests, with `INKRESET_VERSION` set from the
+    tag. `build.sh` checks the format and passes it as `-p:Version` to `dotnet build` and `dotnet publish`, so file
+    version and product version of both executables match the tag (`0.0.0-dev` without it). `setup-dotnet` runs
+    without cache here, so a release only contains packages restored against the lock files. Then
+    `tools/sbom.sh` writes the SBOM with the same SDK and restore.
+  * *SBOM*: `tools/sbom.sh` runs CycloneDX for .NET (`CycloneDX` 6.3.2, Apache-2.0, a local dotnet tool pinned in
+    `.config/dotnet-tools.json`) on the GUI project and its project references, which hold every package of both
+    executables, and writes CycloneDX 1.7 JSON. Three parts are in no lock file and are added from a metadata template
+    as parts of InkReset: the bundled .NET runtime (the runtime pack version of the SDK, as in `build.sh`), the model
+    data of epson_print_conf (with the SHA-256 of `epson_print_conf.json`) and epson-usb 0.1.2 (ported D4 code). The
+    script fails if a package from the lock files of the two executables is missing. The CI runs it on every pull
+    request, so a broken SBOM does not wait for the release. Test projects stay out: the option
+    `--exclude-test-projects` did not recognise them, so the script starts from the GUI project instead of the
+    solution. Dotnet tools are not covered by `Directory.Packages.props` (<<adr-011>>); Dependabot updates
+    `.config/dotnet-tools.json` with the `nuget` ecosystem (stated in its source code, `DotNetToolsJsonUpdater.cs`, which
+    only looks in `.config/`, so the manifest is there and not in the root folder where `dotnet new tool-manifest`
+    puts it since .NET 10).
+  * Job "Publish" (`ubuntu-latest`): packs `InkReset.exe`, `InkResetProbe.exe` and the three licence files
+    (<<adr-023>>) into `InkReset-<version>-win-x64.zip`, writes `SHA256SUMS.txt` for the zip, both executables and
+    the SBOM, attests the build provenance (SLSA) and the SBOM of the zip and both executables with `actions/attest`
+    (Sigstore, stored by GitHub; `actions/attest-build-provenance` and `actions/attest-sbom` are being replaced by it),
+    and creates a *draft* release with the zip, the SBOM `InkReset-<version>.cdx.json`, the checksums and notes
+    generated from the merged pull requests. A suffix marks it as a pre-release. It is the only job with `contents:
+    write`, `id-token: write`, `attestations: write` and `artifact-metadata: write`.
+  * *The version is visible* (issue #5): `AppVersion` in Shared reads the informational version of the build. Releases
+    show it as `1.2.0`; development builds keep the short commit the .NET SDK appends, e.g. `0.0.0-dev+f24e6ad`, so
+    two builds running side by side can be told apart. It appears in the window title and the help, as the first
+    line of every `InkResetProbe` call and alone with `InkResetProbe --version`, in the column `programm` of every new
+    history entry (`InkReset 1.2.0` instead of `InkReset`; no schema change) and as a header line `# Version: …` in
+    every backup, which the parser ignores like every unknown `#` line, so older versions still read new backups.
+  * The owner reads the draft and publishes it by hand on GitHub. Actions are pinned to a commit like everywhere.
+Consequences:: Every published version is built and tested by the CI from a commit on `main`, and anyone can check a
+  download with `gh attestation verify <file> --repo lukas-weiss/inkreset` or against `SHA256SUMS.txt`, and feed the
+  SBOM to a vulnerability scanner. A tag pushed
+  before the CI on `main` has finished fails in "Check"; re-run the workflow once the CI is green. Every reset in the
+  history and every backup can be traced back to a build. Code signing is still missing, so SmartScreen keeps
+  warning (<<risks>>). Not chosen for the SBOM: cdxgen (a Node.js tool in a
+  container image, broader than needed for a .NET-only project), Microsoft sbom-tool (SPDX; CycloneDX is what the
+  vulnerability scanners read most widely) and scanning the finished executables (Syft and similar tools see little
+  inside a compressed single-file executable). Not chosen: a third-party release action (more code with write access; `gh` is on every
+  runner), a release on every push to `main` (no reviewed notes, no deliberate version), and publishing without a
+  draft (no last look before users get it). Protecting `v*` tags with a repository ruleset is a setting on GitHub
+  and is up to the owner.

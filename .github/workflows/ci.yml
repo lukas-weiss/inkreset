@@ -50,6 +50,9 @@ jobs:
           dotnet list InkReset.slnx package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
           # NU1900: vulnerability data could not be loaded, so nothing was checked
           if grep -qE "has the following vulnerable packages|NU1900" vulnerable.txt; then exit 1; fi
+      # The same script as in the release (ADR-025), so a broken SBOM shows up in the pull request and not at the release
+      - name: SBOM (CycloneDX) complete
+        run: tools/sbom.sh
 
   windows:
     name: Windows – alle Tests, exe

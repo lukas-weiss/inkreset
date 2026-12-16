@@ -172,17 +172,23 @@ namespace InkReset
             Close();
         }
 
+        // Window title with the version, so two builds running side by side can be told apart (ADR-025)
+        static string WindowTitle
+        {
+            get { return "InkReset " + AppVersion.Display; }
+        }
+
         public MainForm(string[] args)
         {
             startArgs = args;
             themeForced = args.Contains("--theme");
-            Text = "InkReset";
+            Text = WindowTitle;
             // --fake-printer [locked]: nachgebauter Drucker statt echter Geraete, Daten in einem eigenen Temp-Ordner
             if (args.Contains("--fake-printer"))
             {
                 simulator = new SimulatedPrinter { Locked = args.Contains("locked") };
                 DataFolder.Override = Path.Combine(Path.GetTempPath(), "InkReset-Simulator");
-                Text = "InkReset – Simulator";
+                Text = WindowTitle + " – Simulator";
             }
             Font = new Font("Segoe UI", 10.5f);
             titleFont = new Font("Segoe UI Semibold", 20f);

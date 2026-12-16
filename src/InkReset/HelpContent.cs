@@ -180,6 +180,8 @@ namespace InkReset
                         "InkReset is free software under the European Union Public Licence 1.2 (EUPL-1.2), © 2026 Lukas Weiß. " +
                         "You may use, share and change it; changed versions must stay under the same licence. " +
                         "As the licence itself says: without warranty. The licence text is in LICENSE.txt next to InkReset.exe, the licences of the third-party parts in THIRD-PARTY-NOTICES.txt."));
+            note(Lang.T("Diese Version: InkReset ", "This version: InkReset ") + AppVersion.Display +
+                 Lang.T(" (steht auch in der Titelleiste und bei neuen Einträgen im Verlauf).", " (also shown in the title bar and with new entries in the history)."));
 
             rtf.Append("}");
             box.Rtf = rtf.ToString();

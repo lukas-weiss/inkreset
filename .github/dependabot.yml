@@ -2,7 +2,8 @@
 # Laut Quellcode von Dependabot werden dabei auch packages.lock.json und die Hashes in requirements.txt mit erneuert.
 version: 2
 updates:
-  # NuGet: zentrale Versionen in Directory.Packages.props, Lock-Dateien je Projekt
+  # NuGet: zentrale Versionen in Directory.Packages.props, Lock-Dateien je Projekt, and the dotnet tools in
+  # .config/dotnet-tools.json (CycloneDX for tools/sbom.sh; Dependabot only looks for the manifest in .config/)
   - package-ecosystem: nuget
     directory: "/"
     schedule:

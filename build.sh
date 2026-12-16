@@ -7,6 +7,8 @@
 #   2. dotnet test: unter Windows alle Tests, unter WSL die Modul-Tests unter Linux und danach alle Tests unter Windows
 #   3. dotnet publish: InkReset.exe und InkResetProbe.exe als je eine Datei (self-contained, win-x64)
 #   4. nur WSL: Kopie nach %USERPROFILE%\InkReset zum Starten (Ziel änderbar mit INKRESET_APP_DIR, aus mit "-")
+# Version: INKRESET_VERSION (e.g. 1.2.0 or 1.2.0-rc.1, set by the release workflow from the tag, ADR-025); without it
+# the executables carry 0.0.0-dev from Directory.Build.props.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -23,7 +25,15 @@ else
 fi
 command -v dotnet >/dev/null || { echo "dotnet nicht gefunden: .NET SDK 10 installieren (README, Abschnitt Building)"; exit 1; }
 
-dotnet build InkReset.slnx -c Release --nologo
+# Version from the release workflow (ADR-025), passed to build and publish as a global MSBuild property
+props=()
+if [ -n "${INKRESET_VERSION:-}" ]; then
+  semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$'
+  [[ $INKRESET_VERSION =~ $semver ]] || { echo "INKRESET_VERSION is not MAJOR.MINOR.PATCH[-suffix]: $INKRESET_VERSION"; exit 1; }
+  props=("-p:Version=$INKRESET_VERSION")
+fi
+
+dotnet build InkReset.slnx -c Release --nologo "${props[@]}"
 
 if [ "$wsl" = 1 ]; then
   dotnet test --project tests/InkReset.Tests -c Release --no-build
@@ -42,7 +52,7 @@ else
 fi
 
 for p in src/InkReset src/InkReset.Probe; do
-  dotnet publish "$p" -c Release -r win-x64 -o dist --nologo
+  dotnet publish "$p" -c Release -r win-x64 -o dist --nologo "${props[@]}"
 done
 rm -f dist/*.pdb
 cp src/InkReset/InkReset.ico dist/

@@ -596,7 +596,7 @@ namespace InkReset.Tests
             Assert.Equal("S'); DROP TABLE verlauf; --", all[0].Serial, "Werte nur gebunden, nie als SQL");
             Assert.True(all[0].Device.IndexOf('\n') < 0 && all[0].Device.IndexOf('\t') < 0, "keine Steuerzeichen aus dem Gerät");
             Assert.Equal("Reset-Zähler vorher 0, danach 1", all[1].Details, "Umlaute bleiben erhalten");
-            Assert.Equal("InkReset", all[1].Program, "Programm");
+            Assert.Equal(AppVersion.Program, all[1].Program, "Programm mit Version");
             Assert.Equal(1, HistoryLog.Load(dir, 1).Count, "Limit");
             Assert.True(HistoryLog.TryAdd(dir, "x", "erfunden", "", "", "", "") != null, "unbekanntes Ergebnis lehnt die Datenbank ab");
             Assert.Equal(2, HistoryLog.Load(dir, 10).Count, "abgelehnter Eintrag hinterlässt nichts");
@@ -664,6 +664,7 @@ namespace InkReset.Tests
             var allowed = PrinterModel.Known[0].BackupAddresses();
             var values = new Dictionary<int, byte> { { 49, 3 }, { 48, 200 }, { 253, 94 } };
             string file = Backup.Save(dir, Printer("EPSON ET-4800 Series"), "TEST000001", values, "Test");
+            Assert.True(File.ReadAllText(file).Contains("# Version: " + AppVersion.Display + Environment.NewLine), "Backup nennt die Version");
             var d = Backup.Load(file, allowed);
             Assert.Equal("ET-4800", d.Model, "Modell");
             Assert.Equal("TEST000001", d.Serial, "Seriennummer");

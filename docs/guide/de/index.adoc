@@ -66,8 +66,12 @@ braucht nur die Seriennummer. Ob dein Modell ihn kennt, zeigt sich erst beim Ver
 
 == InkReset starten
 
-. Lege `InkReset.exe` in einen eigenen Ordner, zum Beispiel `C:\Users\<du>\InkReset`, und starte sie per Doppelklick.
-  Es gibt keinen Installer.
+. Lade `InkReset-<version>-win-x64.zip` von der
+  https://github.com/lukas-weiss/inkreset/releases[Release-Seite] herunter (unter „Assets“). Nimm die neueste Version,
+  die nicht als „Pre-release“ markiert ist.
+. Entpacke die ZIP-Datei in einen eigenen Ordner, zum Beispiel `C:\Users\<du>\InkReset` (Rechtsklick, „Alle
+  extrahieren“), und starte dort `InkReset.exe` per Doppelklick. Es gibt keinen Installer. `InkResetProbe.exe` ist ein
+  Werkzeug für die Kommandozeile; du brauchst es nicht. Die Titelleiste zeigt die Version, zum Beispiel „InkReset 1.0.0“.
 . Warnt Windows, dass die App unbekannt ist, klicke auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
   InkReset ist nicht signiert, deshalb diese Warnung.
 . Es erscheint der Hinweis „Nutzung auf eigene Gefahr“. Lies ihn, setze den Haken bei „Ich habe das gelesen und nutze

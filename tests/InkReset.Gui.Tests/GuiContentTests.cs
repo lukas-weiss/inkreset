@@ -81,6 +81,7 @@ namespace InkReset.Tests
                     string text = HelpTextInSta();
                     string title = (string)Value("Disclaimer", "Title");
                     Assert.True(text.Contains((string)Value("Disclaimer", "Intro")), "Hilfe enthält die Einleitung" + lang);
+                    Assert.True(text.Contains("InkReset " + AppVersion.Display), "Hilfe nennt die Version" + lang);
                     foreach (var p in (string[][])Value("Disclaimer", "Points"))
                     {
                         Assert.True(text.Contains(p[0]), "Hilfe enthält Stichwort „" + p[0] + "“");
@@ -95,6 +96,12 @@ namespace InkReset.Tests
                     Assert.True(text.IndexOf("EEPROM", StringComparison.Ordinal) < 0, "kein „EEPROM“ in der Hilfe" + lang);
                     Assert.True(text.IndexOf("„NA“", StringComparison.Ordinal) < 0 && text.IndexOf("“NA”", StringComparison.Ordinal) < 0, "kein Rohcode „NA“" + lang);
                 });
+        }
+
+        [Fact]
+        public static void TestFenstertitelMitVersion()
+        {
+            Assert.Equal("InkReset " + AppVersion.Display, (string)Value("MainForm", "WindowTitle"), "Titel nennt die Version");
         }
 
         static string HelpTextInSta()

@@ -17,6 +17,8 @@ Tested with an EcoTank ET-4800.
 ====
 
 [.cards]
+* https://github.com/lukas-weiss/inkreset/releases[Download] Releases on GitHub: one zip for Windows 10 and 11, with SBOM,
+checksums and attested build provenance.
 * link:guide/de/index.html[Anleitung (Deutsch)] Schritt für Schritt: verbinden, Probelauf, temporärer und dauerhafter
 Reset, Hilfe bei Problemen.
 * link:guide/en/index.html[User guide (English)] Step by step: connect, dry run, temporary and permanent reset,

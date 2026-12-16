@@ -31,6 +31,7 @@ namespace InkReset.Maintenance
             Directory.CreateDirectory(folder);
             var sb = new StringBuilder();
             sb.AppendLine("# InkReset EEPROM-Backup");
+            sb.AppendLine("# Version: " + AppVersion.Display);   // ignored when reading, like every unknown "#" line
             sb.AppendLine("# Anlass: " + Header(reason));
             sb.AppendLine("# Drucker: " + Header(p.Description));
             sb.AppendLine("# Modell: " + Header(p.Model.Name));

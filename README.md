@@ -94,7 +94,7 @@ counters readable, temporary and permanent reset work as on the real device, not
 `%TEMP%\InkReset-Simulator`, never to the real data folder. Only together with it, `--no-dry-run` unticks the dry run
 after `--autoconnect`, for screenshots of the red buttons. Example:
 `InkReset.exe --accept-risk --fake-printer --autoconnect --no-dry-run --theme dark`.
-`InkResetProbe.exe <ip>|usb`, `<ip>|usb --info`, `<ip>|usb --plan` (the mandatory dry run, read-only) and `--discover`.
+`InkResetProbe.exe <ip>|usb`, `<ip>|usb --info`, `<ip>|usb --plan` (the mandatory dry run, read-only), `--discover` and `--version`. Every call starts with a line naming the version.
 
 Device data (serial number, MAC, IP) appears in the log, in the clipboard and in saved info files. It only leaves the
 computer if you pass it on yourself.
@@ -107,6 +107,7 @@ computer if you pass it on yourself.
 | Build and tests | `./build.sh` (`dotnet build`, `test`, `publish`; .NET SDK 10) | WSL; Git Bash on Windows in CI |
 | Code style | enforced by the build; `tools/lint.sh` (`dotnet format`) also checks formatting | WSL, CI |
 | Shell scripts | shellcheck | CI (locally e.g. `docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable build.sh tools/*.sh`) |
+| SBOM | `tools/sbom.sh` (CycloneDX for .NET, local dotnet tool) | WSL, CI, release |
 | Architecture docs | `tools/docs.sh` (Asciidoctor + C4-PlantUML in the Docker image) | WSL with Docker, CI |
 | User interface | `tools/screenshot.ps1` (app window only) | Windows, by hand or the `ulla-ux` agent |
 
@@ -114,16 +115,51 @@ computer if you pass it on yourself.
 
 | Job | Runner | What |
 |---|---|---|
-| .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, module tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones) |
+| .NET (Linux) | `ubuntu-latest` | Restore locked against the lock files, build, module tests with coverage, `tools/lint.sh`, check for known vulnerabilities in all NuGet packages (including transitive ones), SBOM complete (`tools/sbom.sh`) |
 | Windows | `windows-latest` | `./build.sh` in Git Bash: all tests including the user interface content, the two executables as artifact |
 | Shell scripts | `ubuntu-latest` | shellcheck |
 | Docs | `ubuntu-latest` | `tools/docs.sh`, the HTML as artifact; on `main` also deployed to GitHub Pages |
+
+A tag `vX.Y.Z` starts `.github/workflows/release.yml` instead (see "Releases" below).
 
 Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
 as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), and the
 actions. The repository is `lukas-weiss/inkreset` on GitHub
 (public since 13 Dec 2026); the CI runs there on pull requests and pushes to `main`. On pushes to `main` the job
 "Docs" also publishes the site to GitHub Pages (ADR-024).
+
+## Releases
+
+A release is built only by GitHub Actions, never on a developer machine (ADR-025). To make one, the owner tags a
+commit on `main` whose CI is green and pushes the tag:
+
+```sh
+git tag -a v1.0.0 -m "InkReset 1.0.0"
+git push origin v1.0.0
+```
+
+`.github/workflows/release.yml` then checks the tag (`vMAJOR.MINOR.PATCH`, a suffix such as `-rc.1` makes a
+pre-release), that the commit is on `main` and that its CI passed, runs `./build.sh` with the version of the tag
+(`INKRESET_VERSION`) on Windows, writes the SBOM with `tools/sbom.sh`, and creates a **draft** release with
+`InkReset-<version>-win-x64.zip` (both executables and the licence files), the SBOM `InkReset-<version>.cdx.json`
+(CycloneDX) and `SHA256SUMS.txt`. Build provenance and SBOM of the zip and both executables are attested. Read the
+generated notes and publish the draft on GitHub.
+
+Check a download:
+
+```sh
+gh attestation verify InkReset-1.0.0-win-x64.zip --repo lukas-weiss/inkreset
+gh attestation verify InkReset-1.0.0-win-x64.zip --repo lukas-weiss/inkreset --predicate-type https://cyclonedx.org/bom
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+On Windows without `gh`: `Get-FileHash InkReset-1.0.0-win-x64.zip` in PowerShell and compare with
+`SHA256SUMS.txt`.
+
+**SBOM.** `tools/sbom.sh [version] [file]` writes it locally too (default `build/sbom/InkReset.cdx.json`). It uses
+CycloneDX for .NET as a local dotnet tool (`.config/dotnet-tools.json`, `dotnet tool restore`), adds the bundled .NET
+runtime and the two embedded projects epson_print_conf and epson-usb, and fails if a package from the lock files is
+missing. The CI runs it on every pull request.
 
 Test coverage: `dotnet test --project tests/InkReset.Tests --coverage` (Microsoft code coverage extension). The
 architecture decisions behind this toolchain are ADR-009 to ADR-017 in
