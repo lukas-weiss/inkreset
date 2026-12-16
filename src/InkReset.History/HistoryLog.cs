@@ -252,8 +252,7 @@ namespace InkReset.History
         {
             using (var cmd = connection.CreateCommand())
             {
-                // Only SQL text from this file reaches here; every value is bound as a parameter ($1, $2, ...)
-                cmd.CommandText = sql; // nosemgrep: csharp.lang.security.sqli.csharp-sqli.csharp-sqli
+                cmd.CommandText = sql; // nosemgrep: csharp.lang.security.sqli.csharp-sqli.csharp-sqli - only SQL text from this file, values bound as parameters
                 for (int i = 0; i < args.Length; i++)
                 {
                     object a = args[i];

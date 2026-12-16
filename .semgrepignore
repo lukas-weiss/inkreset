@@ -6,5 +6,3 @@ obj/
 dist/
 build/
 TestResults/
-# Third-party data (model list from epson_print_conf, ADR-019): JSON data, no code of ours
-src/InkReset.Printers/Models/
