@@ -151,7 +151,7 @@ sent), with `WriteRefusedException` when a safety rule refused before sending. T
 | Module boundaries | `ModularityTests` (<<adr-021>>): every module uses only the modules it may (built assemblies and project files, no transitive references), internals only for the tests (exceptions: write commands for Maintenance, raw requests for Printers), only Maintenance writes publicly, no raw request is public, clearance, write lock and backup stay closed.
 | Model list | `ModelCatalogTests`: loads, nothing in it counts as tested, invalid entries are dropped whole, the known ET-4800 difference stays visible.
 | Simulator | `SimulatedPrinter` („Doppelgänger ET-4800“: ET-4800 in memory under its own name, never “Epson”, optionally locked) with `EpsonPrinter` end to end; also the GUI with `--fake-printer`, data in a temp folder.
-| On the real printer | Read-only: `InkResetProbe.exe <ip>\|usb [--info\|--plan]`, `--discover`; `--plan` runs the mandatory dry run without writing. Only the user writes.
+| On the real printer | Read-only: `InkResetProbe.exe <ip>\|usb [--info\|--plan]`, `--discover`, `--version`; `--plan` runs the mandatory dry run without writing. Only the user writes.
 | User interface | Screenshots of the app window only (`tools/screenshot.ps1`) with test switches, light and dark, German and English; connected states with `--fake-printer`. The `ulla-ux` agent does not operate the app.
 |===
 

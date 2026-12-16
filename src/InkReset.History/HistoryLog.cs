@@ -75,7 +75,7 @@ namespace InkReset.History
                     string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                     db.Run("INSERT INTO verlauf (zeit, aktion, ergebnis, drucker, adresse, seriennummer, details, programm, antwort, vorher, nachher, nachgetragen, eingetragen)" +
                            " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 0, $12)",
-                        now, F(action), F(result), F(device), F(address), F(serial), Line(details, MaxDetails), "InkReset", Long(answer), Long(before), Long(after), now);
+                        now, F(action), F(result), F(device), F(address), F(serial), Line(details, MaxDetails), AppVersion.Program, Long(answer), Long(before), Long(after), now);
                     db.Exec("COMMIT");
                 }
                 catch (Exception) { try { db.Exec("ROLLBACK"); } catch (Exception) { } throw; }

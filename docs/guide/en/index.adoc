@@ -58,8 +58,12 @@ only needs the serial number. Whether your model supports it only shows when you
 
 == Starting InkReset
 
-. Put `InkReset.exe` into a folder of its own, for example `C:\Users\<you>\InkReset`, and double-click it. There is no
-  installer.
+. Download `InkReset-<version>-win-x64.zip` from the
+  https://github.com/lukas-weiss/inkreset/releases[releases page] (under "Assets"). Take the newest version that is
+  not marked "Pre-release".
+. Unpack the zip into a folder of its own, for example `C:\Users\<you>\InkReset` (right-click, "Extract All"), and
+  double-click `InkReset.exe` there. There is no installer. `InkResetProbe.exe` is a tool for the command line; you do
+  not need it. The title bar shows the version, for example "InkReset 1.0.0".
 . If Windows warns that the app is unknown, click "More info" and then "Run anyway". InkReset is not signed, hence the
   warning.
 . The notice "Use at your own risk" appears. Read it, tick "I have read this and use InkReset at my own risk." and click

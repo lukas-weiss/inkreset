@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 // SPDX-FileCopyrightText: 2026 Lukas Weiß
 // Kleines Konsolenprogramm zum Testen: liest nur, schreibt nie.
-// Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover
+// Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover | --version
 // --dump: reads EEPROM addresses (default 0-255) and prints them (read only, for measurements on the real printer).
 // --plan: der Pflicht-Probelauf des dauerhaften Resets (ADR-020), nur lesend; zeigt, ob er bestanden wuerde.
 using System;
@@ -22,7 +22,15 @@ namespace InkReset
         static int Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
-            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover";
+            const string usage = "Aufruf: InkResetProbe.exe <ip>|usb [--info|--plan|--dump[=von-bis]] | --discover | --version";
+            // --version: only the version, e.g. for scripts; every other call names it in its first line (ADR-025)
+            if (args.Contains("--version"))
+            {
+                if (args.Length != 1) { Console.WriteLine(usage); return 2; }
+                Console.WriteLine(AppVersion.Display);
+                return 0;
+            }
+            Console.WriteLine("InkResetProbe " + AppVersion.Display);
             bool info = args.Contains("--info"), discover = args.Contains("--discover"), plan = args.Contains("--plan");
             string dumpArg = args.FirstOrDefault(a => a == "--dump" || a.StartsWith("--dump=", StringComparison.Ordinal));
             bool dump = dumpArg != null;
