@@ -127,7 +127,9 @@ A tag `vX.Y.Z` starts `.github/workflows/release.yml` instead (see "Releases" be
 
 Actions are pinned to a commit (the version is in the comment next to it). `.github/dependabot.yml` proposes updates
 as pull requests every week: NuGet packages with their lock files, the SDK in `global.json` (within .NET 10), the
-actions, and the Docker images of `tools/docs.sh` and `tools/semgrep.sh`. The repository is `lukas-weiss/inkreset` on GitHub
+actions, and the Docker images of `tools/docs.sh` and `tools/semgrep.sh`. A NuGet update of a package that other
+projects get through a project reference needs all lock files: redo it on an own branch with
+`dotnet restore InkReset.slnx --force-evaluate` (ADR-017). The repository is `lukas-weiss/inkreset` on GitHub
 (public since 13 Dec 2026); the CI runs there on pull requests and pushes to `main`. On pushes to `main` the job
 "Docs" also publishes the site to GitHub Pages (ADR-024).
 

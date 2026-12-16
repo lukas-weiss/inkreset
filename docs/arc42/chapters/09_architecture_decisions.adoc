@@ -280,6 +280,13 @@ Consequences:: Most failures show up on the fast Linux job; the Windows job prov
   and `python/requirements.txt` are updated as separate files; the version test from <<adr-014>> catches a mismatch
   for epson-usb. CI and Dependabot are only checked locally (actionlint, the official JSON schemas, the Linux job's
   commands with `CI=true`) until a GitHub repository exists; the Git Bash path of `build.sh` has not run yet.
+  Amended 2026-12-16 after Dependabot's NuGet pull request #10 (Lextm.SharpSnmpLib 12.5.9 to 12.5.11):
+  Dependabot updated only the lock file of the project that references the package directly
+  (`InkReset.Transport`), not the six projects that get it through a project reference, so the locked restore failed
+  with `NU1004` and the CI turned red. Such an update is redone on a branch of our own: change the version in
+  `Directory.Packages.props`, `dotnet restore InkReset.slnx --force-evaluate`, compare the `contentHash` with the one
+  in the Dependabot pull request, and close that pull request. Updating the lock files automatically on Dependabot
+  branches (a workflow with write access) is a separate decision.
 
 [[adr-018]]
 === ADR-018: USB via WinUSB in C#, Python only as fallback
