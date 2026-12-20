@@ -251,6 +251,7 @@ namespace InkReset.Printers
         internal byte[] TempResetPayload(string serial)
         {
             byte[] hash;
+            // SHA-1 is mandated by the printer's protocol, not used for security: the serial number is not secret.
             using (var sha = System.Security.Cryptography.SHA1.Create())
                 hash = sha.ComputeHash(Encoding.ASCII.GetBytes(serial));
             var payload = new List<byte> { 1, 0 };

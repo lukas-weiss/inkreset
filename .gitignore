@@ -8,3 +8,6 @@ TestResults/
 
 # Doku (tools/docs.sh)
 build/
+
+# Local SonarQube scans (dotnet-sonarscanner)
+.sonarqube/

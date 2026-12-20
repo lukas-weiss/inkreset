@@ -88,8 +88,9 @@ namespace InkReset
             }
         }
 
-        // Kinder sollen die Flaechenfarbe uebernehmen
-        public override Color BackColor { get { return Fill; } set { } }
+        // Children take over the fill color. Only the getter is overridden: a value set from
+        // outside is stored by Control as usual but never shown.
+        public override Color BackColor => Fill;
     }
 
     public class FlatButton : Button
