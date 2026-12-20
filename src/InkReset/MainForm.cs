@@ -664,7 +664,8 @@ namespace InkReset
                 {
                     string folder = DataFolder.ForReading();
                     if (!Directory.Exists(folder)) folder = DataFolder.ForWriting();
-                    System.Diagnostics.Process.Start("explorer.exe", "\"" + folder + "\"");
+                    // Open the folder through the shell (no program name that could be resolved from the app folder)
+                    using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true })) { }
                 }
                 catch (Exception ex) { SetStatus(Lang.T("Ordner nicht zu öffnen: ", "Cannot open folder: ") + ex.Message); }
             };

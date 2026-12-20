@@ -251,6 +251,8 @@ namespace InkReset.Printers
         internal byte[] TempResetPayload(string serial)
         {
             byte[] hash;
+            // The printer's "rw" command expects exactly SHA-1 of the serial number (arc42 chapter 6, glossary), so the
+            // algorithm must not change. The printer checks the hash, but the serial number is public, so it protects nothing.
             using (var sha = System.Security.Cryptography.SHA1.Create())
                 hash = sha.ComputeHash(Encoding.ASCII.GetBytes(serial));
             var payload = new List<byte> { 1, 0 };
